@@ -435,8 +435,9 @@ ensure_account_id() {
   fi
 
   if [[ -z "$saved" ]]; then
-    (( DRY_RUN )) || die "No confirmed AWS account is saved yet. Run the preflight stage first, it asks you to confirm the account: $(rel "${BASH_SOURCE[0]}") --from-step 1"
-    warn "no CONFIRMED_ACCOUNT_ID saved (dry-run: continuing; a real run requires stage 1 first)"
+    warn "No confirmed AWS account is saved yet. These credentials resolve to $IDENTITY_ACCOUNT ($IDENTITY_ARN)."
+    gate "Is $IDENTITY_ACCOUNT the AWS account you intend to deploy to?"
+    persist CONFIRMED_ACCOUNT_ID "$IDENTITY_ACCOUNT"
     saved="$IDENTITY_ACCOUNT"
   fi
   [[ "$saved" =~ $ACCOUNT_ID_PATTERN ]] \
@@ -452,7 +453,7 @@ ensure_account_id() {
   fi
   ACCOUNT_ID="$IDENTITY_ACCOUNT"
   CONFIRMED_ACCOUNT_ID="$saved"
-  ok "AWS account $ACCOUNT_ID matches the account confirmed in stage 1"
+  ok "AWS account $ACCOUNT_ID matches the confirmed account"
 }
 
 # tf_out ROOT_DIR OUTPUT_NAME: terraform output -raw, placeholder in a dry run.
@@ -493,9 +494,6 @@ render_file() {
 }
 
 # ── AWS credentials Terraform can actually use ───────────────────────────
-# The AWS CLI understands `aws login` and SSO profiles; Terraform may not, and an
-# exported AWS_SESSION_TOKEN is a snapshot that expires mid-apply. A profile with
-# credential_process makes Terraform ask the CLI for fresh credentials every time.
 
 aws_profile_setting() {
   # aws_profile_setting KEY PROFILE: read-only CLI query, empty when unset
@@ -513,12 +511,9 @@ detect_credential_risk() {
   fi
   [[ -n "${AWS_ACCESS_KEY_ID:-}" ]] && return 0
   [[ -n "$(aws_profile_setting credential_process "$profile")" ]] && return 0
-  for key in login_session sso_session sso_start_url; do
-    if [[ -n "$(aws_profile_setting "$key" "$profile")" ]]; then
-      CRED_RISK="Profile '$profile' signs in with 'aws login' or SSO ($key). The AWS CLI reads it, Terraform $TF_VERSION may not (\"No valid credential sources found\")."
-      return 0
-    fi
-  done
+  if [[ -n "$(aws_profile_setting login_session "$profile")" ]]; then
+    CRED_RISK="Profile '$profile' signs in with 'aws login' (login_session). The AWS CLI reads it, Terraform $TF_VERSION does not (\"No valid credential sources found\")."
+  fi
 }
 
 # print_credential_guidance PROFILE: explains CRED_RISK and prints the profile to add.
@@ -557,7 +552,7 @@ credential_preflight() {
   command -v aws >/dev/null 2>&1 || return 0
   local profile choice=""
   profile="${AWS_PROFILE:-default}"
-  (( DRY_RUN )) && note "[dry-run] read-only: aws configure get credential_process|login_session|sso_session|sso_start_url|region --profile $profile"
+  (( DRY_RUN )) && note "[dry-run] read-only: aws configure get credential_process|login_session|region --profile $profile"
   detect_credential_risk "$profile"
   [[ -z "$CRED_RISK" ]] && return 0
 
@@ -611,7 +606,7 @@ step_1_preflight() {
   say "Checks the CLIs and logins the later stages rely on. Nothing is changed."
   say "AWS credentials come from your environment: AWS_PROFILE=${AWS_PROFILE:-<default credential chain>}"
   note "Use an admin profile for the target account (export AWS_PROFILE=... before running this wizard)."
-  note "Signed in with 'aws login' or SSO? Terraform needs a credential_process profile; this stage checks and tells you."
+  note "Signed in with 'aws login'? Terraform needs a credential_process profile; this stage checks and tells you."
   printf '\n'
 
   local tool hint missing=0

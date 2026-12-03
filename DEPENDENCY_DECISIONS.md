@@ -160,6 +160,40 @@ Each entry records:
 - **Revisit**: drop when `@tailwindcss/typography` ships with a patched
   `postcss-selector-parser`.
 
+### `ws`: `8.23.0`
+
+- **Why**: GHSA-37g9-w4hg-h9qr (memory-exhaustion DoS via unbounded automatic
+  pong responses, fixed in 8.23.0). Reached in `--prod` audit through
+  `@tanstack/react-devtools>@tanstack/devtools>@tanstack/devtools-event-bus`.
+  The previous pin (8.21.0) was itself vulnerable. 8.23.1 was still inside the
+  7-day quarantine on 2026-12-03.
+- **Added**: pre-2026; bumped 8.21.0 → 8.23.0 on 2026-12-03.
+- **Revisit**: drop when every consumer resolves a patched `ws` on its own.
+
+### `cross-spawn`: `7.1.2`
+
+- **Why**: GHSA-ghv9-86vm-4v8m (critical, Windows-only command injection when
+  spawning batch files, fixed in 7.1.0), reached through
+  `prisma>@prisma/dev>foreground-child`. 7.1.0 is still open to
+  GHSA-w3gc-668g-rf8f (fixed in 7.1.1), and 7.1.1 broke `%~dp0` for batch
+  files found in `PATH` (fixed in 7.1.2), so 7.1.2 is the first good release.
+  It was 4 days old when pinned, so it carries a waiver in
+  `scripts/package-freshness-allowlist.json`. Unscoped: every consumer
+  (execa, foreground-child, eslint) declares `^7`.
+- **Added**: 2026-12-03.
+- **Revisit**: drop when `foreground-child` and execa resolve >=7.1.2 on their
+  own.
+
+### `@prisma/config>effect`: `3.22.5`
+
+- **Why**: GHSA-7589-6fvf-x4pw (ReDoS in `Schema.TemplateLiteral` compiled
+  regex, fixed in 3.22.1). `@prisma/config` 7.10.1 pins `effect` to exactly
+  `3.20.0`, so it can only be forced via override. 3.22.x is semver-compatible.
+  Scoped so a future `effect` 4.x consumer is not dragged back to 3.x.
+- **Added**: 2026-12-03.
+- **Revisit**: drop when Prisma ships a `@prisma/config` with a patched
+  `effect`.
+
 ## Removed overrides (kept for historical context)
 
 ### `glob`: `^10.5.0` — removed 2026-05-23

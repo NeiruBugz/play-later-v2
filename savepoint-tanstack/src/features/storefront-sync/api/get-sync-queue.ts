@@ -17,15 +17,7 @@ const logger = createLogger({ service: "storefront-sync-queue-config" });
 let hasLoggedIncompleteSqsConfig = false;
 
 function hasSqsConfig(): boolean {
-  if (!env.STEAM_SYNC_GATHER_QUEUE_URL || !env.AWS_SYNC_ROLE_ARN) {
-    return false;
-  }
-  try {
-    sqsRegionFromQueueUrl(env.STEAM_SYNC_GATHER_QUEUE_URL);
-    return true;
-  } catch {
-    return false;
-  }
+  return Boolean(env.STEAM_SYNC_GATHER_QUEUE_URL && env.AWS_SYNC_ROLE_ARN);
 }
 
 export function resolveSyncQueueMode(): SyncQueueMode | null {
@@ -33,7 +25,7 @@ export function resolveSyncQueueMode(): SyncQueueMode | null {
     if (!hasLoggedIncompleteSqsConfig) {
       hasLoggedIncompleteSqsConfig = true;
       logger.warn(
-        "STOREFRONT_SYNC_QUEUE=sqs needs a parseable STEAM_SYNC_GATHER_QUEUE_URL and AWS_SYNC_ROLE_ARN; sync is unavailable"
+        "STOREFRONT_SYNC_QUEUE=sqs needs STEAM_SYNC_GATHER_QUEUE_URL and AWS_SYNC_ROLE_ARN; sync is unavailable"
       );
     }
     return null;
@@ -46,7 +38,7 @@ export function resolveSyncQueueMode(): SyncQueueMode | null {
 
 function createWebSqsQueue(gatherUrl: string, roleArn: string): SyncQueue {
   const client = new SQSClient({
-    region: sqsRegionFromQueueUrl(gatherUrl),
+    region: sqsRegionFromQueueUrl(gatherUrl) ?? env.AWS_REGION,
     credentials: awsCredentialsProvider({ roleArn }),
   });
   return createSqsSyncQueue({ client, queueUrls: { gather: gatherUrl } });

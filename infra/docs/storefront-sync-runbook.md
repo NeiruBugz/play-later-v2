@@ -99,7 +99,7 @@ aws configure list            # shows where credentials come from (profile, env,
 
 Use a dedicated named profile (`AWS_PROFILE=savepoint-prod`, set up with `aws configure sso --profile savepoint-prod` or `aws configure --profile savepoint-prod`) instead of the default credential chain, and make sure no `AWS_ACCESS_KEY_ID` is exported in the shell: exported keys silently win over the profile. Both roots take a required `aws_account_id` variable and set `allowed_account_ids` on the AWS provider, so Terraform refuses to plan or apply against any other account. The wizard saves the account you confirm in preflight and stops on later runs if the credentials resolve to a different one.
 
-**Using `aws login` or SSO.** The AWS CLI understands `aws login` and SSO sessions; Terraform may not (`No valid credential sources found`, then a fall back to the EC2 metadata endpoint at `169.254.169.254`). The usual workaround, `eval "$(aws configure export-credentials --format env)"`, exports a static snapshot: it works until the session token expires and then fails mid-apply with `ExpiredToken`. Instead add a profile that asks the CLI for fresh credentials every time Terraform needs them:
+**Using `aws login`.** The AWS CLI understands `aws login` (`login_session` in the profile); Terraform 1.14.6 and AWS provider 6.73.0 do not (`No valid credential sources found`, then a fall back to the EC2 metadata endpoint at `169.254.169.254`). The usual workaround, `eval "$(aws configure export-credentials --format env)"`, exports a static snapshot: it works until the session token expires and then fails mid-apply with `ExpiredToken`. Instead add a profile that asks the CLI for fresh credentials every time Terraform needs them:
 
 ```ini
 # ~/.aws/config
@@ -116,7 +116,7 @@ export AWS_PROFILE=savepoint
 aws sts get-caller-identity
 ```
 
-The wizard's preflight detects a login/SSO profile or an exported `AWS_SESSION_TOKEN`, prints this block with your profile and region filled in, and by default stops so you can add it (it never edits `~/.aws/config`). Before every stage that runs Terraform it also re-checks `aws sts get-caller-identity` and stops with `--from-step N` guidance if the session expired. The profile only refreshes credentials while the underlying login is valid: when it lapses, run `aws login` (or `aws sso login --profile <source-profile>`) again and resume.
+SSO profiles (`sso_session`, after `aws sso login`) work in Terraform as they are; skip this block for them. The wizard's preflight detects an `aws login` profile or an exported `AWS_SESSION_TOKEN`, prints this block with your profile and region filled in, and by default stops so you can add it (it never edits `~/.aws/config`). Before every stage that runs Terraform it also re-checks `aws sts get-caller-identity` and stops with `--from-step N` guidance if the session expired. The profile only refreshes credentials while the underlying login is valid: when it lapses, run `aws login` (or `aws sso login --profile <source-profile>`) again and resume.
 
 Terraform version check:
 
@@ -636,7 +636,19 @@ queue_depths "$OLD_REGION"
 
 Check: all four queues (`savepoint-prod-storefront-gather`, `-enrich`, and both `-dlq`) report `"0"` for all three counters. The counts are approximate and lag by about a minute; repeat until two reads agree. `ApproximateNumberOfMessagesNotVisible` is the in-flight count, so a non-zero value means a Lambda is still working. A non-empty DLQ is lost by the destroy (14-day retention); read it first if you need it.
 
-3. Save the current outputs outside the repo (step 3 compares against them):
+3. Add the account guard to tfvars written before it existed. Both roots now require `aws_account_id`, so a `plan` (including step 1's `plan -destroy`) fails with `No value for required variable` without it:
+
+```bash
+for root in shared prod; do
+  f="infra/stacks/storefront-sync/$root/terraform.tfvars"
+  rg -q '^aws_account_id' "$f" || printf 'aws_account_id = "%s"\n' "$ACCOUNT_ID" >> "$f"
+  rg '^aws_account_id' "$f"
+done
+```
+
+Check: both files print `aws_account_id = "<the account from preflight>"`. The wizard rewrites these files in its stage 5 anyway; this step is for the manual path.
+
+4. Save the current outputs outside the repo (step 3 compares against them):
 
 ```bash
 terraform -chdir="$STACK" output -json > ~/storefront-sync-prod-outputs-before-move.json
@@ -727,7 +739,7 @@ Answer: "App AWS region" Enter (keeps `eu-central-1`), "Stack AWS region" `us-ea
 |---|---|
 | 3 state bucket | bucket exists and verifies; `backend.hcl` "already up to date" |
 | 4 OIDC check | providers listed; stage 5 reports them "already in state" |
-| 5 apply | `shared/`: "no changes"; `prod/`: diff on `terraform.tfvars` (region line only), answer `y`; plan is creates only; type `yes` |
+| 5 apply | `shared/`: diff on `terraform.tfvars` only if it lacks `aws_account_id` (Step 0 item 3 adds it), answer `y`; plan "no changes". `prod/`: diff on `terraform.tfvars` (region line, plus `aws_account_id` if missing), answer `y`; plan is creates only; type `yes` |
 | 6 SSM | prompts for the four secrets (step 4 below) |
 | 7 Vercel | Issuer mode `y`; replace `STEAM_SYNC_GATHER_QUEUE_URL` `y`; `STOREFRONT_SYNC_QUEUE` and `AWS_SYNC_ROLE_ARN` also ask to be replaced with the same value: answer `y` (declining a replace stops the wizard); `AWS_REGION` "Is the existing Production AWS_REGION exactly 'eu-central-1'?" `y` |
 | 8 GitHub | sets `AWS_REGION` to the new region; the other three variables "already" correct |
@@ -879,7 +891,7 @@ Expect `0` for both.
 |---|---|
 | `terraform init`: `Error: Unsupported Terraform Core version` | Not `1.14.6`; install exactly that version. |
 | `terraform init`: access denied or `NoSuchBucket` | Wrong `backend.hcl` bucket/region, or the profile lacks `s3:GetObject`, `PutObject`, `DeleteObject`, `ListBucket` on the state bucket (locking writes `<key>.tflock`). |
-| `terraform init`/`plan`: `No valid credential sources found`, or a timeout against `169.254.169.254` | Terraform cannot read your `aws login`/SSO profile and fell back to the EC2 metadata endpoint. Add the `credential_process` profile from "Using `aws login` or SSO" (step "Before you start"), `unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN`, `export AWS_PROFILE=savepoint`, rerun with `--from-step N`. |
+| `terraform init`/`plan`: `No valid credential sources found`, or a timeout against `169.254.169.254` | Terraform cannot read your `aws login` profile and fell back to the EC2 metadata endpoint. Add the `credential_process` profile from "Using `aws login`" (step "Before you start"), `unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN`, `export AWS_PROFILE=savepoint`, rerun with `--from-step N`. |
 | Plan or apply: `ExpiredToken` / `The security token included in the request is expired` | The credentials were a static snapshot (`export-credentials --format env`, or an exported `AWS_SESSION_TOKEN`) that outlived its session. Use the `credential_process` profile instead so Terraform refreshes them; if the login itself lapsed, run `aws login` (or `aws sso login --profile <source-profile>`) and rerun with `--from-step N`. After a mid-apply expiry, `terraform plan` again before applying: the saved plan may be partly applied. |
 | `Error acquiring the state lock` | A previous run died. Check nobody else is running Terraform, then `terraform force-unlock <lock-id>`. |
 | `shared/` apply: `EntityAlreadyExists` for the GitHub provider | Skipped step 2; import it, then re-plan. |
