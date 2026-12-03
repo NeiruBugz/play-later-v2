@@ -4,6 +4,7 @@ import { awsCredentialsProvider } from "@vercel/oidc-aws-credentials-provider";
 
 import type { SyncQueue } from "@/shared/api/queue";
 import { createSqsSyncQueue } from "@/shared/api/queue/sqs";
+import { sqsRegionFromQueueUrl } from "@/shared/api/queue/sqs-region";
 import { createLogger } from "@/shared/lib";
 import { UpstreamError } from "@/shared/lib/errors";
 
@@ -16,7 +17,15 @@ const logger = createLogger({ service: "storefront-sync-queue-config" });
 let hasLoggedIncompleteSqsConfig = false;
 
 function hasSqsConfig(): boolean {
-  return Boolean(env.STEAM_SYNC_GATHER_QUEUE_URL && env.AWS_SYNC_ROLE_ARN);
+  if (!env.STEAM_SYNC_GATHER_QUEUE_URL || !env.AWS_SYNC_ROLE_ARN) {
+    return false;
+  }
+  try {
+    sqsRegionFromQueueUrl(env.STEAM_SYNC_GATHER_QUEUE_URL);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function resolveSyncQueueMode(): SyncQueueMode | null {
@@ -24,7 +33,7 @@ export function resolveSyncQueueMode(): SyncQueueMode | null {
     if (!hasLoggedIncompleteSqsConfig) {
       hasLoggedIncompleteSqsConfig = true;
       logger.warn(
-        "STOREFRONT_SYNC_QUEUE=sqs needs STEAM_SYNC_GATHER_QUEUE_URL and AWS_SYNC_ROLE_ARN; sync is unavailable"
+        "STOREFRONT_SYNC_QUEUE=sqs needs a parseable STEAM_SYNC_GATHER_QUEUE_URL and AWS_SYNC_ROLE_ARN; sync is unavailable"
       );
     }
     return null;
@@ -37,7 +46,7 @@ export function resolveSyncQueueMode(): SyncQueueMode | null {
 
 function createWebSqsQueue(gatherUrl: string, roleArn: string): SyncQueue {
   const client = new SQSClient({
-    region: env.AWS_REGION,
+    region: sqsRegionFromQueueUrl(gatherUrl),
     credentials: awsCredentialsProvider({ roleArn }),
   });
   return createSqsSyncQueue({ client, queueUrls: { gather: gatherUrl } });
