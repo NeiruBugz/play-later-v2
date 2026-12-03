@@ -33,6 +33,7 @@ export async function runGatherMessage(args: {
   queue: SyncQueue;
 }): Promise<void> {
   const { message, receiveCount, queue } = args;
+  const startedAt = performance.now();
   const job = await claimGather(message.jobId);
   if (!job) {
     logger.info(
@@ -94,6 +95,17 @@ export async function runGatherMessage(args: {
       }) satisfies EnrichMessage
   );
   await queue.sendBatch("enrich", messages);
+
+  logger.info(
+    {
+      jobId: job.id,
+      owned: ownedGames.length,
+      candidates: candidates.length,
+      totalChunks: chunks.length,
+      ms: Math.round(performance.now() - startedAt),
+    },
+    "Gather processed"
+  );
 }
 
 async function fetchOwnedGamesOrFailJob(job: {

@@ -35,6 +35,7 @@ export async function runEnrichMessage(args: {
   receiveCount: number;
 }): Promise<void> {
   const { message, receiveCount } = args;
+  const startedAt = performance.now();
   const log = logger.child({ jobId: message.jobId, receiveCount });
 
   const job = await prisma.importJob.findUnique({
@@ -59,6 +60,7 @@ export async function runEnrichMessage(args: {
   ).filter((row) => chunkIds.has(row.id));
 
   const isFinalAttempt = receiveCount >= env.SYNC_MAX_RECEIVE_COUNT;
+  const igdbStartedAt = performance.now();
   const results = isFinalAttempt
     ? rowsNeedingLookup.map((row) => ({ id: row.id, gameId: null }))
     : await lookUpInIgdb(rowsNeedingLookup);
@@ -69,9 +71,14 @@ export async function runEnrichMessage(args: {
     );
   }
 
+  const igdbMs = performance.now() - igdbStartedAt;
+
+  const upsertStartedAt = performance.now();
   await applyLookupResults(results);
+  const upsertMs = performance.now() - upsertStartedAt;
 
   let added = 0;
+  const addAllStartedAt = performance.now();
   if (job.addAllToLibrary) {
     await addFoundGamesToLibrary(job.userId, message.importedGameIds);
     added = await countMatchedImportedGames(
@@ -80,11 +87,30 @@ export async function runEnrichMessage(args: {
     );
   }
 
+  const addAllMs = performance.now() - addAllStartedAt;
+
   await recordChunkDone(message.jobId, message.chunkIndex, {
     lookupCount: message.lookupCount,
     added,
   });
   await finalizeImportJobIfComplete(message.jobId);
+
+  log.info(
+    {
+      chunkIndex: message.chunkIndex,
+      rows: message.importedGameIds.length,
+      lookedUp: rowsNeedingLookup.length,
+      found: results.filter((result) => result.gameId !== null).length,
+      added,
+      ms: {
+        igdb: Math.round(igdbMs),
+        upsert: Math.round(upsertMs),
+        addAll: Math.round(addAllMs),
+        total: Math.round(performance.now() - startedAt),
+      },
+    },
+    "Enrich chunk processed"
+  );
 }
 
 async function addFoundGamesToLibrary(
