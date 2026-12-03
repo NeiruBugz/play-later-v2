@@ -4,6 +4,7 @@ import { awsCredentialsProvider } from "@vercel/oidc-aws-credentials-provider";
 
 import type { SyncQueue } from "@/shared/api/queue";
 import { createSqsSyncQueue } from "@/shared/api/queue/sqs";
+import { sqsRegionFromQueueUrl } from "@/shared/api/queue/sqs-region";
 import { createLogger } from "@/shared/lib";
 import { UpstreamError } from "@/shared/lib/errors";
 
@@ -37,7 +38,7 @@ export function resolveSyncQueueMode(): SyncQueueMode | null {
 
 function createWebSqsQueue(gatherUrl: string, roleArn: string): SyncQueue {
   const client = new SQSClient({
-    region: env.AWS_REGION,
+    region: sqsRegionFromQueueUrl(gatherUrl) ?? env.AWS_REGION,
     credentials: awsCredentialsProvider({ roleArn }),
   });
   return createSqsSyncQueue({ client, queueUrls: { gather: gatherUrl } });
