@@ -214,6 +214,7 @@ DEFAULT_REGION="eu-central-1"
 GH_REPO="${GH_REPO:-NeiruBugz/play-later-v2}"
 SSM_SECRET_NAMES=(POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY)
 INPUT_KEYS=(AWS_REGION STATE_BUCKET VERCEL_TEAM_SLUG VERCEL_PROJECT_NAME)
+STACK_REGION="${STACK_REGION:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -381,6 +382,10 @@ load_inputs() {
     fi
     printf -v "$key" '%s' "$value"
   done
+  value=$(_existing STACK_REGION || true)
+  [[ -z "$value" ]] && value="${STACK_REGION:-}"
+  [[ -z "$value" ]] && value="$AWS_REGION"
+  STACK_REGION="$value"
   export AWS_REGION
 }
 
@@ -514,8 +519,11 @@ step_2_inputs() {
   say "Answered once; reruns offer the saved value (Enter keeps it)."
   printf '\n'
 
-  note "Region must equal the AWS_REGION Vercel already uses for the S3 avatar bucket (one region for every AWS client)."
-  input AWS_REGION "AWS region" "$DEFAULT_REGION" '^[a-z]{2}(-[a-z]+)+-[0-9]$' "Expected a region such as eu-central-1."
+  note "App region: the state bucket and the AWS_REGION Vercel already uses for the S3 avatar bucket. Never changes when the stack moves."
+  input AWS_REGION "App AWS region" "$DEFAULT_REGION" '^[a-z]{2}(-[a-z]+)+-[0-9]$' "Expected a region such as eu-central-1."
+
+  note "Stack region: queues, Lambdas, log groups and SSM parameters. Put it in the same region as the database. To move the stack, change only this."
+  input STACK_REGION "Stack AWS region" "$AWS_REGION" '^[a-z]{2}(-[a-z]+)+-[0-9]$' "Expected a region such as us-east-1."
 
   note "State bucket (created in stage 3). Suggested: savepoint-tfstate-<account-id>."
   input STATE_BUCKET "State bucket name" "savepoint-tfstate-${ACCOUNT_ID}" '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$' "3-63 chars, lowercase letters, digits, dots, hyphens."
@@ -531,7 +539,7 @@ step_2_inputs() {
   input VERCEL_PROJECT_NAME "Vercel project name" "" '^[a-zA-Z0-9][a-zA-Z0-9._-]*$' "Project name, not the ID."
 
   printf '\n'
-  ok "account=$ACCOUNT_ID region=$AWS_REGION bucket=$STATE_BUCKET team=$VERCEL_TEAM_SLUG project=$VERCEL_PROJECT_NAME repo=$GH_REPO"
+  ok "account=$ACCOUNT_ID region=$AWS_REGION stack_region=$STACK_REGION bucket=$STATE_BUCKET team=$VERCEL_TEAM_SLUG project=$VERCEL_PROJECT_NAME repo=$GH_REPO"
   export AWS_REGION
 }
 
@@ -750,7 +758,7 @@ step_5_terraform_apply() {
 
   printf '\n'
   step "prod/"
-  render_file "$PROD_DIR/terraform.tfvars" "$(printf 'aws_region          = "%s"\nvercel_team_slug    = "%s"\nvercel_project_name = "%s"' "$AWS_REGION" "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME")"
+  render_file "$PROD_DIR/terraform.tfvars" "$(printf 'aws_region          = "%s"\nvercel_team_slug    = "%s"\nvercel_project_name = "%s"' "$STACK_REGION" "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME")"
   tf_plan_and_apply "$PROD_DIR"
 
   printf '\n'
@@ -762,11 +770,11 @@ step_5_terraform_apply() {
     ok "$output_name = $value"
   done
   if (( DRY_RUN )); then
-    show_cmd aws lambda get-function --function-name "<gather function>" --query 'Configuration.[FunctionName,Runtime,Architectures[0],State]' --output text
+    show_cmd aws lambda get-function --region "$STACK_REGION" --function-name "<gather function>" --query 'Configuration.[FunctionName,Runtime,Architectures[0],State]' --output text
   else
     local gather_function
     gather_function=$(tf_out "$PROD_DIR" gather_function_name)
-    value=$(aws lambda get-function --function-name "$gather_function" \
+    value=$(aws lambda get-function --region "$STACK_REGION" --function-name "$gather_function" \
       --query 'Configuration.[FunctionName,Runtime,Architectures[0],State]' --output text)
     ok "lambda: $value"
     [[ "$value" == *"nodejs22.x"*"arm64"*"Active"* ]] || warn "Expected '... nodejs22.x arm64 Active'."
@@ -778,7 +786,7 @@ step_5_terraform_apply() {
 
 ssm_version() {
   # prints the parameter version, or nothing if it cannot be read
-  aws ssm get-parameter --name "$1" --query Parameter.Version --output text 2>/dev/null || true
+  aws ssm get-parameter --region "$STACK_REGION" --name "$1" --query Parameter.Version --output text 2>/dev/null || true
 }
 
 secret_source_hint() {
@@ -801,7 +809,7 @@ step_6_ssm_secrets() {
   for name in "${SSM_SECRET_NAMES[@]}"; do
     param="${prefix}/${name}"
     if (( DRY_RUN )); then
-      show_cmd aws ssm get-parameter --name "$param" --query Parameter.Version --output text
+      show_cmd aws ssm get-parameter --region "$STACK_REGION" --name "$param" --query Parameter.Version --output text
       todo+=("$name")
       continue
     fi
@@ -844,7 +852,7 @@ step_6_ssm_secrets() {
     printf '\n'
     say "About to run (values are read from a temp file, not shown):"
     for name in "${todo[@]}"; do
-      show_cmd aws ssm put-parameter --name "${prefix}/${name}" --type SecureString --value "file://<temp file>" --overwrite --query Version --output text
+      show_cmd aws ssm put-parameter --region "$STACK_REGION" --name "${prefix}/${name}" --type SecureString --value "file://<temp file>" --overwrite --query Version --output text
     done
     gate "Write ${#todo[@]} SecureString parameter(s) to SSM?"
     if (( ! DRY_RUN )); then
@@ -852,7 +860,7 @@ step_6_ssm_secrets() {
       for i in "${!todo[@]}"; do
         name="${todo[$i]}"
         ( umask 077; printf '%s' "${todo_values[$i]}" > "$secret_file" )
-        new_version=$(aws ssm put-parameter --name "${prefix}/${name}" --type SecureString \
+        new_version=$(aws ssm put-parameter --region "$STACK_REGION" --name "${prefix}/${name}" --type SecureString \
           --value "file://${secret_file}" --overwrite --query Version --output text)
         rm -f "$secret_file"
         ok "$name written (version $new_version)"
@@ -867,7 +875,7 @@ step_6_ssm_secrets() {
   for name in "${SSM_SECRET_NAMES[@]}"; do
     param="${prefix}/${name}"
     if (( DRY_RUN )); then
-      show_cmd aws ssm get-parameter --name "$param" --query Parameter.Version --output text
+      show_cmd aws ssm get-parameter --region "$STACK_REGION" --name "$param" --query Parameter.Version --output text
       continue
     fi
     version=$(ssm_version "$param")
@@ -1026,7 +1034,7 @@ step_8_github() {
 
 step_9_summary() {
   stage "Done: what exists now and what comes next"
-  ok "state bucket $STATE_BUCKET (region $AWS_REGION)"
+  ok "state bucket $STATE_BUCKET (region $AWS_REGION); stack region $STACK_REGION"
   ok "shared/ and prod/ applied: OIDC providers, 2 queues + DLQs, 2 Lambdas (stub), 4 SSM secrets, 2 IAM roles"
   ok "Vercel Production env vars set, OIDC issuer in Team mode"
   ok "GitHub production environment and 4 repo variables set"
@@ -1051,8 +1059,8 @@ Guided one-time bootstrap of the spec-030 storefront-sync infrastructure
 
   --dry-run      Print every command without executing it. No AWS, Vercel or
                  GitHub call is made and no file is written. Inputs come from
-                 the environment (AWS_REGION, STATE_BUCKET, VERCEL_TEAM_SLUG,
-                 VERCEL_PROJECT_NAME, ACCOUNT_ID_PRESET) or defaults.
+                 the environment (AWS_REGION, STACK_REGION, STATE_BUCKET,
+                 VERCEL_TEAM_SLUG, VERCEL_PROJECT_NAME, ACCOUNT_ID_PRESET) or defaults.
   --from-step N  Start at stage N (1-$TOTAL_STAGES). Default: resume after the last
                  completed stage recorded in $(rel "$ENV_FILE").
 

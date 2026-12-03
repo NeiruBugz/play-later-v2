@@ -21,6 +21,7 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 - [Step 7: link GitHub to AWS (environment and variables)](#step-7-link-github-to-aws-environment-and-variables)
 - [Step 8: smoke-test OIDC](#step-8-smoke-test-oidc)
 - [Step 9: roll back](#step-9-roll-back)
+- [Move the stack to another AWS region](#move-the-stack-to-another-aws-region)
 - [Secret rotation checklist](#secret-rotation-checklist)
 - [Troubleshooting](#troubleshooting)
 
@@ -31,6 +32,7 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 - Переменные GitHub (контракт для `deploy.yml`, Slice 9): `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION`, `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`. Ставь их как repo variables (не только в environment), иначе job-level `if:` их не увидит.
 - Переменные Vercel (только Production): `STOREFRONT_SYNC_QUEUE=sqs`, `STEAM_SYNC_GATHER_QUEUE_URL`, `AWS_SYNC_ROLE_ARN`, `AWS_REGION`.
 - Ничего из `terraform apply`, `put-parameter`, переменных Vercel/GitHub агент не делает, это твои шаги. Старые `infra/envs/*` не трогаем: у них локальный state (и в этом чекауте его нет), стек sync живёт отдельно, state в S3.
+- Переезд стека в другой регион (например, ближе к Neon): [раздел](#move-the-stack-to-another-aws-region). Это `destroy` в старом регионе и `apply` в новом, смена `aws_region` в tfvars сама ничего не переносит.
 - Откат: [шаг 9](#step-9-roll-back). Быстрый откат без удаления инфры: `STOREFRONT_SYNC_QUEUE` убрать в Vercel, выключить event source mappings, очистить очереди.
 
 ## What gets built
@@ -72,11 +74,14 @@ Consequences worth knowing:
 
 Tools: AWS CLI v2, Terraform `1.14.6` exactly (`tfenv install 1.14.6 && tfenv use 1.14.6`, or any installer that gives that version), `gh` (authenticated with admin rights on the repo), Vercel CLI (`npm i -g vercel`, then `vercel login`), `jq`.
 
-Decide the region first. It must equal the `AWS_REGION` Vercel already uses for the S3 avatar bucket, because the app uses one `AWS_REGION` for every AWS client (`savepoint-tanstack/env.ts`). The default in this repo is `eu-central-1`.
+Decide the region first. Put the stack (queues, Lambdas, SSM) in the same region as the database (Neon). Every DB round trip from a Lambda in another region pays the full inter-region latency (about 90 ms between `eu-central-1` and `us-east-1`), and a sync chunk makes many sequential round trips, so a cross-region stack is slow and can hit the Lambda timeout. See [Move the stack to another AWS region](#move-the-stack-to-another-aws-region) for what that cost and how to fix it.
+
+Two regions are in play and they may differ. `AWS_REGION` is the app region: the state bucket and the Vercel `AWS_REGION` that the S3 avatar client uses. `STACK_REGION` is where `prod/` creates the queues and Lambdas. The app takes the SQS region from the queue URL (`STEAM_SYNC_GATHER_QUEUE_URL`); app builds from before the 2026-12-03 region move used `AWS_REGION` for SQS too and needed the two to be equal. The first deployment used `eu-central-1` for both; the prod stack moves to `us-east-1` (next to Neon) per the section below.
 
 ```bash
 export AWS_PROFILE=your-admin-profile            # an admin profile for the account
-export AWS_REGION=eu-central-1                   # same value as Vercel AWS_REGION today
+export AWS_REGION=eu-central-1                   # app region: state bucket, same value as Vercel AWS_REGION today
+export STACK_REGION=eu-central-1                 # queues and Lambdas: same region as the database
 export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 export STATE_BUCKET="savepoint-tfstate-${ACCOUNT_ID}"
 export GH_REPO=NeiruBugz/play-later-v2
@@ -210,7 +215,7 @@ Now `prod/`:
 ```bash
 cd ../prod
 printf 'aws_region          = "%s"\nvercel_team_slug    = "%s"\nvercel_project_name = "%s"\n' \
-  "$AWS_REGION" "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME" > terraform.tfvars
+  "$STACK_REGION" "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME" > terraform.tfvars
 terraform init -backend-config=backend.hcl
 terraform plan -out=plan.tfplan
 terraform show plan.tfplan | less
@@ -231,7 +236,7 @@ terraform output -raw vercel_sqs_role_arn
 terraform output -raw github_lambda_deploy_role_arn
 terraform output -raw gather_function_name   # savepoint-prod-storefront-gather
 terraform output -raw enrich_function_name   # savepoint-prod-storefront-enrich
-aws lambda get-function --function-name "$(terraform output -raw gather_function_name)" \
+aws lambda get-function --region "$STACK_REGION" --function-name "$(terraform output -raw gather_function_name)" \
   --query 'Configuration.[FunctionName,Runtime,Architectures[0],State]' --output text
 ```
 
@@ -254,7 +259,7 @@ export SSM_PREFIX=$(terraform output -raw ssm_parameter_prefix)   # /savepoint/p
 
 for name in POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY; do
   printf '%s: ' "$name"; read -rs value; echo
-  aws ssm put-parameter --name "${SSM_PREFIX}/${name}" --type SecureString \
+  aws ssm put-parameter --region "$STACK_REGION" --name "${SSM_PREFIX}/${name}" --type SecureString \
     --value "$value" --overwrite --query Version --output text
   unset value
 done
@@ -267,7 +272,7 @@ Check: a version above 1 means the placeholder was replaced. The value is not pr
 ```bash
 for name in POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY; do
   printf '%s version=' "$name"
-  aws ssm get-parameter --name "${SSM_PREFIX}/${name}" --with-decryption --query Parameter.Version --output text
+  aws ssm get-parameter --region "$STACK_REGION" --name "${SSM_PREFIX}/${name}" --query Parameter.Version --output text
 done
 ```
 
@@ -309,14 +314,14 @@ Production environment only. Preview and Development must not get `STOREFRONT_SY
 | `STOREFRONT_SYNC_QUEUE` | `sqs` | literal |
 | `STEAM_SYNC_GATHER_QUEUE_URL` | gather queue URL | `terraform output -raw gather_queue_url` |
 | `AWS_SYNC_ROLE_ARN` | Vercel SQS role ARN | `terraform output -raw vercel_sqs_role_arn` |
-| `AWS_REGION` | the stack region | `terraform output -raw aws_region` (must equal the existing value) |
+| `AWS_REGION` | the app region (S3 avatars) | keep the existing Production value; it is not the stack region when the stack lives elsewhere |
 
 ```bash
 cd infra/stacks/storefront-sync/prod
 vercel env ls production | rg 'AWS_REGION|STOREFRONT_SYNC|STEAM_SYNC|AWS_SYNC'
 ```
 
-If `AWS_REGION` already exists on Production, leave it as is and compare it to `terraform output -raw aws_region`; they must match. `vercel env add` fails on an existing name; replace it with `vercel env rm NAME production --yes` first.
+If `AWS_REGION` already exists on Production, leave it as is. `vercel env add` fails on an existing name; replace it with `vercel env rm NAME production --yes` first.
 
 ```bash
 cd ../../../..                                    # repo root, where `vercel link` ran
@@ -324,8 +329,8 @@ STACK=infra/stacks/storefront-sync/prod
 printf '%s' sqs | vercel env add STOREFRONT_SYNC_QUEUE production
 terraform -chdir="$STACK" output -raw gather_queue_url     | vercel env add STEAM_SYNC_GATHER_QUEUE_URL production
 terraform -chdir="$STACK" output -raw vercel_sqs_role_arn  | vercel env add AWS_SYNC_ROLE_ARN production
-# only if AWS_REGION is not set on Production yet:
-terraform -chdir="$STACK" output -raw aws_region           | vercel env add AWS_REGION production
+# only if AWS_REGION is not set on Production yet (the app region, not the stack region):
+printf '%s' "$AWS_REGION" | vercel env add AWS_REGION production
 ```
 
 Then redeploy Production (dashboard: Deployments, latest, Redeploy; or `vercel deploy --prod`). Environment variables apply only to new deployments.
@@ -527,6 +532,283 @@ terraform destroy
 ```
 
 The state bucket is versioned; deleting it requires removing all object versions first, so only do that when you are sure the stack is gone for good.
+
+## Move the stack to another AWS region
+
+Use this to relocate `prod/` (queues, DLQs, Lambdas, log groups, SSM parameters) to another region, for example next to the database. Every step ends with a check. Do not continue until it passes. The `shared/` root (IAM OIDC providers, global) and the state bucket are not touched.
+
+### Why it is a destroy and re-create
+
+Changing `aws_region` in `terraform.tfvars` does not move anything. Terraform would plan to create a second copy of every regional resource in the new region and forget the old ones in state, leaving them orphaned and billing. It would also collide with itself: the four IAM roles (`savepoint-prod-vercel-sqs-send`, `savepoint-prod-github-lambda-deploy`, `savepoint-prod-storefront-gather`, `savepoint-prod-storefront-enrich`) are global and have fixed names, so the second create fails with `EntityAlreadyExists`. The only clean path is to destroy `prod/` in the old region, then apply it in the new one. The stack holds no data worth keeping (queues are transient, secrets are re-put from their original sources), and no resource has `prevent_destroy`.
+
+Why this was needed (incident 2026-12-03): Neon is in `us-east-1`, the stack was applied in `eu-central-1`. Each DB round trip from a Lambda cost about 90 ms. A Prisma transaction is many sequential statements (begin, each query, commit), and an enrich chunk with add-all runs a lot of them, so the chunk time was round trips times 90 ms and exceeded the 60 s enrich timeout. In the same region as the database a round trip is a few milliseconds.
+
+### What changes and what does not
+
+| Item | After the move |
+|---|---|
+| Queue URLs, Lambda ARNs, log groups, SSM parameters | New (recreated in the new region) |
+| `STEAM_SYNC_GATHER_QUEUE_URL` (Vercel Production) | Changes: new region in the host (`sqs.<new-region>.amazonaws.com`) |
+| GitHub repo variable `AWS_REGION` | Changes to the new region (used only by `deploy-lambdas`, see `.github/workflows/deploy.yml`) |
+| `AWS_SYNC_ROLE_ARN`, `AWS_LAMBDA_DEPLOY_ROLE_ARN` | Unchanged: IAM is global and the ARN is `arn:aws:iam::<account-id>:role/<fixed name>` (`name` is set in `prod/iam.tf`), so the recreated role has the same ARN. Step 3 proves it |
+| `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION` | Unchanged: names derive from `savepoint-prod-storefront-<stage>` |
+| Vercel `AWS_REGION` | Unchanged: it is the app region (S3 avatars) |
+| State bucket, `backend.hcl`, `shared/` | Unchanged |
+
+Expect sync to be unavailable from step 1 until step 5 (the Production env var still points at the deleted queue). Prepare the commands first and run steps 1 to 5 in one sitting. Do not merge to `main` between step 1 and step 7: `deploy-lambdas` would target functions that do not exist yet.
+
+### Variables used below
+
+Run from the repo root. `OLD_REGION` is where the stack is now, `NEW_REGION` where it goes.
+
+```bash
+export OLD_REGION=eu-central-1
+export NEW_REGION=us-east-1
+export GH_REPO=NeiruBugz/play-later-v2
+export STACK=infra/stacks/storefront-sync/prod
+export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text); echo "account=$ACCOUNT_ID"
+
+queue_urls() {
+  terraform -chdir="$STACK" output -raw gather_queue_url; echo
+  terraform -chdir="$STACK" output -raw enrich_queue_url; echo
+  terraform -chdir="$STACK" output -json dead_letter_queue_urls | jq -r '.[]'
+}
+queue_depths() {
+  queue_urls | while read -r url; do
+    printf '%s ' "${url##*/}"
+    aws sqs get-queue-attributes --region "$1" --queue-url "$url" \
+      --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible ApproximateNumberOfMessagesDelayed \
+      --query Attributes --output json | jq -c .
+  done
+}
+```
+
+Check: the account printed is the one the stack lives in. The two functions stay defined in this shell for step 0 and step 8 (`queue_depths` needs the stack outputs, so it works before the destroy and again after the re-apply, not in between).
+
+### Step 0: preconditions
+
+1. The app build that reads the SQS region from the queue URL must be live on Production before you start (otherwise the app would sign requests for `AWS_REGION` against a queue in another region). Merge it and let the `Deploy to Production` run finish while the old stack still exists, so `deploy-lambdas` succeeds against the old region. Check: `gh run list --repo "$GH_REPO" --workflow deploy.yml --limit 1` shows `completed success`.
+2. No sync running, queues and DLQs empty. Pause syncing in the app, wait a minute, then:
+
+```bash
+terraform -chdir="$STACK" init -backend-config=backend.hcl
+terraform -chdir="$STACK" output -raw aws_region; echo          # expect: the old region
+queue_depths "$OLD_REGION"
+```
+
+Check: all four queues (`savepoint-prod-storefront-gather`, `-enrich`, and both `-dlq`) report `"0"` for all three counters. The counts are approximate and lag by about a minute; repeat until two reads agree. `ApproximateNumberOfMessagesNotVisible` is the in-flight count, so a non-zero value means a Lambda is still working. A non-empty DLQ is lost by the destroy (14-day retention); read it first if you need it.
+
+3. Save the current outputs outside the repo (step 3 compares against them):
+
+```bash
+terraform -chdir="$STACK" output -json > ~/storefront-sync-prod-outputs-before-move.json
+jq -r 'keys[]' ~/storefront-sync-prod-outputs-before-move.json
+```
+
+Check: the keys include `gather_queue_url`, `vercel_sqs_role_arn`, `github_lambda_deploy_role_arn`, `gather_function_name`, `enrich_function_name`, `aws_region`, `ssm_parameter_prefix`, `dead_letter_queue_urls`. The file holds ARNs and URLs, no secrets. If you need the last logs, grab them now: the log groups die with the stack (`aws logs tail /aws/lambda/savepoint-prod-storefront-enrich --region "$OLD_REGION" --since 24h > ~/enrich-before-move.log`).
+
+### Step 1: destroy prod/ in the old region
+
+Run this before touching `terraform.tfvars`, so the provider still points at the old region.
+
+```bash
+rg -n prevent_destroy infra/stacks/storefront-sync infra/stacks/storefront-sync/prod/.terraform/modules; echo "rg exit=$?"
+terraform -chdir="$STACK" state list | rg -vc '(^|\.)data\.'
+terraform -chdir="$STACK" plan -destroy -out=destroy.tfplan
+terraform -chdir="$STACK" show destroy.tfplan | less
+```
+
+Checks before applying:
+
+- `rg` prints nothing and `rg exit=1`: no `prevent_destroy` anywhere, so the destroy will not be blocked. (The legacy `envs/*` roots do set it; this stack does not.)
+- The `state list | rg -vc` line prints a number N (managed resources, data sources excluded). The plan summary must read `Plan: 0 to add, 0 to change, N to destroy.` with the same N. N covers 4 queues plus their policies, 2 Lambdas, 2 event source mappings, 2 log groups, 2 function roles and policies, 4 SSM parameters, and 2 IAM roles with policies (`prod/iam.tf`). Anything to add or change means the config drifted: stop and investigate.
+- Every address in the plan is `module.pipeline.*` or `aws_iam_role*.vercel_sqs_send` / `github_lambda_deploy`. The OIDC providers are `data` sources and are not destroyed.
+
+```bash
+terraform -chdir="$STACK" apply destroy.tfplan
+rm -f "$STACK/destroy.tfplan" "$STACK/plan.tfplan"
+```
+
+Expect `Destroy complete! Resources: N destroyed.` The SSM parameters are destroyed with the stack, so the four secrets must be re-put in step 4.
+
+Check:
+
+```bash
+terraform -chdir="$STACK" state list | wc -l                                                  # 0
+aws sqs list-queues --region "$OLD_REGION" --queue-name-prefix savepoint-prod-storefront       # no QueueUrls
+aws lambda list-functions --region "$OLD_REGION" --query "Functions[?starts_with(FunctionName,'savepoint-prod-storefront')].FunctionName"   # []
+aws ssm get-parameters-by-path --region "$OLD_REGION" --path /savepoint/prod/storefront-sync --query 'Parameters[].Name'                    # []
+aws logs describe-log-groups --region "$OLD_REGION" --log-group-name-prefix /aws/lambda/savepoint-prod-storefront --query 'logGroups[].logGroupName'   # []
+aws iam get-role --role-name savepoint-prod-vercel-sqs-send 2>&1 | rg NoSuchEntity             # NoSuchEntity
+aws iam list-open-id-connect-providers --query 'OpenIDConnectProviderList[].Arn' --output text | tr '\t' '\n' | rg 'githubusercontent|oidc.vercel.com'   # both providers still there (shared/)
+```
+
+### Step 2: switch the region
+
+1. `prod/terraform.tfvars` only (the wizard rewrites this file itself; do not touch `shared/terraform.tfvars` or either `backend.hcl`; the state bucket stays in the old region and its `backend.hcl` carries its own region):
+
+```bash
+sed -i '' -E "s/^aws_region[[:space:]]*=.*/aws_region          = \"${NEW_REGION}\"/" "$STACK/terraform.tfvars"   # GNU sed: drop the ''
+rg '^aws_region' "$STACK/terraform.tfvars"
+rg '^region' "$STACK/backend.hcl"
+```
+
+Check: the first prints `aws_region          = "us-east-1"`, the second still prints the state bucket's region (`region = "eu-central-1"`).
+
+2. The AWS-managed SSM key must exist in the new region. It is created lazily on first use, and `modules/pipeline/main.tf` looks it up (`data "aws_kms_alias" "ssm"`, `alias/aws/ssm`), so a region that never stored a SecureString fails the plan with an empty-result error.
+
+```bash
+aws kms describe-key --region "$NEW_REGION" --key-id alias/aws/ssm --query 'KeyMetadata.[KeyManager,KeyState]' --output text
+```
+
+Check: `AWS	Enabled`. On `NotFoundException`, create it by using it once, then remove the probe:
+
+```bash
+aws ssm put-parameter --region "$NEW_REGION" --name /savepoint/tmp/kms-probe --type SecureString --value probe
+aws ssm delete-parameter --region "$NEW_REGION" --name /savepoint/tmp/kms-probe
+aws kms describe-key --region "$NEW_REGION" --key-id alias/aws/ssm --query 'KeyMetadata.[KeyManager,KeyState]' --output text
+```
+
+3. Make sure nothing from the stack already exists in the new region (leftovers from an earlier attempt would collide):
+
+```bash
+aws sqs list-queues --region "$NEW_REGION" --queue-name-prefix savepoint-prod-storefront       # no QueueUrls
+aws lambda list-functions --region "$NEW_REGION" --query "Functions[?starts_with(FunctionName,'savepoint-prod-storefront')].FunctionName"   # []
+```
+
+Wizard answers: the wizard saves its answers in the gitignored `stacks/storefront-sync/.bootstrap.env`. Before 2026-12-03 it had one region (`AWS_REGION`) for the state bucket, the stack and Vercel; moving the stack through it would have changed the state bucket region and the Vercel `AWS_REGION` too. It now keeps a separate `STACK_REGION` (default: `AWS_REGION`, so old answer files keep working). `--from-step 2` is the right way to record the new region, and it also carries you through steps 3 to 6 and the Vercel and GitHub parts of this procedure in one pass:
+
+```bash
+infra/scripts/storefront-sync-bootstrap.sh --dry-run --from-step 2     # preview: read the commands first
+infra/scripts/storefront-sync-bootstrap.sh --from-step 2
+```
+
+Answer: "App AWS region" Enter (keeps `eu-central-1`), "Stack AWS region" `us-east-1`, the rest Enter. Per stage:
+
+| Wizard stage | What to expect on a move |
+|---|---|
+| 3 state bucket | bucket exists and verifies; `backend.hcl` "already up to date" |
+| 4 OIDC check | providers listed; stage 5 reports them "already in state" |
+| 5 apply | `shared/`: "no changes"; `prod/`: diff on `terraform.tfvars` (region line only), answer `y`; plan is creates only; type `yes` |
+| 6 SSM | prompts for the four secrets (step 4 below) |
+| 7 Vercel | Issuer mode `y`; replace `STEAM_SYNC_GATHER_QUEUE_URL` `y`; `STOREFRONT_SYNC_QUEUE` and `AWS_SYNC_ROLE_ARN` also ask to be replaced with the same value: answer `y` (declining a replace stops the wizard); `AWS_REGION` "Is the existing Production AWS_REGION exactly 'eu-central-1'?" `y` |
+| 8 GitHub | sets `AWS_REGION` to the new region; the other three variables "already" correct |
+
+The wizard does not redeploy Vercel (step 5), run `deploy-lambdas` (step 7) or smoke-test (step 8). If you use it, it replaces steps 3, 4 and 6 and the env-var part of step 5; still do the Production redeploy in step 5, then steps 7 and 8. Do the KMS check (item 2) and the leftovers check (item 3) before it, because its stage 5 applies straight away after your `yes`.
+
+### Step 3: apply prod/ in the new region
+
+```bash
+terraform -chdir="$STACK" init -backend-config=backend.hcl
+terraform -chdir="$STACK" plan -out=plan.tfplan
+terraform -chdir="$STACK" show plan.tfplan | less
+terraform -chdir="$STACK" apply plan.tfplan
+```
+
+No `-reconfigure` is needed: the backend (bucket, key, region) did not change; only the provider region did. Checks:
+
+- Plan: `Plan: N to add, 0 to change, 0 to destroy.` with the same N as the destroy, names `savepoint-prod-*`.
+- Outputs, and the IAM ARNs equal the ones saved in step 0:
+
+```bash
+terraform -chdir="$STACK" output -raw aws_region; echo                     # us-east-1
+terraform -chdir="$STACK" output -raw gather_queue_url; echo               # https://sqs.us-east-1.amazonaws.com/<account-id>/savepoint-prod-storefront-gather
+for o in vercel_sqs_role_arn github_lambda_deploy_role_arn gather_function_name enrich_function_name; do
+  if [ "$(terraform -chdir="$STACK" output -raw $o)" = "$(jq -r ".$o.value" ~/storefront-sync-prod-outputs-before-move.json)" ]; then echo "$o unchanged"; else echo "$o CHANGED"; fi
+done
+aws lambda get-function --region "$NEW_REGION" --function-name savepoint-prod-storefront-gather \
+  --query 'Configuration.[FunctionName,Runtime,Architectures[0],State,CodeSize]' --output text
+```
+
+Expect four `unchanged` lines (if a role ARN CHANGED, update `AWS_SYNC_ROLE_ARN` or `AWS_LAMBDA_DEPLOY_ROLE_ARN` too) and `savepoint-prod-storefront-gather nodejs22.x arm64 Active <bytes>`. `CodeSize` is a few hundred bytes: this is the stub (`modules/pipeline/stub/index.mjs`, which throws `not deployed`), not the app. `State` can read `Pending` for a few seconds after creation.
+
+### Step 4: re-put the four SSM secrets
+
+The parameters are back with a placeholder (version 1). Use the loop from the main [Step 4](#step-4-put-the-ssm-secret-values) with the new region (below), or the wizard stage 6 (`--from-step 6`).
+
+```bash
+export SSM_PREFIX=$(terraform -chdir="$STACK" output -raw ssm_parameter_prefix)   # /savepoint/prod/storefront-sync
+for name in POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY; do
+  printf '%s: ' "$name"; read -rs value; echo
+  aws ssm put-parameter --region "$NEW_REGION" --name "${SSM_PREFIX}/${name}" --type SecureString \
+    --value "$value" --overwrite --query Version --output text
+  unset value
+done
+```
+
+Tip for `POSTGRES_PRISMA_URL`: append `sslmode=verify-full` to the Neon pooled string (`&sslmode=verify-full` if it already has a `?` query, otherwise `?sslmode=verify-full`). That silences the `pg` warning about `sslmode` semantics. Do this in SSM only; Vercel's own `POSTGRES_PRISMA_URL` is a separate value.
+
+Check (values are not printed; every version must be above 1):
+
+```bash
+for name in POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY; do
+  printf '%s version=' "$name"
+  aws ssm get-parameter --region "$NEW_REGION" --name "${SSM_PREFIX}/${name}" --query Parameter.Version --output text
+done
+```
+
+### Step 5: Vercel Production
+
+Only `STEAM_SYNC_GATHER_QUEUE_URL` changes. Leave `AWS_REGION` (app region, S3 avatars), `AWS_SYNC_ROLE_ARN` (same ARN, proven in step 3) and `STOREFRONT_SYNC_QUEUE=sqs` alone. Run from the repo root, where `vercel link` ran:
+
+```bash
+vercel env rm STEAM_SYNC_GATHER_QUEUE_URL production --yes
+terraform -chdir="$STACK" output -raw gather_queue_url | vercel env add STEAM_SYNC_GATHER_QUEUE_URL production
+vercel env ls production | rg 'STEAM_SYNC_GATHER_QUEUE_URL|AWS_SYNC_ROLE_ARN|AWS_REGION|STOREFRONT_SYNC_QUEUE'
+```
+
+Check: all four names are listed and `STEAM_SYNC_GATHER_QUEUE_URL` shows a fresh "Updated" age. Environment variables apply only to new deployments, so redeploy Production now (dashboard: Deployments, latest Production, Redeploy; or `vercel redeploy <production-deployment-url>`). Check: the new deployment is `Ready` and is the current Production deployment. Step 8 proves the URL end to end.
+
+### Step 6: GitHub repo variable
+
+```bash
+gh variable set AWS_REGION --repo "$GH_REPO" --body "$NEW_REGION"
+gh variable list --repo "$GH_REPO" | rg '^(AWS_REGION|AWS_LAMBDA_DEPLOY_ROLE_ARN|STEAM_SYNC_GATHER_FUNCTION|STEAM_SYNC_ENRICH_FUNCTION)\b'
+```
+
+Check: `AWS_REGION` reads `us-east-1`; the other three are unchanged. The only reader of this variable is `deploy-lambdas` (`aws-region: ${{ vars.AWS_REGION }}` in `.github/workflows/deploy.yml`).
+
+### Step 7: ship the real code to the new Lambdas
+
+The new functions run the stub. Rerun the deploy so `deploy-lambdas` pushes the bundles:
+
+```bash
+gh workflow run deploy.yml --repo "$GH_REPO" --ref main
+gh run watch --repo "$GH_REPO" $(gh run list --repo "$GH_REPO" --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+```
+
+If `gh run watch` shows an older run, wait a few seconds for the dispatched run to appear and repeat. Checks: both jobs (`migrate`, `deploy-lambdas`) pass, then the code size is far above the stub's few hundred bytes:
+
+```bash
+for stage in gather enrich; do
+  printf '%s ' "$stage"
+  aws lambda get-function --region "$NEW_REGION" --function-name "savepoint-prod-storefront-${stage}" \
+    --query 'Configuration.[CodeSize,LastUpdateStatus]' --output text
+done
+```
+
+Expect megabyte-scale `CodeSize` (the bundles) and `Successful` for both.
+
+### Step 8: smoke test
+
+Trigger one real Steam sync in Production, with a library big enough to need several enrich chunks and the add-all path. In a second terminal:
+
+```bash
+aws logs tail /aws/lambda/savepoint-prod-storefront-gather --region "$NEW_REGION" --since 15m --follow
+aws logs tail /aws/lambda/savepoint-prod-storefront-enrich --region "$NEW_REGION" --since 15m --filter-pattern REPORT --follow
+queue_depths "$NEW_REGION"
+```
+
+Checks:
+
+- The gather log shows an invocation right after you start the sync (proves the Vercel env var, the redeploy and the role).
+- The `REPORT` lines of the enrich function show `Duration:` of a few seconds per chunk (was tens of seconds up to the 60 s timeout), no `Task timed out`.
+- The sync finishes in the app.
+- `queue_depths` shows `"0"` for the queues and both DLQs once it finishes (`...-dlq` entries must be 0).
+
+### Rollback
+
+If the new region misbehaves, repeat this procedure with the regions swapped: run steps 0 and 1 with `OLD_REGION=us-east-1` (drain, destroy), set `aws_region` back to `eu-central-1` in step 2, apply, re-put the secrets, restore `STEAM_SYNC_GATHER_QUEUE_URL` and the GitHub `AWS_REGION`, rerun `deploy.yml`. The `STACK_REGION` answer in the wizard goes back to `eu-central-1` the same way. For a faster stop without moving anything, use [step 9, level 1](#level-1-stop-new-syncs-keep-infra).
 
 ## Secret rotation checklist
 
