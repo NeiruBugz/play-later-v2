@@ -31,6 +31,12 @@
       "version": "3.0.260522-beta",
       "reason": "nitro 3.x is pre-release-only (no stable release exists); 3.0.260522-beta is the npm `latest` and the documented Vercel deploy server layer (savepoint-tanstack/docs/vercel-deployment.md). TanStack Start does not bundle nitro transitively, so it is a direct exact pin. 2026-05-23 audit (SCS-04) risk review: deliberate beta dependency, not an accidental fresh-publish. Re-pin to a stable release when nitro 3.x ships one.",
       "expires": "2026-08-31"
+    },
+    {
+      "name": "cross-spawn",
+      "version": "7.1.2",
+      "reason": "Supply Chain Audit failure 2026-12-03: GHSA-ghv9-86vm-4v8m (critical, Windows-only batch-file command injection) via prisma>@prisma/dev>foreground-child. Every patched 7.x is under 7 days old. 7.1.2 chosen over 7.1.0 (still open to GHSA-w3gc-668g-rf8f, fixed in 7.1.1) and 7.1.1 (Windows batch-file %~dp0 regression, fixed in 7.1.2). Same maintainer, release notes reviewed.",
+      "expires": "2026-12-13"
     }
   ]
 }

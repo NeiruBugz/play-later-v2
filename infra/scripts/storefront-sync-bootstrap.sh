@@ -214,6 +214,7 @@ DEFAULT_REGION="eu-central-1"
 GH_REPO="${GH_REPO:-NeiruBugz/play-later-v2}"
 SSM_SECRET_NAMES=(POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY)
 INPUT_KEYS=(AWS_REGION STATE_BUCKET VERCEL_TEAM_SLUG VERCEL_PROJECT_NAME)
+STACK_REGION="${STACK_REGION:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -226,11 +227,20 @@ DRY_RUN=0
 FROM_STEP=""
 CURRENT_STEP=0
 ACCOUNT_ID=""
+CONFIRMED_ACCOUNT_ID=""
+ACCOUNT_ID_PATTERN='^[0-9]{12}$'
+IDENTITY_ACCOUNT=""
+IDENTITY_ARN=""
+IDENTITY_ERROR=""
 TMP_DIR=""
 REPLY_OUT=""
 REPLY_ERR=""
 PREVIEW=0
 VERCEL_ENV_LISTING=""
+VERCEL_WORK_DIR=""
+CREDS_CHECKED=0
+CRED_RISK=""
+TERRAFORM_PROFILE_NAME="savepoint"
 
 # ── Dry-run aware helpers ────────────────────────────────────────────────
 
@@ -381,19 +391,69 @@ load_inputs() {
     fi
     printf -v "$key" '%s' "$value"
   done
+  value=$(_existing STACK_REGION || true)
+  [[ -z "$value" ]] && value="${STACK_REGION:-}"
+  [[ -z "$value" ]] && value="$AWS_REGION"
+  STACK_REGION="$value"
   export AWS_REGION
 }
 
-ensure_account_id() {
-  [[ -n "$ACCOUNT_ID" ]] && return 0
-  if (( DRY_RUN )); then
-    ACCOUNT_ID="${ACCOUNT_ID_PRESET:-123456789012}"
-    show_cmd aws sts get-caller-identity --query Account --output text
+# read_identity: sets IDENTITY_ACCOUNT and IDENTITY_ARN from aws sts get-caller-identity.
+# Read-only, so it also runs in a dry run (ACCOUNT_ID_PRESET skips the call). On
+# failure it sets IDENTITY_ERROR and returns 1.
+read_identity() {
+  IDENTITY_ACCOUNT=""; IDENTITY_ARN=""; IDENTITY_ERROR=""
+  if (( DRY_RUN )) && [[ -n "${ACCOUNT_ID_PRESET:-}" ]]; then
+    note "[dry-run] using ACCOUNT_ID_PRESET instead of aws sts get-caller-identity"
+    IDENTITY_ACCOUNT="$ACCOUNT_ID_PRESET"; IDENTITY_ARN="(ACCOUNT_ID_PRESET)"
     return 0
   fi
-  read_cmd aws sts get-caller-identity --query Account --output text \
-    || die "aws sts get-caller-identity failed: $REPLY_ERR"
-  ACCOUNT_ID="$REPLY_OUT"
+  (( DRY_RUN )) && show_cmd aws sts get-caller-identity --output json
+  if ! command -v aws >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+    IDENTITY_ERROR="aws and jq must both be installed"
+    return 1
+  fi
+  local out
+  out=$(aws sts get-caller-identity --output json 2>&1) || { IDENTITY_ERROR="$out"; return 1; }
+  IDENTITY_ACCOUNT=$(printf '%s' "$out" | jq -r .Account 2>/dev/null) || { IDENTITY_ERROR="unreadable identity: $out"; return 1; }
+  IDENTITY_ARN=$(printf '%s' "$out" | jq -r .Arn 2>/dev/null) || IDENTITY_ARN="<unknown>"
+  [[ "$IDENTITY_ACCOUNT" =~ $ACCOUNT_ID_PATTERN ]] || { IDENTITY_ERROR="unexpected account id '$IDENTITY_ACCOUNT'"; return 1; }
+}
+
+# ensure_account_id: on any run that skips the preflight gate, require the current
+# credentials to resolve to the account the human confirmed there (saved as
+# CONFIRMED_ACCOUNT_ID). Wrong profile or exported keys stop here, before any change.
+ensure_account_id() {
+  [[ -n "$ACCOUNT_ID" ]] && return 0
+  local saved
+  saved=$(_existing CONFIRMED_ACCOUNT_ID || true)
+
+  if ! read_identity; then
+    (( DRY_RUN )) || die "aws sts get-caller-identity failed: $IDENTITY_ERROR"
+    IDENTITY_ACCOUNT="${saved:-123456789012}"; IDENTITY_ARN="<unknown>"
+    warn "could not read the AWS identity (dry-run: using $IDENTITY_ACCOUNT)"
+  fi
+
+  if [[ -z "$saved" ]]; then
+    warn "No confirmed AWS account is saved yet. These credentials resolve to $IDENTITY_ACCOUNT ($IDENTITY_ARN)."
+    gate "Is $IDENTITY_ACCOUNT the AWS account you intend to deploy to?"
+    persist CONFIRMED_ACCOUNT_ID "$IDENTITY_ACCOUNT"
+    saved="$IDENTITY_ACCOUNT"
+  fi
+  [[ "$saved" =~ $ACCOUNT_ID_PATTERN ]] \
+    || die "Saved CONFIRMED_ACCOUNT_ID '$saved' is not a 12-digit account id. Fix it in $(rel "$ENV_FILE") or rerun: $(rel "${BASH_SOURCE[0]}") --from-step 1"
+
+  if [[ "$saved" != "$IDENTITY_ACCOUNT" ]]; then
+    die "AWS account mismatch: refusing to continue.
+      confirmed in stage 1 (saved): $saved
+      current credentials:          $IDENTITY_ACCOUNT ($IDENTITY_ARN)
+  The current credentials point at a different account. Check AWS_PROFILE and any exported
+  AWS_ACCESS_KEY_ID, run 'aws configure list' to see where they come from, then rerun.
+  If the saved account is the wrong one, rerun $(rel "${BASH_SOURCE[0]}") --from-step 1 to confirm again."
+  fi
+  ACCOUNT_ID="$IDENTITY_ACCOUNT"
+  CONFIRMED_ACCOUNT_ID="$saved"
+  ok "AWS account $ACCOUNT_ID matches the confirmed account"
 }
 
 # tf_out ROOT_DIR OUTPUT_NAME: terraform output -raw, placeholder in a dry run.
@@ -433,6 +493,105 @@ render_file() {
   ok "wrote $(rel "$path")"
 }
 
+# ── AWS credentials Terraform can actually use ───────────────────────────
+
+aws_profile_setting() {
+  # aws_profile_setting KEY PROFILE: read-only CLI query, empty when unset
+  aws configure get "$1" --profile "$2" 2>/dev/null || true
+}
+
+# detect_credential_risk PROFILE: sets CRED_RISK to the reason Terraform may not
+# keep working with the current credentials; empty when they are fine.
+detect_credential_risk() {
+  local profile="$1" key
+  CRED_RISK=""
+  if [[ -n "${AWS_SESSION_TOKEN:-}" ]]; then
+    CRED_RISK="AWS_SESSION_TOKEN is exported: a static snapshot of temporary credentials that expires partway through (ExpiredToken)."
+    return 0
+  fi
+  [[ -n "${AWS_ACCESS_KEY_ID:-}" ]] && return 0
+  [[ -n "$(aws_profile_setting credential_process "$profile")" ]] && return 0
+  if [[ -n "$(aws_profile_setting login_session "$profile")" ]]; then
+    CRED_RISK="Profile '$profile' signs in with 'aws login' (login_session). The AWS CLI reads it, Terraform $TF_VERSION does not (\"No valid credential sources found\")."
+  fi
+}
+
+# print_credential_guidance PROFILE: explains CRED_RISK and prints the profile to add.
+print_credential_guidance() {
+  local profile="$1" region new_profile="$TERRAFORM_PROFILE_NAME"
+  [[ "$profile" == "$new_profile" ]] && new_profile="${new_profile}-tf"
+  region=$(_existing AWS_REGION || true)
+  [[ -z "$region" ]] && region="${AWS_REGION:-}"
+  [[ -z "$region" ]] && region=$(aws_profile_setting region "$profile")
+  [[ -z "$region" ]] && region="$DEFAULT_REGION"
+
+  printf '\n'
+  warn "$CRED_RISK"
+  if [[ -n "$(aws_profile_setting credential_process "$profile")" ]]; then
+    say "Profile '$profile' already refreshes itself; the exported variables override it."
+    say "In this shell:"
+    printf '      unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN\n'
+    return 0
+  fi
+  say "Terraform refreshes credentials by itself only through a profile with credential_process;"
+  say "a pasted snapshot expires partway through apply. Add this to ~/.aws/config (the wizard never edits it):"
+  printf '\n      [profile %s]\n' "$new_profile"
+  printf '      credential_process = aws configure export-credentials --profile %s --format process\n' "$profile"
+  printf '      region = %s\n\n' "$region"
+  say "Then, in this shell:"
+  printf '      unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN\n'
+  printf '      export AWS_PROFILE=%s\n' "$new_profile"
+  printf '      %s\n' "$(rel "${BASH_SOURCE[0]}")"
+}
+
+# credential_preflight: once per run, before any terraform stage. Silent when the
+# credentials are fine; otherwise explains and lets the human stop (default) or go on.
+credential_preflight() {
+  (( CREDS_CHECKED )) && return 0
+  CREDS_CHECKED=1
+  command -v aws >/dev/null 2>&1 || return 0
+  local profile choice=""
+  profile="${AWS_PROFILE:-default}"
+  (( DRY_RUN )) && note "[dry-run] read-only: aws configure get credential_process|login_session|region --profile $profile"
+  detect_credential_risk "$profile"
+  [[ -z "$CRED_RISK" ]] && return 0
+
+  print_credential_guidance "$profile"
+  printf '\n'
+  say "1) Stop now so you can set that up  [default]"
+  say "2) Continue anyway (Terraform may fail or the credentials may expire mid-apply)"
+  if (( DRY_RUN )); then
+    note "[dry-run] would ask: 1 or 2 (default 1); continuing"
+    return 0
+  fi
+  printf '  %s? Choose 1 or 2 [1] %s' "$YELLOW" "$RESET"
+  read -r choice || true
+  if [[ "$choice" == "2" ]]; then
+    warn "Continuing with credentials Terraform may not accept."
+    return 0
+  fi
+  abort_clean "Stopped so you can set up the profile. Nothing was changed. Rerun after exporting AWS_PROFILE."
+}
+
+# recheck_aws_credentials: cheap check before a stage that runs terraform. An
+# expired session dies here with guidance instead of failing mid-apply.
+recheck_aws_credentials() {
+  credential_preflight
+  if (( DRY_RUN )); then
+    note "[dry-run] would re-check credentials: aws sts get-caller-identity"
+    return 0
+  fi
+  local out rc=0 profile="${AWS_PROFILE:-default}"
+  out=$(aws sts get-caller-identity --output json 2>&1) || rc=$?
+  (( rc == 0 )) && return 0
+  if grep -Eqi 'expired' <<<"$out"; then
+    detect_credential_risk "$profile"
+    [[ -n "$CRED_RISK" ]] && print_credential_guidance "$profile"
+    die "AWS credentials expired (${out%%$'\n'*}). Refresh the login behind profile '$profile' (aws login, or aws sso login --profile <name>), then rerun: $(rel "${BASH_SOURCE[0]}") --from-step $CURRENT_STEP"
+  fi
+  die "aws sts get-caller-identity failed before stage $CURRENT_STEP: $out"
+}
+
 oidc_provider_arn() {
   # prints the ARN of the IAM OIDC provider whose URL path ends with $1, or nothing
   local suffix="$1"
@@ -447,6 +606,7 @@ step_1_preflight() {
   say "Checks the CLIs and logins the later stages rely on. Nothing is changed."
   say "AWS credentials come from your environment: AWS_PROFILE=${AWS_PROFILE:-<default credential chain>}"
   note "Use an admin profile for the target account (export AWS_PROFILE=... before running this wizard)."
+  note "Signed in with 'aws login'? Terraform needs a credential_process profile; this stage checks and tells you."
   printf '\n'
 
   local tool hint missing=0
@@ -483,17 +643,28 @@ step_1_preflight() {
   fi
 
   printf '\n'
+  if [[ -n "${AWS_ACCESS_KEY_ID:-}" ]]; then
+    warn "AWS_ACCESS_KEY_ID is exported: it overrides AWS_PROFILE. Unset it unless that is intended."
+  fi
+  credential_preflight
   if (( DRY_RUN )); then
-    show_cmd aws sts get-caller-identity
+    show_cmd aws configure list
     show_cmd gh auth status
     show_cmd vercel whoami
-    ACCOUNT_ID="${ACCOUNT_ID_PRESET:-123456789012}"
+    if read_identity; then
+      ACCOUNT_ID="$IDENTITY_ACCOUNT"
+      ok "AWS account $ACCOUNT_ID as $IDENTITY_ARN"
+    else
+      ACCOUNT_ID="123456789012"
+      warn "could not read the AWS identity (dry-run: using placeholder $ACCOUNT_ID)"
+    fi
   else
-    local identity
-    identity=$(aws sts get-caller-identity --output json 2>&1) \
-      || die "aws sts get-caller-identity failed. Set AWS_PROFILE or run aws sso login. Output: $identity"
-    ACCOUNT_ID=$(printf '%s' "$identity" | jq -r .Account)
-    ok "AWS account $ACCOUNT_ID as $(printf '%s' "$identity" | jq -r .Arn)"
+    note "Where the AWS credentials come from (aws configure list, keys are masked):"
+    aws configure list 2>&1 | sed 's/^/      /' || true
+    read_identity \
+      || die "aws sts get-caller-identity failed. Set AWS_PROFILE, or sign in again with 'aws login' / 'aws sso login --profile <name>'. Output: $IDENTITY_ERROR"
+    ACCOUNT_ID="$IDENTITY_ACCOUNT"
+    ok "AWS account $ACCOUNT_ID as $IDENTITY_ARN"
     gh auth status >/dev/null 2>&1 || die "gh is not authenticated. Run: gh auth login (needs admin on $GH_REPO)."
     ok "gh authenticated"
     local vercel_user
@@ -502,8 +673,16 @@ step_1_preflight() {
   fi
 
   printf '\n'
+  local saved
+  saved=$(_existing CONFIRMED_ACCOUNT_ID || true)
+  if [[ -n "$saved" && "$saved" != "$ACCOUNT_ID" ]]; then
+    warn "An earlier run confirmed account $saved, but these credentials are for $ACCOUNT_ID. Confirming below replaces the saved account."
+  fi
   warn "Confirm $ACCOUNT_ID is the AWS account you intend to deploy to."
   gate "Continue with this account?"
+  note "The confirmed account is saved; later runs stop if the credentials resolve to another account, and both Terraform roots refuse it (allowed_account_ids)."
+  persist CONFIRMED_ACCOUNT_ID "$ACCOUNT_ID"
+  CONFIRMED_ACCOUNT_ID="$ACCOUNT_ID"
 }
 
 # ── Stage 2: inputs ──────────────────────────────────────────────────────
@@ -514,8 +693,11 @@ step_2_inputs() {
   say "Answered once; reruns offer the saved value (Enter keeps it)."
   printf '\n'
 
-  note "Region must equal the AWS_REGION Vercel already uses for the S3 avatar bucket (one region for every AWS client)."
-  input AWS_REGION "AWS region" "$DEFAULT_REGION" '^[a-z]{2}(-[a-z]+)+-[0-9]$' "Expected a region such as eu-central-1."
+  note "App region: the state bucket and the AWS_REGION Vercel already uses for the S3 avatar bucket. Never changes when the stack moves."
+  input AWS_REGION "App AWS region" "$DEFAULT_REGION" '^[a-z]{2}(-[a-z]+)+-[0-9]$' "Expected a region such as eu-central-1."
+
+  note "Stack region: queues, Lambdas, log groups and SSM parameters. Put it in the same region as the database. To move the stack, change only this."
+  input STACK_REGION "Stack AWS region" "$AWS_REGION" '^[a-z]{2}(-[a-z]+)+-[0-9]$' "Expected a region such as us-east-1."
 
   note "State bucket (created in stage 3). Suggested: savepoint-tfstate-<account-id>."
   input STATE_BUCKET "State bucket name" "savepoint-tfstate-${ACCOUNT_ID}" '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$' "3-63 chars, lowercase letters, digits, dots, hyphens."
@@ -531,7 +713,7 @@ step_2_inputs() {
   input VERCEL_PROJECT_NAME "Vercel project name" "" '^[a-zA-Z0-9][a-zA-Z0-9._-]*$' "Project name, not the ID."
 
   printf '\n'
-  ok "account=$ACCOUNT_ID region=$AWS_REGION bucket=$STATE_BUCKET team=$VERCEL_TEAM_SLUG project=$VERCEL_PROJECT_NAME repo=$GH_REPO"
+  ok "account=$ACCOUNT_ID region=$AWS_REGION stack_region=$STACK_REGION bucket=$STATE_BUCKET team=$VERCEL_TEAM_SLUG project=$VERCEL_PROJECT_NAME repo=$GH_REPO"
   export AWS_REGION
 }
 
@@ -688,6 +870,7 @@ tf_plan_and_apply() {
   # tf_plan_and_apply DIR: plan -out, show, require "yes", apply the saved plan
   local dir="$1" rc=0 shown
   shown=$(rel "$dir")
+  recheck_aws_credentials
   run terraform "-chdir=$dir" init -backend-config=backend.hcl
 
   if [[ "$dir" == "$SHARED_DIR" ]]; then
@@ -733,11 +916,12 @@ tf_plan_and_apply() {
 step_5_terraform_apply() {
   stage "terraform apply: shared/ then prod/"
   say "Order matters: prod/ looks both OIDC providers up by URL, so shared/ goes first."
-  say "Each root: write terraform.tfvars, init, plan -out, you read the plan, you type yes, apply the saved plan."
+  say "Each root: write terraform.tfvars (incl. the confirmed aws_account_id), init, plan -out, you read the plan, you type yes, apply the saved plan."
   printf '\n'
 
   step "shared/"
-  render_file "$SHARED_DIR/terraform.tfvars" "$(printf 'aws_region       = "%s"\nvercel_team_slug = "%s"' "$AWS_REGION" "$VERCEL_TEAM_SLUG")"
+  [[ "$CONFIRMED_ACCOUNT_ID" =~ $ACCOUNT_ID_PATTERN ]] || die "No confirmed AWS account to write into terraform.tfvars. Run stage 1 first: $(rel "${BASH_SOURCE[0]}") --from-step 1"
+  render_file "$SHARED_DIR/terraform.tfvars" "$(printf 'aws_account_id   = "%s"\naws_region       = "%s"\nvercel_team_slug = "%s"' "$CONFIRMED_ACCOUNT_ID" "$AWS_REGION" "$VERCEL_TEAM_SLUG")"
   tf_plan_and_apply "$SHARED_DIR"
   printf '\n'
   if (( DRY_RUN )); then
@@ -750,7 +934,7 @@ step_5_terraform_apply() {
 
   printf '\n'
   step "prod/"
-  render_file "$PROD_DIR/terraform.tfvars" "$(printf 'aws_region          = "%s"\nvercel_team_slug    = "%s"\nvercel_project_name = "%s"' "$AWS_REGION" "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME")"
+  render_file "$PROD_DIR/terraform.tfvars" "$(printf 'aws_account_id      = "%s"\naws_region          = "%s"\nvercel_team_slug    = "%s"\nvercel_project_name = "%s"' "$CONFIRMED_ACCOUNT_ID" "$STACK_REGION" "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME")"
   tf_plan_and_apply "$PROD_DIR"
 
   printf '\n'
@@ -762,11 +946,11 @@ step_5_terraform_apply() {
     ok "$output_name = $value"
   done
   if (( DRY_RUN )); then
-    show_cmd aws lambda get-function --function-name "<gather function>" --query 'Configuration.[FunctionName,Runtime,Architectures[0],State]' --output text
+    show_cmd aws lambda get-function --region "$STACK_REGION" --function-name "<gather function>" --query 'Configuration.[FunctionName,Runtime,Architectures[0],State]' --output text
   else
     local gather_function
     gather_function=$(tf_out "$PROD_DIR" gather_function_name)
-    value=$(aws lambda get-function --function-name "$gather_function" \
+    value=$(aws lambda get-function --region "$STACK_REGION" --function-name "$gather_function" \
       --query 'Configuration.[FunctionName,Runtime,Architectures[0],State]' --output text)
     ok "lambda: $value"
     [[ "$value" == *"nodejs22.x"*"arm64"*"Active"* ]] || warn "Expected '... nodejs22.x arm64 Active'."
@@ -778,7 +962,7 @@ step_5_terraform_apply() {
 
 ssm_version() {
   # prints the parameter version, or nothing if it cannot be read
-  aws ssm get-parameter --name "$1" --query Parameter.Version --output text 2>/dev/null || true
+  aws ssm get-parameter --region "$STACK_REGION" --name "$1" --query Parameter.Version --output text 2>/dev/null || true
 }
 
 secret_source_hint() {
@@ -792,6 +976,7 @@ secret_source_hint() {
 
 step_6_ssm_secrets() {
   stage "SSM SecureString secrets"
+  recheck_aws_credentials
   say "Terraform created four parameters with a placeholder and ignore_changes on the value."
   say "Real values go in out of band: hidden prompts, passed to the AWS CLI from a 0600 temp file (never on the command line), never saved."
   printf '\n'
@@ -801,7 +986,7 @@ step_6_ssm_secrets() {
   for name in "${SSM_SECRET_NAMES[@]}"; do
     param="${prefix}/${name}"
     if (( DRY_RUN )); then
-      show_cmd aws ssm get-parameter --name "$param" --query Parameter.Version --output text
+      show_cmd aws ssm get-parameter --region "$STACK_REGION" --name "$param" --query Parameter.Version --output text
       todo+=("$name")
       continue
     fi
@@ -844,7 +1029,7 @@ step_6_ssm_secrets() {
     printf '\n'
     say "About to run (values are read from a temp file, not shown):"
     for name in "${todo[@]}"; do
-      show_cmd aws ssm put-parameter --name "${prefix}/${name}" --type SecureString --value "file://<temp file>" --overwrite --query Version --output text
+      show_cmd aws ssm put-parameter --region "$STACK_REGION" --name "${prefix}/${name}" --type SecureString --value "file://<temp file>" --overwrite --query Version --output text
     done
     gate "Write ${#todo[@]} SecureString parameter(s) to SSM?"
     if (( ! DRY_RUN )); then
@@ -852,7 +1037,7 @@ step_6_ssm_secrets() {
       for i in "${!todo[@]}"; do
         name="${todo[$i]}"
         ( umask 077; printf '%s' "${todo_values[$i]}" > "$secret_file" )
-        new_version=$(aws ssm put-parameter --name "${prefix}/${name}" --type SecureString \
+        new_version=$(aws ssm put-parameter --region "$STACK_REGION" --name "${prefix}/${name}" --type SecureString \
           --value "file://${secret_file}" --overwrite --query Version --output text)
         rm -f "$secret_file"
         ok "$name written (version $new_version)"
@@ -867,7 +1052,7 @@ step_6_ssm_secrets() {
   for name in "${SSM_SECRET_NAMES[@]}"; do
     param="${prefix}/${name}"
     if (( DRY_RUN )); then
-      show_cmd aws ssm get-parameter --name "$param" --query Parameter.Version --output text
+      show_cmd aws ssm get-parameter --region "$STACK_REGION" --name "$param" --query Parameter.Version --output text
       continue
     fi
     version=$(ssm_version "$param")
@@ -920,14 +1105,14 @@ step_7_vercel() {
 
   printf '\n'
   say "Part B: Production env vars (Production only, so Preview shows sync as unavailable)."
-  cd "$REPO_ROOT"
-  if [[ ! -f "$REPO_ROOT/.vercel/project.json" ]]; then
-    note "Repo is not linked to a Vercel project yet (Root Directory must be savepoint-tanstack/ in the project settings)."
-    gate "Link this repo to Vercel project $VERCEL_PROJECT_NAME?"
-    run vercel link --yes --project "$VERCEL_PROJECT_NAME" --scope "$VERCEL_TEAM_SLUG"
-  else
-    ok ".vercel/project.json present (already linked)"
-  fi
+  recheck_aws_credentials
+  VERCEL_WORK_DIR="$TMP_DIR/vercel-work"
+  mkdir -p "$VERCEL_WORK_DIR"
+  note "Vercel commands run in a throwaway directory, removed on exit: current Vercel CLIs write .vercel/ and pull .env.local into the linked directory, and none of that belongs in the repo."
+  show_cmd cd "$VERCEL_WORK_DIR"
+  cd "$VERCEL_WORK_DIR"
+  gate "Link that directory to Vercel project $VERCEL_PROJECT_NAME (the project's own Root Directory setting is untouched)?"
+  run vercel link --yes --project "$VERCEL_PROJECT_NAME" --scope "$VERCEL_TEAM_SLUG"
 
   local queue_url role_arn
   queue_url=$(tf_out "$PROD_DIR" gather_queue_url)
@@ -964,6 +1149,7 @@ step_7_vercel() {
 
 step_8_github() {
   stage "GitHub: production environment and repo variables"
+  recheck_aws_credentials
   say "deploy-lambdas assumes the deploy role over OIDC: no AWS keys are stored in GitHub."
   say "Variables are repo-level (not environment) on purpose: a job-level if: cannot read environment variables."
   printf '\n'
@@ -1026,7 +1212,7 @@ step_8_github() {
 
 step_9_summary() {
   stage "Done: what exists now and what comes next"
-  ok "state bucket $STATE_BUCKET (region $AWS_REGION)"
+  ok "state bucket $STATE_BUCKET (region $AWS_REGION); stack region $STACK_REGION"
   ok "shared/ and prod/ applied: OIDC providers, 2 queues + DLQs, 2 Lambdas (stub), 4 SSM secrets, 2 IAM roles"
   ok "Vercel Production env vars set, OIDC issuer in Team mode"
   ok "GitHub production environment and 4 repo variables set"
@@ -1050,11 +1236,15 @@ Guided one-time bootstrap of the spec-030 storefront-sync infrastructure
 (follows infra/docs/storefront-sync-runbook.md).
 
   --dry-run      Print every command without executing it. No AWS, Vercel or
-                 GitHub call is made and no file is written. Inputs come from
-                 the environment (AWS_REGION, STATE_BUCKET, VERCEL_TEAM_SLUG,
-                 VERCEL_PROJECT_NAME, ACCOUNT_ID_PRESET) or defaults.
+                 GitHub call is made and no file is written; the only AWS calls
+                 are read-only: sts get-caller-identity (skipped when ACCOUNT_ID_PRESET
+                 is set) and aws configure get (profile credential settings). Inputs come from the environment (AWS_REGION, STACK_REGION, STATE_BUCKET,
+                 VERCEL_TEAM_SLUG, VERCEL_PROJECT_NAME, ACCOUNT_ID_PRESET) or defaults.
   --from-step N  Start at stage N (1-$TOTAL_STAGES). Default: resume after the last
                  completed stage recorded in $(rel "$ENV_FILE").
+
+The account confirmed in stage 1 is saved as CONFIRMED_ACCOUNT_ID; later runs and
+--from-step N stop if the current AWS credentials resolve to a different account.
 
 Stages: 1 preflight, 2 inputs, 3 state bucket, 4 OIDC check, 5 terraform apply,
         6 SSM secrets, 7 Vercel, 8 GitHub, 9 summary.
@@ -1095,7 +1285,7 @@ run_wizard() {
   (( DRY_RUN )) && warn "Dry run: commands are printed, nothing is executed or written."
   printf '\n'
 
-  if (( start > 2 )); then load_inputs; ensure_account_id; fi
+  if (( start > 2 )); then credential_preflight; load_inputs; ensure_account_id; fi
 
   local n
   for (( n = start; n <= TOTAL_STAGES; n++ )); do
