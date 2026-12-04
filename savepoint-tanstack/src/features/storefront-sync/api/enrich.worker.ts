@@ -38,7 +38,7 @@ type EnrichRunSummary = {
   lookedUp: number;
   found: number;
   added: number;
-  ms: { igdb: number; upsert: number; addAll: number };
+  ms: { lookup: number; upsert: number; addAll: number };
 };
 
 export async function runEnrichMessage(args: {
@@ -54,7 +54,7 @@ export async function runEnrichMessage(args: {
     lookedUp: 0,
     found: 0,
     added: 0,
-    ms: { igdb: 0, upsert: 0, addAll: 0 },
+    ms: { lookup: 0, upsert: 0, addAll: 0 },
   };
 
   try {
@@ -102,7 +102,7 @@ async function enrichChunk(
   summary.lookedUp = rowsNeedingLookup.length;
 
   const isFinalAttempt = receiveCount >= env.SYNC_MAX_RECEIVE_COUNT;
-  const results = await timed(summary.ms, "igdb", () =>
+  const results = await timed(summary.ms, "lookup", () =>
     isFinalAttempt
       ? Promise.resolve(
           rowsNeedingLookup.map((row) => ({ id: row.id, gameId: null }))
