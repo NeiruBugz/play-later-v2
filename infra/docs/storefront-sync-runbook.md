@@ -603,6 +603,8 @@ Run from the repo root. `OLD_REGION` is where the stack is now, `NEW_REGION` whe
 export OLD_REGION=eu-central-1
 export NEW_REGION=us-east-1
 export GH_REPO=NeiruBugz/play-later-v2
+export VERCEL_TEAM_SLUG=your-vercel-team-slug
+export VERCEL_PROJECT_NAME=your-vercel-project-name
 export STACK=infra/stacks/storefront-sync/prod
 export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text); echo "account=$ACCOUNT_ID"
 
@@ -774,7 +776,7 @@ Expect four `unchanged` lines (if a role ARN CHANGED, update `AWS_SYNC_ROLE_ARN`
 
 ### Step 4: re-put the four SSM secrets
 
-The parameters are back with a placeholder (version 1). Use the loop from the main [Step 4](#step-4-put-the-ssm-secret-values) with the new region (below), or the wizard stage 6 (`--from-step 6`).
+The parameters are back with a placeholder (version 1). Use the loop from the main [Step 4](#step-4-put-the-ssm-secret-values) with the new region (below). The wizard stage 6 (`--from-step 6`) works only once its saved `STACK_REGION` is the new region (set by `--from-step 2`); after a manual Step 3 it still holds the old region and stops with "Parameter … not found".
 
 ```bash
 export SSM_PREFIX=$(terraform -chdir="$STACK" output -raw ssm_parameter_prefix)   # /savepoint/prod/storefront-sync
@@ -799,12 +801,16 @@ done
 
 ### Step 5: Vercel Production
 
-Only `STEAM_SYNC_GATHER_QUEUE_URL` changes. Leave `AWS_REGION` (app region, S3 avatars), `AWS_SYNC_ROLE_ARN` (same ARN, proven in step 3) and `STOREFRONT_SYNC_QUEUE=sqs` alone. Run from the repo root, where `vercel link` ran:
+Only `STEAM_SYNC_GATHER_QUEUE_URL` changes. Leave `AWS_REGION` (app region, S3 avatars), `AWS_SYNC_ROLE_ARN` (same ARN, proven in step 3) and `STOREFRONT_SYNC_QUEUE=sqs` alone. Run from the repo root; `vercel` runs in a throwaway linked directory (as in the main step 5), `terraform` stays in the repo root so the relative `$STACK` resolves:
 
 ```bash
-vercel env rm STEAM_SYNC_GATHER_QUEUE_URL production --yes
-terraform -chdir="$STACK" output -raw gather_queue_url | vercel env add STEAM_SYNC_GATHER_QUEUE_URL production
-vercel env ls production | rg 'STEAM_SYNC_GATHER_QUEUE_URL|AWS_SYNC_ROLE_ARN|AWS_REGION|STOREFRONT_SYNC_QUEUE'
+VERCEL_DIR=$(mktemp -d)
+vc() { (cd "$VERCEL_DIR" && vercel "$@"); }
+vc link --yes --project "$VERCEL_PROJECT_NAME" --scope "$VERCEL_TEAM_SLUG"
+vc env rm STEAM_SYNC_GATHER_QUEUE_URL production --yes
+terraform -chdir="$STACK" output -raw gather_queue_url | vc env add STEAM_SYNC_GATHER_QUEUE_URL production
+vc env ls production | rg 'STEAM_SYNC_GATHER_QUEUE_URL|AWS_SYNC_ROLE_ARN|AWS_REGION|STOREFRONT_SYNC_QUEUE'
+rm -rf "$VERCEL_DIR"
 ```
 
 Check: all four names are listed and `STEAM_SYNC_GATHER_QUEUE_URL` shows a fresh "Updated" age. Environment variables apply only to new deployments, so redeploy Production now (dashboard: Deployments, latest Production, Redeploy; or `vercel redeploy <production-deployment-url>`). Check: the new deployment is `Ready` and is the current Production deployment. Step 8 proves the URL end to end.
