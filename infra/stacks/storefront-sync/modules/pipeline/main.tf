@@ -32,11 +32,19 @@ locals {
       maximum_concurrency = 1
       sends_to            = []
     }
+    year-review-close = {
+      memory_size         = 512
+      timeout_seconds     = 120
+      maximum_concurrency = 2
+      sends_to            = ["year-review-close"]
+    }
   }
 
   queue_url_environment_variable_names = {
     enrich       = "STEAM_SYNC_ENRICH_QUEUE_URL"
     achievements = "STEAM_ACHIEVEMENTS_QUEUE_URL"
+
+    year-review-close = "YEAR_REVIEW_CLOSE_QUEUE_URL"
   }
 
   secret_parameter_names = toset([

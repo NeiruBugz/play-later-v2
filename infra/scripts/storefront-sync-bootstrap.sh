@@ -984,8 +984,8 @@ step_8_github() {
 
   printf '\n'
   step "repo variables"
-  local names=(AWS_LAMBDA_DEPLOY_ROLE_ARN AWS_REGION STEAM_SYNC_GATHER_FUNCTION STEAM_SYNC_ENRICH_FUNCTION STEAM_SYNC_ACHIEVEMENTS_FUNCTION)
-  local outputs=(github_lambda_deploy_role_arn aws_region gather_function_name enrich_function_name achievements_function_name)
+  local names=(AWS_LAMBDA_DEPLOY_ROLE_ARN AWS_REGION STEAM_SYNC_GATHER_FUNCTION STEAM_SYNC_ENRICH_FUNCTION STEAM_SYNC_ACHIEVEMENTS_FUNCTION YEAR_REVIEW_CLOSE_FUNCTION)
+  local outputs=(github_lambda_deploy_role_arn aws_region gather_function_name enrich_function_name achievements_function_name year_review_close_function_name)
   local i name value current todo_names=() todo_values=()
   for i in "${!names[@]}"; do
     name="${names[$i]}"

@@ -42,14 +42,14 @@ Both envs use identical module composition. Differences are only in variable val
 | Root | Manages |
 |---|---|
 | `shared/` | Account-wide IAM OIDC providers: Vercel (`https://oidc.vercel.com/<team-slug>`, Team issuer mode) and GitHub Actions. Import an existing GitHub provider instead of recreating it |
-| `prod/` | Gather, enrich and achievements (spec 033) SQS queues plus DLQs, three Lambdas (stub code, real code shipped by `deploy-lambdas` in `deploy.yml`), event source mappings, 4 SSM SecureString secrets under `/savepoint/prod/storefront-sync/`, roles `savepoint-prod-vercel-sqs-send` and `savepoint-prod-github-lambda-deploy` |
+| `prod/` | Gather, enrich, achievements and year-review-close (spec 033) SQS queues plus DLQs, four Lambdas (stub code, real code shipped by `deploy-lambdas` in `deploy.yml`), event source mappings, 4 SSM SecureString secrets under `/savepoint/prod/storefront-sync/`, roles `savepoint-prod-vercel-sqs-send` and `savepoint-prod-github-lambda-deploy` |
 | `modules/pipeline/` | The queues, Lambdas, IAM and SSM shared by `prod/` |
 
 - Pins are exact: Terraform `= 1.14.6`, AWS provider `= 6.73.0`, archive `= 2.8.1`.
 - Commands run from `stacks/storefront-sync/shared/` then `prod/`: `terraform init -backend-config=backend.hcl`, `terraform plan -out=plan.tfplan`, apply the saved plan. `backend.hcl` and `terraform.tfvars` are gitignored; copy from the `.example` files.
 - Owner bootstrap wizard (runbook steps 1-7, resumable, `--dry-run`): `infra/scripts/storefront-sync-bootstrap.sh`; saves non-secret answers to the gitignored `stacks/storefront-sync/.bootstrap.env`.
 - Agents never run `terraform apply`, `aws ssm put-parameter` or any AWS mutation here; validate with `terraform fmt -check -recursive`, `terraform init -backend=false` and `terraform validate`. Apply, SSM values, Vercel and GitHub settings are owner steps in the runbook.
-- GitHub variable contract for `deploy.yml`: `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION`, `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`, `STEAM_SYNC_ACHIEVEMENTS_FUNCTION` (repo variables; the deploy job uses `environment: production`).
+- GitHub variable contract for `deploy.yml`: `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION`, `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`, `STEAM_SYNC_ACHIEVEMENTS_FUNCTION`, `YEAR_REVIEW_CLOSE_FUNCTION` (repo variables; the deploy job uses `environment: production`).
 
 **State bootstrap.** The S3 state bucket (versioned, encrypted, private, TLS-only; suggested name `savepoint-tfstate-<account-id>`) is created once by hand with the AWS CLI, because Terraform cannot create the bucket that holds its own state. Locking uses `use_lockfile = true` (a `.tflock` object), no DynamoDB table. Commands and checks: runbook, step 1. Never delete the bucket while the stack exists.
 

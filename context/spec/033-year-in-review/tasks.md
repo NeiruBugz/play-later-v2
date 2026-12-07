@@ -369,7 +369,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - `build:lambdas` and `smoke:lambdas` pass.
     - Handler unit tests: sweep fan-out and next cursor; close calls the entity; an already-closed recap is a no-op; error → item failure.
     **[Agent: aws-lambda-backend]**
-  - [ ] Terraform in `infra/stacks/storefront-sync/`:
+  - [x] Terraform in `infra/stacks/storefront-sync/`:
     - `year-review-close-q` and its DLQ (same settings as `gather-q`).
     - The `year-review-close` Lambda from the stub zip with `ignore_source_code_hash`, its 7-day log group, and an event source mapping (batch size 1, `maximum_concurrency` 2, `ReportBatchItemFailures`).
     - Its execution role with `sqs:SendMessage` on its own queue (for the fan-out and the next cursor).

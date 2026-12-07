@@ -56,6 +56,7 @@ jobs:
       GATHER_FUNCTION: ${{ vars.STEAM_SYNC_GATHER_FUNCTION }}
       ENRICH_FUNCTION: ${{ vars.STEAM_SYNC_ENRICH_FUNCTION }}
       ACHIEVEMENTS_FUNCTION: ${{ vars.STEAM_SYNC_ACHIEVEMENTS_FUNCTION }}
+      YEAR_REVIEW_CLOSE_FUNCTION: ${{ vars.YEAR_REVIEW_CLOSE_FUNCTION }}
 
     steps:
       - name: Checkout code
@@ -109,9 +110,15 @@ jobs:
             --zip-file fileb://dist-lambdas/steam-achievements.zip \
             --architectures arm64 \
             --query LastUpdateStatus --output text
+          aws lambda update-function-code \
+            --function-name "$YEAR_REVIEW_CLOSE_FUNCTION" \
+            --zip-file fileb://dist-lambdas/year-review-close.zip \
+            --architectures arm64 \
+            --query LastUpdateStatus --output text
 
       - name: Wait for updates to finish
         run: |
           aws lambda wait function-updated --function-name "$GATHER_FUNCTION"
           aws lambda wait function-updated --function-name "$ENRICH_FUNCTION"
           aws lambda wait function-updated --function-name "$ACHIEVEMENTS_FUNCTION"
+          aws lambda wait function-updated --function-name "$YEAR_REVIEW_CLOSE_FUNCTION"

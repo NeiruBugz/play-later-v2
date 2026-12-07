@@ -13,6 +13,16 @@ output "achievements_queue_url" {
   value       = module.pipeline.achievements_queue_url
 }
 
+output "year_review_close_queue_url" {
+  description = "Year-review close queue URL (already injected into the close Lambda as YEAR_REVIEW_CLOSE_QUEUE_URL)"
+  value       = module.pipeline.year_review_close_queue_url
+}
+
+output "year_review_close_queue_arn" {
+  description = "Year-review close queue ARN; the EventBridge Scheduler target for the yearly sweep"
+  value       = module.pipeline.year_review_close_queue_arn
+}
+
 output "vercel_sqs_role_arn" {
   description = "Vercel env AWS_SYNC_ROLE_ARN"
   value       = aws_iam_role.vercel_sqs_send.arn
@@ -36,6 +46,11 @@ output "enrich_function_name" {
 output "achievements_function_name" {
   description = "GitHub repo variable: achievements Lambda function name"
   value       = module.pipeline.function_names["achievements"]
+}
+
+output "year_review_close_function_name" {
+  description = "GitHub repo variable: year-review close Lambda function name"
+  value       = module.pipeline.function_names["year-review-close"]
 }
 
 output "aws_region" {

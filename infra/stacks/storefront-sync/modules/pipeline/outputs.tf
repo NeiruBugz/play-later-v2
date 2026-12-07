@@ -28,6 +28,16 @@ output "achievements_queue_arn" {
   value       = module.queue["achievements"].queue_arn
 }
 
+output "year_review_close_queue_url" {
+  description = "Year-review close queue URL; already injected into the close Lambda as YEAR_REVIEW_CLOSE_QUEUE_URL (it sends its own close messages and next sweep page)"
+  value       = module.queue["year-review-close"].queue_url
+}
+
+output "year_review_close_queue_arn" {
+  description = "Year-review close queue ARN; the EventBridge Scheduler target for the yearly sweep"
+  value       = module.queue["year-review-close"].queue_arn
+}
+
 output "dead_letter_queue_urls" {
   description = "DLQ URLs by pipeline stage, for inspecting poison messages"
   value       = { for stage, queue in module.queue : stage => queue.dead_letter_queue_url }

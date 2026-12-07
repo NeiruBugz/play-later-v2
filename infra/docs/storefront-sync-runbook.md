@@ -22,6 +22,7 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 - [Step 8: smoke-test OIDC](#step-8-smoke-test-oidc)
 - [Step 9: roll back](#step-9-roll-back)
 - [Adding the achievements worker (spec 033, slice 10)](#adding-the-achievements-worker-spec-033-slice-10)
+- [Adding the year-review close worker (spec 033, slice 8)](#adding-the-year-review-close-worker-spec-033-slice-8)
 - [Secret rotation checklist](#secret-rotation-checklist)
 - [Troubleshooting](#troubleshooting)
 
@@ -29,7 +30,7 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 
 - Порядок: 1) бакет под state руками (один раз), 2) проверить, нет ли уже GitHub OIDC provider в аккаунте (если есть, `terraform import`), 3) `apply` в `shared/`, потом в `prod/`, 4) положить 4 секрета в SSM, 5) в Vercel переключить OIDC issuer в Team mode, 6) выставить 4 env-переменные в Vercel, 7) создать/проверить environment `production` в GitHub и 4 repo variables, 8) smoke-тест OIDC, 9) знать, как откатиться.
 - Связка GitHub и AWS без ключей: в AWS создаётся OIDC provider `token.actions.githubusercontent.com` и роль `savepoint-prod-github-lambda-deploy`, которая доверяет только `repo:NeiruBugz/play-later-v2:environment:production`. Workflow получает короткоживущий токен от GitHub и меняет его на временные AWS-креды. Долгоживущих AWS-ключей в GitHub нет. Подробно: [раздел про OIDC](#how-github-and-aws-get-linked-oidc) и [шаг 7](#step-7-link-github-to-aws-environment-and-variables).
-- Переменные GitHub (контракт для `deploy.yml`, Slice 9): `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION`, `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`, `STEAM_SYNC_ACHIEVEMENTS_FUNCTION` (последняя добавлена в spec 033, slice 10; см. [Adding the achievements worker](#adding-the-achievements-worker-spec-033-slice-10)). Ставь их как repo variables (не только в environment), иначе job-level `if:` их не увидит.
+- Переменные GitHub (контракт для `deploy.yml`, Slice 9): `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION`, `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`, `STEAM_SYNC_ACHIEVEMENTS_FUNCTION` (добавлена в spec 033, slice 10; см. [Adding the achievements worker](#adding-the-achievements-worker-spec-033-slice-10)), `YEAR_REVIEW_CLOSE_FUNCTION` (spec 033, slice 8; см. [Adding the year-review close worker](#adding-the-year-review-close-worker-spec-033-slice-8)). Ставь их как repo variables (не только в environment), иначе job-level `if:` их не увидит.
 - Переменные Vercel (только Production): `STOREFRONT_SYNC_QUEUE=sqs`, `STEAM_SYNC_GATHER_QUEUE_URL`, `AWS_SYNC_ROLE_ARN`, `AWS_REGION`.
 - Ничего из `terraform apply`, `put-parameter`, переменных Vercel/GitHub агент не делает, это твои шаги. Старые `infra/envs/*` не трогаем: у них локальный state (и в этом чекауте его нет), стек sync живёт отдельно, state в S3.
 - Откат: [шаг 9](#step-9-roll-back). Быстрый откат без удаления инфры: `STOREFRONT_SYNC_QUEUE` убрать в Vercel, выключить event source mappings, очистить очереди.
@@ -41,11 +42,11 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 | State bucket (by hand, step 1) | S3 | `savepoint-tfstate-<account-id>` (suggested) |
 | Vercel OIDC provider | IAM, `shared/` | `https://oidc.vercel.com/<team-slug>` |
 | GitHub OIDC provider | IAM, `shared/` | `https://token.actions.githubusercontent.com` |
-| Gather, enrich and achievements queues plus DLQs | SQS, `prod/` | `savepoint-prod-storefront-gather`, `savepoint-prod-storefront-enrich`, `savepoint-prod-storefront-achievements` (+ `-dlq`) |
-| Gather, enrich and achievements Lambdas | Lambda, `prod/` | `savepoint-prod-storefront-gather`, `savepoint-prod-storefront-enrich`, `savepoint-prod-storefront-achievements` (stub code until `deploy-lambdas` ships real code) |
+| Gather, enrich, achievements and year-review-close queues plus DLQs | SQS, `prod/` | `savepoint-prod-storefront-gather`, `savepoint-prod-storefront-enrich`, `savepoint-prod-storefront-achievements`, `savepoint-prod-storefront-year-review-close` (+ `-dlq`) |
+| Gather, enrich, achievements and year-review-close Lambdas | Lambda, `prod/` | `savepoint-prod-storefront-gather`, `savepoint-prod-storefront-enrich`, `savepoint-prod-storefront-achievements`, `savepoint-prod-storefront-year-review-close` (stub code until `deploy-lambdas` ships real code) |
 | Lambda secrets | SSM SecureString, `prod/` | `/savepoint/prod/storefront-sync/{POSTGRES_PRISMA_URL,IGDB_CLIENT_ID,IGDB_CLIENT_SECRET,STEAM_API_KEY}` |
 | Vercel runtime role | IAM, `prod/` | `savepoint-prod-vercel-sqs-send` (`sqs:SendMessage` on the gather queue only) |
-| GitHub deploy role | IAM, `prod/` | `savepoint-prod-github-lambda-deploy` (`lambda:UpdateFunctionCode`, `GetFunction`, `GetFunctionConfiguration` on the three functions only) |
+| GitHub deploy role | IAM, `prod/` | `savepoint-prod-github-lambda-deploy` (`lambda:UpdateFunctionCode`, `GetFunction`, `GetFunctionConfiguration` on the four functions only) |
 
 Terraform is pinned: Terraform `= 1.14.6`, AWS provider `= 6.73.0`, archive `= 2.8.1`. State is in S3 with `use_lockfile = true` (no DynamoDB table).
 
@@ -58,7 +59,7 @@ OIDC means GitHub proves "this job runs in repo X, environment Y" with a short-l
 The link has three parts, all created by this stack, plus two settings you make in GitHub:
 
 1. AWS knows GitHub as a trusted token issuer: the IAM OIDC provider `token.actions.githubusercontent.com` (`shared/oidc.tf`).
-2. AWS has a role that trusts only this repo's `production` environment: `savepoint-prod-github-lambda-deploy`, trust condition `sub = repo:NeiruBugz/play-later-v2:environment:production`, `aud = sts.amazonaws.com` (`prod/iam.tf`). Its permissions are limited to updating the three Lambda functions.
+2. AWS has a role that trusts only this repo's `production` environment: `savepoint-prod-github-lambda-deploy`, trust condition `sub = repo:NeiruBugz/play-later-v2:environment:production`, `aud = sts.amazonaws.com` (`prod/iam.tf`). Its permissions are limited to updating the four Lambda functions.
 3. GitHub knows which role to assume: the repo variable `AWS_LAMBDA_DEPLOY_ROLE_ARN` (step 7), used by `aws-actions/configure-aws-credentials` in a job that has `permissions: id-token: write` and `environment: production`.
 
 The same shape links Vercel and AWS: provider `https://oidc.vercel.com/<team-slug>` and role `savepoint-prod-vercel-sqs-send`, trust `sub = owner:<team-slug>:project:<project-name>:environment:production` (steps 5 and 6). Vercel reference: <https://vercel.com/docs/oidc/aws>.
@@ -354,7 +355,7 @@ gh api -X PUT "repos/${GH_REPO}/environments/production"
 
 Console equivalent: GitHub repo, Settings, Environments, New environment, name `production`. Optional hardening in the same screen: "Deployment branches and tags" limited to `main`, so only `main` can assume the AWS role.
 
-Part B, the variables. Set the five variables. They are repository variables, not environment variables, on purpose: a job-level `if:` cannot read environment-scoped variables, and `deploy-lambdas` skips cleanly when `vars.AWS_LAMBDA_DEPLOY_ROLE_ARN` is unset. They are not secret (an ARN and names). This is the contract the `deploy-lambdas` job (Slice 9) uses:
+Part B, the variables. Set the six variables. They are repository variables, not environment variables, on purpose: a job-level `if:` cannot read environment-scoped variables, and `deploy-lambdas` skips cleanly when `vars.AWS_LAMBDA_DEPLOY_ROLE_ARN` is unset. They are not secret (an ARN and names). This is the contract the `deploy-lambdas` job (Slice 9) uses:
 
 | Variable | Value | Source |
 |---|---|---|
@@ -363,6 +364,7 @@ Part B, the variables. Set the five variables. They are repository variables, no
 | `STEAM_SYNC_GATHER_FUNCTION` | `savepoint-prod-storefront-gather` | `terraform output -raw gather_function_name` |
 | `STEAM_SYNC_ENRICH_FUNCTION` | `savepoint-prod-storefront-enrich` | `terraform output -raw enrich_function_name` |
 | `STEAM_SYNC_ACHIEVEMENTS_FUNCTION` | `savepoint-prod-storefront-achievements` | `terraform output -raw achievements_function_name` |
+| `YEAR_REVIEW_CLOSE_FUNCTION` | `savepoint-prod-storefront-year-review-close` | `terraform output -raw year_review_close_function_name` |
 
 ```bash
 STACK=infra/stacks/storefront-sync/prod
@@ -371,6 +373,7 @@ gh variable set AWS_REGION                 --repo "$GH_REPO" --body "$(terraform
 gh variable set STEAM_SYNC_GATHER_FUNCTION --repo "$GH_REPO" --body "$(terraform -chdir=$STACK output -raw gather_function_name)"
 gh variable set STEAM_SYNC_ENRICH_FUNCTION --repo "$GH_REPO" --body "$(terraform -chdir=$STACK output -raw enrich_function_name)"
 gh variable set STEAM_SYNC_ACHIEVEMENTS_FUNCTION --repo "$GH_REPO" --body "$(terraform -chdir=$STACK output -raw achievements_function_name)"
+gh variable set YEAR_REVIEW_CLOSE_FUNCTION --repo "$GH_REPO" --body "$(terraform -chdir=$STACK output -raw year_review_close_function_name)"
 ```
 
 Check:
@@ -379,9 +382,9 @@ Check:
 gh variable list --repo "$GH_REPO"
 ```
 
-Expect the five names with the values from the table. No AWS secret (`AWS_ACCESS_KEY_ID` and the like) is needed or should be added: the role is assumed through OIDC.
+Expect the six names with the values from the table. No AWS secret (`AWS_ACCESS_KEY_ID` and the like) is needed or should be added: the role is assumed through OIDC.
 
-How the workflow uses it (for reference): the `deploy-lambdas` job (runs on `main` only, after `migrate`) declares `environment: production` and `permissions: { id-token: write, contents: read }`, then builds and smoke-checks the three Lambda bundles (`pnpm build:lambdas`, `pnpm smoke:lambdas`), then `aws-actions/configure-aws-credentials` with `role-to-assume: ${{ vars.AWS_LAMBDA_DEPLOY_ROLE_ARN }}` and `aws-region: ${{ vars.AWS_REGION }}`, then `aws lambda update-function-code` on `vars.STEAM_SYNC_GATHER_FUNCTION`, `vars.STEAM_SYNC_ENRICH_FUNCTION` and `vars.STEAM_SYNC_ACHIEVEMENTS_FUNCTION`. If you only set the variables as environment-scoped (`--env production`), the steps still work but the job-level skip condition does not.
+How the workflow uses it (for reference): the `deploy-lambdas` job (runs on `main` only, after `migrate`) declares `environment: production` and `permissions: { id-token: write, contents: read }`, then builds and smoke-checks the four Lambda bundles (`pnpm build:lambdas`, `pnpm smoke:lambdas`), then `aws-actions/configure-aws-credentials` with `role-to-assume: ${{ vars.AWS_LAMBDA_DEPLOY_ROLE_ARN }}` and `aws-region: ${{ vars.AWS_REGION }}`, then `aws lambda update-function-code` on `vars.STEAM_SYNC_GATHER_FUNCTION`, `vars.STEAM_SYNC_ENRICH_FUNCTION` `vars.STEAM_SYNC_ACHIEVEMENTS_FUNCTION` and `vars.YEAR_REVIEW_CLOSE_FUNCTION`. If you only set the variables as environment-scoped (`--env production`), the steps still work but the job-level skip condition does not.
 
 ## Step 8: smoke-test OIDC
 
@@ -497,7 +500,7 @@ The app then behaves like Preview: sync is shown as unavailable. If the Vercel d
 
 ```bash
 cd infra/stacks/storefront-sync/prod
-for stage in gather enrich achievements; do
+for stage in gather enrich achievements year-review-close; do
   FUNCTION="savepoint-prod-storefront-${stage}"
   UUID=$(aws lambda list-event-source-mappings --function-name "$FUNCTION" --query 'EventSourceMappings[0].UUID' --output text)
   aws lambda update-event-source-mapping --uuid "$UUID" --no-enabled --query State --output text
@@ -505,16 +508,17 @@ done
 aws sqs purge-queue --queue-url "$(terraform output -raw gather_queue_url)"
 aws sqs purge-queue --queue-url "$(terraform output -raw enrich_queue_url)"
 aws sqs purge-queue --queue-url "$(terraform output -raw achievements_queue_url)"
+aws sqs purge-queue --queue-url "$(terraform output -raw year_review_close_queue_url)"
 ```
 
 Check: each mapping reports `Disabling`/`Disabled`. Purge is rate-limited to once per minute per queue. Running `ImportJob` rows stay in a non-terminal status until the app's own recovery handles them; mark them failed by hand if needed. To resume, re-enable with `--enabled`, or run `terraform apply` in `prod/` (which restores `enabled = true` and shows the disable as drift).
 
 ### Level 3: stop shipping Lambda code
 
-Delete the five repo variables; `deploy-lambdas` then skips cleanly:
+Delete the six repo variables; `deploy-lambdas` then skips cleanly:
 
 ```bash
-for name in AWS_LAMBDA_DEPLOY_ROLE_ARN AWS_REGION STEAM_SYNC_GATHER_FUNCTION STEAM_SYNC_ENRICH_FUNCTION STEAM_SYNC_ACHIEVEMENTS_FUNCTION; do
+for name in AWS_LAMBDA_DEPLOY_ROLE_ARN AWS_REGION STEAM_SYNC_GATHER_FUNCTION STEAM_SYNC_ENRICH_FUNCTION STEAM_SYNC_ACHIEVEMENTS_FUNCTION YEAR_REVIEW_CLOSE_FUNCTION; do
   gh variable delete "$name" --repo "$GH_REPO"
 done
 ```
@@ -594,6 +598,59 @@ aws sqs get-queue-attributes --queue-url "$(terraform output -json dead_letter_q
 Expect worker log lines, the main queue draining to 0 and the DLQ at 0. Achievements are best-effort: a message in the DLQ never affects the import job; inspect it, fix, and re-drive or purge.
 
 Rollback for just this worker: disable its event source mapping (Level 2 above, stage `achievements`) and unset `STEAM_ACHIEVEMENTS_QUEUE_URL` on gather by reverting the Terraform change; gather then skips enqueueing achievements.
+
+## Adding the year-review close worker (spec 033, slice 8)
+
+For a stack that is already applied (steps 1-8 done). The `prod/` root gains `savepoint-prod-storefront-year-review-close` (queue + DLQ with the same settings as the gather queue, Lambda with a 120 s timeout and 512 MB, 7-day log group, execution role, event source mapping with batch size 1, `maximum_concurrency = 2` and `ReportBatchItemFailures`). The Lambda sends to its own queue (one `close` message per eligible user, then the next `sweep` page), so its role has `sqs:SendMessage` on that queue and it gets the env var `YEAR_REVIEW_CLOSE_QUEUE_URL` set to the queue's own URL. It reuses the four existing SSM secrets (it reads `POSTGRES_PRISMA_URL`); no new parameter is created and the Vercel env does not change. Nothing triggers the queue yet: the EventBridge Scheduler that sends the yearly `sweep` message is a separate change.
+
+Order matters: apply, set the GitHub variable, only then merge the PR that carries the `deploy.yml` change. `deploy-lambdas` calls `update-function-code` on `vars.YEAR_REVIEW_CLOSE_FUNCTION`; unset, that call fails after the other three functions were already updated. The sweep must be live before 2027-01-01 14:00 UTC; close-on-read covers any gap.
+
+1. Plan and read it:
+
+```bash
+cd infra/stacks/storefront-sync/prod
+terraform init -backend-config=backend.hcl
+terraform plan -out=plan.tfplan
+terraform show plan.tfplan | less
+```
+
+Expect only creates for the new `...-year-review-close` resources (queue, DLQ and their module-internal policies, Lambda, execution role plus inline policy, log group, event source mapping) and one in-place update: the deploy role policy (fourth function ARN). Stop if anything is destroyed or replaced.
+
+2. Apply the saved plan and check:
+
+```bash
+terraform apply plan.tfplan
+terraform output -raw year_review_close_queue_url
+terraform output -raw year_review_close_queue_arn
+terraform output -raw year_review_close_function_name   # savepoint-prod-storefront-year-review-close
+aws lambda get-function-configuration --function-name "$(terraform output -raw year_review_close_function_name)" \
+  --query '[Runtime,Architectures[0],Timeout,State]' --output text
+aws lambda get-function-configuration --function-name "$(terraform output -raw year_review_close_function_name)" \
+  --query 'Environment.Variables.YEAR_REVIEW_CLOSE_QUEUE_URL' --output text
+```
+
+Expect `nodejs22.x arm64 120 Active` and the close queue URL (identical to the `year_review_close_queue_url` output).
+
+3. Set the GitHub variable (repo variable, same as step 7):
+
+```bash
+gh variable set YEAR_REVIEW_CLOSE_FUNCTION --repo "$GH_REPO" \
+  --body "$(terraform -chdir=infra/stacks/storefront-sync/prod output -raw year_review_close_function_name)"
+gh variable list --repo "$GH_REPO"
+```
+
+4. Merge. `deploy-lambdas` ships real code to all four functions. Check the run is green and the function is no longer the stub:
+
+```bash
+aws lambda get-function-configuration --function-name "$(terraform output -raw year_review_close_function_name)" \
+  --query '[LastUpdateStatus,CodeSize]' --output text
+aws sqs get-queue-attributes --queue-url "$(terraform output -json dead_letter_queue_urls | jq -r '."year-review-close"')" \
+  --attribute-names ApproximateNumberOfMessages
+```
+
+Expect `Successful` with a `CodeSize` above the stub's and the DLQ at 0. A message in the DLQ is a `close` or `sweep` that failed three times: inspect it, fix, and re-drive; close-on-read still serves the recap meanwhile.
+
+Rollback for just this worker: disable its event source mapping (Level 2 above, stage `year-review-close`). Recaps are then closed on first read only.
 
 ## Secret rotation checklist
 
