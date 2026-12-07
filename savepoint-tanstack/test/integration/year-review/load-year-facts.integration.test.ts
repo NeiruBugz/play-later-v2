@@ -451,6 +451,104 @@ describe("loadYearFacts: done in the year", () => {
   });
 });
 
+describe("loadYearFacts: game metadata", () => {
+  it("returns title, slug, cover image id and tint for every game in plays, done items and notes, and none for a note without a game", async () => {
+    const { user } = await createUserWithGame();
+    const playedGame = await createGame(db.prisma, {
+      title: "Played Game",
+      slug: "played-game",
+      coverImage: "co1abc",
+      coverHue: 210,
+      coverChroma: 0.12,
+    });
+    const doneGame = await createGame(db.prisma, {
+      title: "Done Game",
+      slug: "done-game",
+      coverImage: "co2def",
+    });
+    const notedGame = await createGame(db.prisma, {
+      title: "Noted Game",
+      slug: "noted-game",
+    });
+    const untouchedGame = await createGame(db.prisma);
+    const playedItem = await createLibraryItem(db.prisma, {
+      userId: user.id,
+      gameId: playedGame.id,
+      status: "PLAYING",
+      withOpenPlay: false,
+    });
+    await createPlay(db.prisma, {
+      libraryItemId: playedItem.id,
+      startedAt: new Date("2026-03-10T12:00:00.000Z"),
+    });
+    await createLibraryItem(db.prisma, {
+      userId: user.id,
+      gameId: doneGame.id,
+      status: "DONE",
+      statusChangedAt: new Date("2026-05-01T12:00:00.000Z"),
+    });
+    await createLibraryItem(db.prisma, {
+      userId: user.id,
+      gameId: untouchedGame.id,
+      status: "WANT",
+    });
+    await createNote(db.prisma, {
+      userId: user.id,
+      gameId: notedGame.id,
+      createdAt: new Date("2026-06-01T12:00:00.000Z"),
+    });
+    await createNote(db.prisma, {
+      userId: user.id,
+      gameId: null,
+      createdAt: new Date("2026-06-02T12:00:00.000Z"),
+    });
+
+    const facts = await loadYearFacts({
+      userId: user.id,
+      year: 2026,
+      timeZone: "UTC",
+    });
+
+    expect(facts.games).toEqual({
+      [playedGame.id]: {
+        title: "Played Game",
+        slug: "played-game",
+        coverImageId: "co1abc",
+        tint: { hue: 210, chroma: 0.12 },
+      },
+      [doneGame.id]: {
+        title: "Done Game",
+        slug: "done-game",
+        coverImageId: "co2def",
+        tint: null,
+      },
+      [notedGame.id]: {
+        title: "Noted Game",
+        slug: "noted-game",
+        coverImageId: null,
+        tint: null,
+      },
+    });
+  });
+
+  it("returns an empty map when the year has no game activity", async () => {
+    const { user } = await createUserWithGame();
+    await createNote(db.prisma, {
+      userId: user.id,
+      gameId: null,
+      createdAt: new Date("2026-06-02T12:00:00.000Z"),
+    });
+
+    const facts = await loadYearFacts({
+      userId: user.id,
+      year: 2026,
+      timeZone: "UTC",
+    });
+
+    expect(facts.games).toEqual({});
+  });
+});
+
 describe("loadYearFacts: transaction client", () => {
   it("runs on a transaction client passed in", async () => {
     const { user, game } = await createUserWithGame();

@@ -127,7 +127,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 2: The year month by month and the highlights**
   > Months with activity, each game on its cover tint with its line of parts, notes with **Read more** / **Show less**, and the carried-over January rows. The highlights are first game, last game ("Most recently"), Most evenings and up to 3 "what stayed with you" notes. The opening takes the Most-evenings tint.
-  - [ ] Extend `load-year-facts.server.ts` with `Game` metadata: title, slug, cover image id, `coverHue`, `coverChroma`, in one `id IN (...)` query. Integration test: the metadata is returned for every game key in the facts. **[Agent: prisma-database]**
+  - [x] Extend `load-year-facts.server.ts` with `Game` metadata: title, slug, cover image id, `coverHue`, `coverChroma`, in one `id IN (...)` query. Integration test: the metadata is returned for every game key in the facts. **[Agent: prisma-database]**
   - [ ] Extend `buildYearReview` (tech §2.2, §2.3):
     - `games` map.
     - `months[]` with ordered `parts`:

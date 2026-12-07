@@ -15,7 +15,7 @@ const DEFAULT_EVENING_MINUTES = 105;
 const OPEN_AS_OF = new Date("2026-12-10T12:00:00Z");
 
 function facts(partial: Partial<YearFacts> = {}): YearFacts {
-  return { plays: [], doneItems: [], notes: [], ...partial };
+  return { plays: [], doneItems: [], notes: [], games: {}, ...partial };
 }
 
 function session(

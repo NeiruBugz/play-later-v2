@@ -22,8 +22,11 @@ facts into one content shape, shared by the live (open) view and the frozen
   zone. No date library.
 - `api/load-year-facts.server` - `loadYearFacts({ userId, year, timeZone }, db = prisma)`
   returns `YearFacts` (plays overlapping the year, Done items, notes and
-  sessions). Three raw queries in `Promise.all`; `db` may be a transaction
-  client so the close can read a consistent snapshot. Steam facts are not here.
+  sessions) plus `games`: title, slug, cover image id and tint (null when hue or
+  chroma is null) for every distinct game id in those facts, keyed by `gameId`.
+  Three raw queries in `Promise.all`, then one `id = ANY(...)` games query (none
+  when there are no ids); `db` may be a transaction client so the close can read
+  a consistent snapshot. Steam facts are not here.
 - `api/get-year-review.server` - `getYearReview({ viewerId, handle, year, timeZone, now? })`,
   the owner gate. Returns `{ kind: "canonical", handle }` or
   `{ kind: "ready", state, viewer, row }`; `row` never carries `content`.

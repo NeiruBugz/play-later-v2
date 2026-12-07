@@ -4,6 +4,7 @@ import { parseTimeZone } from "@/shared/lib/time-zone";
 import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import type {
   DoneFact,
+  GameFact,
   NoteFact,
   PlayFact,
   YearFacts,
@@ -27,7 +28,61 @@ export async function loadYearFacts(
     loadDoneItems(db, userId, year, zone),
     loadNotes(db, userId, year, zone),
   ]);
-  return { plays, doneItems, notes };
+  const games = await loadGames(db, collectGameIds(plays, doneItems, notes));
+  return { plays, doneItems, notes, games };
+}
+
+function collectGameIds(
+  plays: PlayFact[],
+  doneItems: DoneFact[],
+  notes: NoteFact[]
+): string[] {
+  const ids = new Set<string>();
+  for (const { gameId } of [...plays, ...doneItems, ...notes]) {
+    if (gameId !== null) ids.add(gameId);
+  }
+  return [...ids];
+}
+
+type GameRow = {
+  id: string;
+  title: string;
+  slug: string;
+  coverImage: string | null;
+  coverHue: number | null;
+  coverChroma: number | null;
+};
+
+async function loadGames(
+  db: YearFactsDb,
+  gameIds: string[]
+): Promise<Record<string, GameFact>> {
+  if (gameIds.length === 0) return {};
+  const rows = await db.$queryRaw<GameRow[]>`
+    SELECT
+      g."id" AS "id",
+      g."title" AS "title",
+      g."slug" AS "slug",
+      g."coverImage" AS "coverImage",
+      g."coverHue" AS "coverHue",
+      g."coverChroma" AS "coverChroma"
+    FROM "Game" g
+    WHERE g."id" = ANY(${gameIds}::text[])
+  `;
+  return Object.fromEntries(
+    rows.map((row) => [
+      row.id,
+      {
+        title: row.title,
+        slug: row.slug,
+        coverImageId: row.coverImage,
+        tint:
+          row.coverHue !== null && row.coverChroma !== null
+            ? { hue: row.coverHue, chroma: row.coverChroma }
+            : null,
+      },
+    ])
+  );
 }
 
 function loadPlays(

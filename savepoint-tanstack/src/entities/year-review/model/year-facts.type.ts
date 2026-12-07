@@ -27,8 +27,16 @@ export type NoteFact = {
   text: string;
 };
 
+export type GameFact = {
+  title: string;
+  slug: string;
+  coverImageId: string | null;
+  tint: { hue: number; chroma: number } | null;
+};
+
 export type YearFacts = {
   plays: PlayFact[];
   doneItems: DoneFact[];
   notes: NoteFact[];
+  games: Record<string, GameFact>;
 };
