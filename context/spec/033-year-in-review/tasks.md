@@ -19,7 +19,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 1: The open 2026 recap shows the opening and the year in numbers**
   > Smallest user-visible value. Signed in during December, the person opens `/u/<handle>/year-in-review/2026` and sees the opening and the year in numbers from library and note data: games played, time played (hours · evenings), started, done ("N done", endings never counted), notes and busiest month. Anyone else at that address, or any unavailable year, gets "Page not found". No Steam, months, highlights or entry points yet.
-  - [ ] Add one additive migration with every schema change in tech §2.1, using `prisma:migrate`:
+  - [x] Add one additive migration with every schema change in tech §2.1, using `prisma:migrate`:
     - The `YearReview`, `SteamPlaytimeDelta`, `SteamLastPlayed`, `SteamAchievementUnlock` and `SteamAchievementProbe` tables, and the enums `YearReviewStatus` and `YearReviewCloseSource`.
     - The columns `ImportJob.playHistoryRecordedAt`, `ImportJob.achievementsReadable`, `user.timeZone`, and `user.generatedHandle` (unique, `dbgenerated("gen_random_uuid()::text")`).
     - Append the raw-SQL CHECKs from tech §2.1 to the migration file by hand.

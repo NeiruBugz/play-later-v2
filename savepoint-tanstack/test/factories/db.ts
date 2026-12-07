@@ -1,17 +1,33 @@
 import type {
   Game,
+  ImportedGame,
+  ImportJob,
   JournalEntry,
   LibraryItem,
   Playthrough,
   Prisma,
   PrismaClient,
+  SteamAchievementUnlock,
+  SteamLastPlayed,
+  SteamPlaytimeDelta,
   user as User,
+  YearReview,
 } from "../../shared/lib/prisma/client.ts";
 import { nextSequence } from "./sequence.ts";
 
 export type FactoryDb = Pick<
   PrismaClient,
-  "user" | "game" | "libraryItem" | "playthrough" | "journalEntry"
+  | "user"
+  | "game"
+  | "libraryItem"
+  | "playthrough"
+  | "journalEntry"
+  | "importedGame"
+  | "importJob"
+  | "yearReview"
+  | "steamPlaytimeDelta"
+  | "steamLastPlayed"
+  | "steamAchievementUnlock"
 >;
 
 export async function createUser(
@@ -100,5 +116,107 @@ export async function createNote(
   const n = nextSequence();
   return db.journalEntry.create({
     data: { content: `Factory note ${n}`, ...overrides },
+  });
+}
+
+export async function createImportedGame(
+  db: FactoryDb,
+  overrides: Partial<Prisma.ImportedGameUncheckedCreateInput> & {
+    userId: string;
+  }
+): Promise<ImportedGame> {
+  const n = nextSequence();
+  return db.importedGame.create({
+    data: {
+      name: `Factory Imported Game ${n}`,
+      storefront: "STEAM",
+      storefrontGameId: `${500_000 + n}`,
+      ...overrides,
+    },
+  });
+}
+
+export async function createImportJob(
+  db: FactoryDb,
+  overrides: Partial<Prisma.ImportJobUncheckedCreateInput> & {
+    userId: string;
+  }
+): Promise<ImportJob> {
+  const n = nextSequence();
+  const terminal =
+    overrides.status === "FINISHED" || overrides.status === "FAILED";
+  return db.importJob.create({
+    data: {
+      storefront: "STEAM",
+      storefrontAccountId: `factory-steam-account-${n}`,
+      ...(terminal ? { finishedAt: new Date() } : {}),
+      ...overrides,
+    },
+  });
+}
+
+export async function createYearReview(
+  db: FactoryDb,
+  overrides: Partial<Prisma.YearReviewUncheckedCreateInput> & {
+    userId: string;
+  }
+): Promise<YearReview> {
+  const closed = overrides.status === "CLOSED";
+  const year = overrides.year ?? 2026;
+  return db.yearReview.create({
+    data: {
+      year,
+      timeZone: "UTC",
+      ...(closed
+        ? { closedAt: new Date(`${year + 1}-01-01T14:00:00.000Z`) }
+        : {}),
+      ...(closed ? { content: { v: 1, year } } : {}),
+      ...overrides,
+    },
+  });
+}
+
+export async function createSteamPlaytimeDelta(
+  db: FactoryDb,
+  overrides: Partial<Prisma.SteamPlaytimeDeltaUncheckedCreateInput> & {
+    userId: string;
+  }
+): Promise<SteamPlaytimeDelta> {
+  const n = nextSequence();
+  return db.steamPlaytimeDelta.create({
+    data: { storefrontGameId: `${500_000 + n}`, minutes: 60, ...overrides },
+  });
+}
+
+export async function createSteamLastPlayed(
+  db: FactoryDb,
+  overrides: Partial<Prisma.SteamLastPlayedUncheckedCreateInput> & {
+    userId: string;
+  }
+): Promise<SteamLastPlayed> {
+  const n = nextSequence();
+  return db.steamLastPlayed.create({
+    data: {
+      storefrontGameId: `${500_000 + n}`,
+      playedAt: new Date("2026-06-10T12:00:00.000Z"),
+      ...overrides,
+    },
+  });
+}
+
+export async function createSteamAchievementUnlock(
+  db: FactoryDb,
+  overrides: Partial<Prisma.SteamAchievementUnlockUncheckedCreateInput> & {
+    userId: string;
+  }
+): Promise<SteamAchievementUnlock> {
+  const n = nextSequence();
+  return db.steamAchievementUnlock.create({
+    data: {
+      storefrontGameId: `${500_000 + n}`,
+      apiName: `ACHIEVEMENT_${n}`,
+      unlockedAt: new Date("2026-06-10T12:00:00.000Z"),
+      ...overrides,
+    },
   });
 }

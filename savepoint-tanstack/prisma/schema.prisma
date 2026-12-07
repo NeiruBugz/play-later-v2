@@ -52,26 +52,28 @@ model verification {
 }
 
 model user {
-  id                       String                 @id @default(cuid())
+  id                       String                   @id @default(cuid())
   name                     String?
-  email                    String?                @unique
-  emailVerified            Boolean                @default(false)
+  email                    String?                  @unique
+  emailVerified            Boolean                  @default(false)
   image                    String?
   password                 String?
-  username                 String?                @unique
-  usernameNormalized       String?                @unique
-  isPublicProfile          Boolean                @default(false)
+  username                 String?                  @unique
+  usernameNormalized       String?                  @unique
+  isPublicProfile          Boolean                  @default(false)
   profileSetupCompletedAt  DateTime?
   onboardingDismissedAt    DateTime?
-  createdAt                DateTime               @default(now())
-  updatedAt                DateTime               @updatedAt
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
   steamProfileURL          String?
   steamId64                String?
   steamUsername            String?
   steamAvatar              String?
   steamConnectedAt         DateTime?
-  statusModelNoticePending Boolean                @default(false)
-  eveningMinutes           Int                    @default(105)
+  statusModelNoticePending Boolean                  @default(false)
+  eveningMinutes           Int                      @default(105)
+  timeZone                 String?
+  generatedHandle          String                   @unique @default(dbgenerated("(gen_random_uuid())::text"))
   account                  account[]
   session                  session[]
   LibraryItem              LibraryItem[]
@@ -80,8 +82,13 @@ model user {
   IgnoredImportedGames     IgnoredImportedGames[]
   ImportedGame             ImportedGame[]
   ImportJob                ImportJob[]
-  followers                Follow[]               @relation("UserIsFollowed")
-  following                Follow[]               @relation("UserFollows")
+  YearReview               YearReview[]
+  SteamPlaytimeDelta       SteamPlaytimeDelta[]
+  SteamLastPlayed          SteamLastPlayed[]
+  SteamAchievementUnlock   SteamAchievementUnlock[]
+  SteamAchievementProbe    SteamAchievementProbe[]
+  followers                Follow[]                 @relation("UserIsFollowed")
+  following                Follow[]                 @relation("UserFollows")
 }
 
 // ----- Application Models ------//
@@ -266,26 +273,28 @@ model ImportedGame {
 }
 
 model ImportJob {
-  id                  String             @id @default(cuid())
-  userId              String
-  User                user               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storefront          Storefront
-  status              ImportJobStatus    @default(QUEUED)
-  addAllToLibrary     Boolean            @default(false)
-  storefrontAccountId String
-  totalToLookUp       Int                @default(0)
-  lookedUp            Int                @default(0)
-  totalChunks         Int                @default(0)
-  doneChunkIndexes    Int[]              @default([])
-  newGames            Int                @default(0)
-  refreshedGames      Int                @default(0)
-  addedToLibrary      Int                @default(0)
-  needsMatch          Int                @default(0)
-  failureCode         ImportFailureCode?
-  noticeSeenAt        DateTime?
-  finishedAt          DateTime?
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
+  id                    String             @id @default(cuid())
+  userId                String
+  User                  user               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storefront            Storefront
+  status                ImportJobStatus    @default(QUEUED)
+  addAllToLibrary       Boolean            @default(false)
+  storefrontAccountId   String
+  totalToLookUp         Int                @default(0)
+  lookedUp              Int                @default(0)
+  totalChunks           Int                @default(0)
+  doneChunkIndexes      Int[]              @default([])
+  newGames              Int                @default(0)
+  refreshedGames        Int                @default(0)
+  addedToLibrary        Int                @default(0)
+  needsMatch            Int                @default(0)
+  failureCode           ImportFailureCode?
+  noticeSeenAt          DateTime?
+  finishedAt            DateTime?
+  playHistoryRecordedAt DateTime?
+  achievementsReadable  Boolean?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
 
   @@index([userId, storefront, createdAt(sort: Desc)])
 }
@@ -432,4 +441,83 @@ model Follow {
 
   @@id([followerId, followingId])
   @@index([followingId])
+}
+
+// ----- Year in review (spec 033) ------//
+// CHECK constraints on these tables live in raw SQL in the add_year_in_review
+// migration; schema.prisma cannot express them (see FOOT-GUNS.md #13).
+
+model YearReview {
+  id            String                 @id @default(cuid())
+  userId        String
+  User          user                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year          Int
+  status        YearReviewStatus       @default(OPEN)
+  timeZone      String
+  content       Json?
+  firstOpenedAt DateTime?
+  closedAt      DateTime?
+  closeSource   YearReviewCloseSource?
+  gotyKey       String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@unique([userId, year])
+}
+
+enum YearReviewStatus {
+  OPEN
+  CLOSED
+}
+
+enum YearReviewCloseSource {
+  SCHEDULED
+  READ
+}
+
+model SteamPlaytimeDelta {
+  id               String   @id @default(cuid())
+  userId           String
+  User             user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storefrontGameId String
+  minutes          Int
+  recordedAt       DateTime @default(now())
+
+  @@index([userId, recordedAt])
+}
+
+model SteamLastPlayed {
+  id               String   @id @default(cuid())
+  userId           String
+  User             user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storefrontGameId String
+  playedAt         DateTime
+  createdAt        DateTime @default(now())
+
+  @@unique([userId, storefrontGameId, playedAt])
+  @@index([userId, playedAt])
+}
+
+model SteamAchievementUnlock {
+  id               String   @id @default(cuid())
+  userId           String
+  User             user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storefrontGameId String
+  apiName          String
+  unlockedAt       DateTime
+  createdAt        DateTime @default(now())
+
+  @@unique([userId, storefrontGameId, apiName])
+  @@index([userId, unlockedAt])
+}
+
+model SteamAchievementProbe {
+  id               String   @id @default(cuid())
+  userId           String
+  User             user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storefrontGameId String
+  hasStats         Boolean
+  checkedAt        DateTime @default(now())
+
+  @@unique([userId, storefrontGameId])
 }
