@@ -18,6 +18,16 @@ output "enrich_queue_arn" {
   value       = module.queue["enrich"].queue_arn
 }
 
+output "achievements_queue_url" {
+  description = "Achievements queue URL; already injected into the gather Lambda as STEAM_ACHIEVEMENTS_QUEUE_URL"
+  value       = module.queue["achievements"].queue_url
+}
+
+output "achievements_queue_arn" {
+  description = "Achievements queue ARN"
+  value       = module.queue["achievements"].queue_arn
+}
+
 output "dead_letter_queue_urls" {
   description = "DLQ URLs by pipeline stage, for inspecting poison messages"
   value       = { for stage, queue in module.queue : stage => queue.dead_letter_queue_url }

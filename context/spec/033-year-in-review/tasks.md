@@ -469,7 +469,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - private → no figure plus the note line;
       - a Dec 30, 2026 unlock recorded Jan 3, 2027 is excluded from the closed 2026 recap.
     **[Agent: prisma-database]**
-  - [ ] Terraform: `steam-achievements-q` and its DLQ, the `steam-achievements` Lambda (stub, 7-day log group, event source mapping with batch size 1, `maximum_concurrency` 1, `ReportBatchItemFailures`), and SSM wiring for the Steam key. Grant gather `sqs:SendMessage` on the new queue. Add the function to `deploy.yml`. Run `fmt` and `validate`. Update the runbook with the owner's apply steps. **[Agent: aws-infra]**
+  - [x] Terraform: `steam-achievements-q` and its DLQ, the `steam-achievements` Lambda (stub, 7-day log group, event source mapping with batch size 1, `maximum_concurrency` 1, `ReportBatchItemFailures`), and SSM wiring for the Steam key. Grant gather `sqs:SendMessage` on the new queue. Add the function to `deploy.yml`. Run `fmt` and `validate`. Update the runbook with the owner's apply steps. **[Agent: aws-infra]**
   - [ ] Verify the slice end-to-end:
     1. Run the full gate plus `typecheck:lambdas`, `build:lambdas`, `smoke:lambdas` and `terraform validate`.
     2. Run a stubbed sync through the `inline` transport with 5 achievements unlocked June 10, 2026.

@@ -20,12 +20,12 @@ data "aws_iam_policy_document" "function" {
   }
 
   dynamic "statement" {
-    for_each = each.value.sends_to == null ? [] : [each.value.sends_to]
+    for_each = length(each.value.sends_to) == 0 ? [] : [each.value.sends_to]
 
     content {
-      sid       = "SendToDownstreamQueue"
+      sid       = "SendToDownstreamQueues"
       actions   = ["sqs:SendMessage"]
-      resources = [module.queue[statement.value].queue_arn]
+      resources = [for target in statement.value : module.queue[target].queue_arn]
     }
   }
 

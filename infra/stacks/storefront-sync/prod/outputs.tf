@@ -8,6 +8,11 @@ output "enrich_queue_url" {
   value       = module.pipeline.enrich_queue_url
 }
 
+output "achievements_queue_url" {
+  description = "Achievements queue URL (already injected into the gather Lambda as STEAM_ACHIEVEMENTS_QUEUE_URL)"
+  value       = module.pipeline.achievements_queue_url
+}
+
 output "vercel_sqs_role_arn" {
   description = "Vercel env AWS_SYNC_ROLE_ARN"
   value       = aws_iam_role.vercel_sqs_send.arn
@@ -26,6 +31,11 @@ output "gather_function_name" {
 output "enrich_function_name" {
   description = "GitHub repo variable: enrich Lambda function name"
   value       = module.pipeline.function_names["enrich"]
+}
+
+output "achievements_function_name" {
+  description = "GitHub repo variable: achievements Lambda function name"
+  value       = module.pipeline.function_names["achievements"]
 }
 
 output "aws_region" {

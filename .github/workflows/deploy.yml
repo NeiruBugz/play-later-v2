@@ -55,6 +55,7 @@ jobs:
     env:
       GATHER_FUNCTION: ${{ vars.STEAM_SYNC_GATHER_FUNCTION }}
       ENRICH_FUNCTION: ${{ vars.STEAM_SYNC_ENRICH_FUNCTION }}
+      ACHIEVEMENTS_FUNCTION: ${{ vars.STEAM_SYNC_ACHIEVEMENTS_FUNCTION }}
 
     steps:
       - name: Checkout code
@@ -103,8 +104,14 @@ jobs:
             --zip-file fileb://dist-lambdas/steam-sync-enrich.zip \
             --architectures arm64 \
             --query LastUpdateStatus --output text
+          aws lambda update-function-code \
+            --function-name "$ACHIEVEMENTS_FUNCTION" \
+            --zip-file fileb://dist-lambdas/steam-achievements.zip \
+            --architectures arm64 \
+            --query LastUpdateStatus --output text
 
       - name: Wait for updates to finish
         run: |
           aws lambda wait function-updated --function-name "$GATHER_FUNCTION"
           aws lambda wait function-updated --function-name "$ENRICH_FUNCTION"
+          aws lambda wait function-updated --function-name "$ACHIEVEMENTS_FUNCTION"

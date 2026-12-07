@@ -18,14 +18,25 @@ locals {
       memory_size         = 512
       timeout_seconds     = 120
       maximum_concurrency = 5
-      sends_to            = "enrich"
+      sends_to            = ["enrich", "achievements"]
     }
     enrich = {
       memory_size         = 512
       timeout_seconds     = 60
       maximum_concurrency = 2
-      sends_to            = null
+      sends_to            = []
     }
+    achievements = {
+      memory_size         = 512
+      timeout_seconds     = 60
+      maximum_concurrency = 1
+      sends_to            = []
+    }
+  }
+
+  queue_url_environment_variable_names = {
+    enrich       = "STEAM_SYNC_ENRICH_QUEUE_URL"
+    achievements = "STEAM_ACHIEVEMENTS_QUEUE_URL"
   }
 
   secret_parameter_names = toset([
