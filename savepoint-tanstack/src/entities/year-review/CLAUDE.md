@@ -71,6 +71,14 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `api/read-closed-year-review.server` - `readClosedYearReview(userId, year)`
   returns `{ content, gotyKey, closedAt }` or null (missing or OPEN);
   `parseStoredYearReviewContent` throws `ValidationError` for an unknown `v`.
+- `api/list-users-to-close.server` - `listUsersToClose({ year, cursor?, limit = 200, now? })`
+  returns `{ userIds, nextCursor }`, one year-end sweep page. Keyset over
+  `user.id` for users created before Jan 1 of year+1 at 14:00 UTC with no CLOSED
+  row for the year, kept only when `resolveYearReviewAvailability` (stored
+  `timeZone`, else UTC) is `CLOSED`, so close never meets a `ConflictError`.
+  `nextCursor` is the last SCANNED id when the page was full, else null, so a
+  thinned page still advances; an empty `userIds` with a cursor is normal.
+  Lambda-safe imports only.
 
 ## Owner gate
 

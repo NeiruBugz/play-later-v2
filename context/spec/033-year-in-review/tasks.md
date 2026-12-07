@@ -352,7 +352,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 8: The scheduled year-end sweep closes every recap**
   > On Jan 1–3 at 14:00 UTC, EventBridge Scheduler sends a sweep message. A new Lambda pages every eligible user and closes each recap, including people who never opened theirs. Close-on-read remains the fallback.
-  - [ ] Add the sweep query to the entity:
+  - [x] Add the sweep query to the entity:
     - `api/list-users-to-close.server.ts`: keyset over `user.id` (limit 200) for users created before Jan 1 of year+1 at 14:00 UTC, with no CLOSED row for the year, refined per user by `resolveYearReviewAvailability`.
     - Integration tests:
       - includes users with no row, Dec 15 signups, and OPEN rows;
