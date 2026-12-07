@@ -7,6 +7,9 @@ import type {
   GameFact,
   NoteFact,
   PlayFact,
+  SteamFacts,
+  SteamMinutesFact,
+  SteamPlayedFact,
   YearFacts,
 } from "./year-facts.type";
 import {
@@ -24,8 +27,49 @@ function facts(partial: Partial<YearFacts> = {}): YearFacts {
     doneItems: [],
     notes: [],
     continue: { playing: [], upNext: [] },
+    steam: steamFacts(),
     games: {},
     ...partial,
+  };
+}
+
+function steamFacts(partial: Partial<SteamFacts> = {}): SteamFacts {
+  return {
+    connected: false,
+    played: [],
+    minutes: [],
+    offLibraryTitles: {},
+    ...partial,
+  };
+}
+
+function steamPlayed(
+  appId: string,
+  month: number,
+  overrides: Partial<SteamPlayedFact> = {}
+): SteamPlayedFact {
+  return {
+    appId,
+    gameId: null,
+    localMonth: month,
+    localDay: monthDay(month)!,
+    ...overrides,
+  };
+}
+
+function steamMinutes(
+  appId: string,
+  month: number,
+  minutes: number,
+  overrides: Partial<SteamMinutesFact> = {}
+): SteamMinutesFact {
+  return {
+    appId,
+    gameId: null,
+    localMonth: month,
+    localDay: monthDay(month)!,
+    minutes,
+    ...overrides,
   };
 }
 
@@ -953,5 +997,275 @@ describe("buildYearReview: carried into next year", () => {
     it("leaves the section out", () => {
       expect(build(facts()).carried).toEqual({ playing: [], upNext: [] });
     });
+  });
+});
+
+describe("buildYearReview: Steam", () => {
+  const connected = (partial: Partial<SteamFacts>) =>
+    steamFacts({ connected: true, ...partial });
+
+  describe("given a library game last played on Steam in October and nothing else", () => {
+    const content = build(
+      facts({
+        steam: connected({
+          played: [steamPlayed("730", 10, { gameId: "g-1" })],
+        }),
+        games: { "g-1": gameFact("Library Shooter") },
+      })
+    );
+
+    it('shows "Played on Steam" under October on the library row', () => {
+      expect(rowOf(content, 10, "lib:g-1")?.parts).toEqual([
+        { type: "steamPlayed" },
+      ]);
+    });
+
+    it("counts it in games played", () => {
+      expect(content.numbers.gamesPlayed).toBe(1);
+    });
+
+    it("adds no time played", () => {
+      expect(content.numbers.minutesPlayed).toBeUndefined();
+    });
+  });
+
+  describe("given a Steam game outside the library played in September", () => {
+    const content = build(
+      facts({
+        steam: connected({
+          played: [steamPlayed("999", 9)],
+          offLibraryTitles: { "999": "Off Library Game" },
+        }),
+      })
+    );
+
+    it("lists it under September with its own key", () => {
+      expect(rowOf(content, 9, "steam:999")?.parts).toEqual([
+        { type: "steamPlayed" },
+      ]);
+    });
+
+    it("describes it as a Steam game with a title, no link and no cover", () => {
+      expect(content.games["steam:999"]).toEqual({
+        kind: "steam",
+        title: "Off Library Game",
+        tint: null,
+      });
+    });
+
+    it("counts it in games played", () => {
+      expect(content.numbers.gamesPlayed).toBe(1);
+    });
+  });
+
+  describe("given Steam hours counted in December", () => {
+    const content = build(
+      facts({
+        steam: connected({
+          minutes: [steamMinutes("730", 12, 720, { gameId: "g-1" })],
+        }),
+        games: { "g-1": gameFact("Library Shooter") },
+      })
+    );
+
+    it('shows "X h on Steam" with the raw minutes under December', () => {
+      expect(rowOf(content, 12, "lib:g-1")?.parts).toEqual([
+        { type: "steamMinutes", minutes: 720 },
+      ]);
+    });
+
+    it("counts the hours toward time played and the game as played", () => {
+      expect(content.numbers).toMatchObject({
+        minutesPlayed: 720,
+        gamesPlayed: 1,
+      });
+    });
+  });
+
+  describe("given two syncs in one month", () => {
+    it("adds their hours into one part", () => {
+      const content = build(
+        facts({
+          steam: connected({
+            minutes: [
+              steamMinutes("730", 5, 60, { localDay: "2026-05-02" }),
+              steamMinutes("730", 5, 90, { localDay: "2026-05-20" }),
+            ],
+            offLibraryTitles: { "730": "Shooter" },
+          }),
+        })
+      );
+
+      expect(rowOf(content, 5, "steam:730")?.parts).toEqual([
+        { type: "steamMinutes", minutes: 150 },
+      ]);
+    });
+  });
+
+  describe("given a library game with a session, Steam hours and Steam play in one month", () => {
+    const content = build(
+      facts({
+        plays: [play("item-1", { gameId: "g-1", startedLocalMonth: 3 })],
+        notes: [session("n1", 60, 3, "g-1")],
+        steam: connected({
+          played: [steamPlayed("730", 3, { gameId: "g-1" })],
+          minutes: [steamMinutes("730", 3, 120, { gameId: "g-1" })],
+        }),
+        games: { "g-1": gameFact("Library Shooter") },
+      })
+    );
+
+    it("merges into one row with the parts in spec order", () => {
+      expect(rowOf(content, 3, "lib:g-1")?.parts).toEqual([
+        { type: "started" },
+        { type: "sessions", count: 1, minutes: 60 },
+        { type: "steamMinutes", minutes: 120 },
+        { type: "steamPlayed" },
+      ]);
+      expect(
+        monthOf(content, 3)?.rows.filter((row) => row.gameKey.includes("730"))
+      ).toEqual([]);
+    });
+
+    it("adds session time and Steam hours together", () => {
+      expect(content.numbers.minutesPlayed).toBe(180);
+    });
+
+    it("counts the game once in games played", () => {
+      expect(content.numbers.gamesPlayed).toBe(1);
+    });
+  });
+
+  describe("given Steam hours in a month with more time than any session month", () => {
+    it("makes that month the busiest", () => {
+      const content = build(
+        facts({
+          notes: [session("n1", 60, 3, "g-1")],
+          steam: connected({
+            minutes: [steamMinutes("730", 4, 90)],
+            offLibraryTitles: { "730": "Shooter" },
+          }),
+          games: { "g-1": gameFact("A") },
+        })
+      );
+
+      expect(content.numbers.busiestMonth).toBe(4);
+    });
+
+    it("gives a tie to the earlier month", () => {
+      const content = build(
+        facts({
+          notes: [session("n1", 90, 6, "g-1")],
+          steam: connected({
+            minutes: [steamMinutes("730", 2, 90)],
+            offLibraryTitles: { "730": "Shooter" },
+          }),
+          games: { "g-1": gameFact("A") },
+        })
+      );
+
+      expect(content.numbers.busiestMonth).toBe(2);
+    });
+  });
+
+  describe("given an off-library Steam game with more time than any logged game", () => {
+    it("is the Most evenings game", () => {
+      const content = build(
+        facts({
+          notes: [session("n1", 60, 3, "g-1")],
+          steam: connected({
+            minutes: [steamMinutes("730", 4, 600)],
+            offLibraryTitles: { "730": "Shooter" },
+          }),
+          games: { "g-1": gameFact("A") },
+        })
+      );
+
+      expect(content.highlights.mostEvenings).toEqual({
+        gameKey: "steam:730",
+        minutes: 600,
+      });
+    });
+
+    it("adds Steam hours to the same game's logged time", () => {
+      const content = build(
+        facts({
+          notes: [session("n1", 60, 3, "g-1"), session("n2", 100, 3, "g-2")],
+          steam: connected({
+            minutes: [steamMinutes("730", 4, 60, { gameId: "g-1" })],
+          }),
+          games: { "g-1": gameFact("A"), "g-2": gameFact("B") },
+        })
+      );
+
+      expect(content.highlights.mostEvenings).toEqual({
+        gameKey: "lib:g-1",
+        minutes: 120,
+      });
+    });
+  });
+
+  describe("given Steam play is the earliest and the latest activity", () => {
+    it("names those games as first and last", () => {
+      const content = build(
+        facts({
+          notes: [session("n1", 60, 6, "g-1")],
+          steam: connected({
+            played: [
+              steamPlayed("1", 1, { localDay: "2026-01-02" }),
+              steamPlayed("2", 11, { localDay: "2026-11-18" }),
+            ],
+            offLibraryTitles: { "1": "First", "2": "Last" },
+          }),
+          games: { "g-1": gameFact("A") },
+        })
+      );
+
+      expect(content.highlights).toMatchObject({
+        first: "steam:1",
+        last: "steam:2",
+      });
+    });
+  });
+
+  describe("given Steam is connected", () => {
+    it("says so in the content, even in a year with no Steam activity", () => {
+      const content = build(facts({ steam: connected({}) }));
+
+      expect(content.steamConnected).toBe(true);
+    });
+  });
+
+  describe("given Steam is not connected", () => {
+    const content = build(
+      facts({
+        notes: [session("n1", 60, 3, "g-1")],
+        games: { "g-1": gameFact("A") },
+      })
+    );
+
+    it("says so in the content", () => {
+      expect(content.steamConnected).toBe(false);
+    });
+
+    it("carries no Steam part and no Steam game", () => {
+      expect(JSON.stringify(content)).not.toMatch(
+        /steamMinutes|steamPlayed|"kind":"steam"/
+      );
+    });
+  });
+
+  it("produces content that satisfies the schema", () => {
+    const content = build(
+      facts({
+        steam: connected({
+          played: [steamPlayed("999", 9)],
+          minutes: [steamMinutes("999", 9, 30)],
+          offLibraryTitles: { "999": "Off Library Game" },
+        }),
+      })
+    );
+
+    expect(yearReviewContentSchema.parse(content)).toEqual(content);
   });
 });

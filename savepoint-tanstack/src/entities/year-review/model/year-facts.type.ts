@@ -46,10 +46,34 @@ export type ContinueFacts = {
   upNext: ContinueFact[];
 };
 
+export type SteamGameRef = {
+  appId: string;
+  gameId: string | null;
+};
+
+export type SteamPlayedFact = SteamGameRef & {
+  localMonth: number;
+  localDay: string;
+};
+
+export type SteamMinutesFact = SteamGameRef & {
+  localMonth: number;
+  localDay: string;
+  minutes: number;
+};
+
+export type SteamFacts = {
+  connected: boolean;
+  played: SteamPlayedFact[];
+  minutes: SteamMinutesFact[];
+  offLibraryTitles: Record<string, string>;
+};
+
 export type YearFacts = {
   plays: PlayFact[];
   doneItems: DoneFact[];
   notes: NoteFact[];
   continue: ContinueFacts;
+  steam: SteamFacts;
   games: Record<string, GameFact>;
 };

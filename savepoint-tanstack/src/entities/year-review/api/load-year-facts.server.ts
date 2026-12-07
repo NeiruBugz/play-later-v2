@@ -10,6 +10,9 @@ import type {
   GameFact,
   NoteFact,
   PlayFact,
+  SteamFacts,
+  SteamMinutesFact,
+  SteamPlayedFact,
   YearFacts,
 } from "../model/year-facts.type";
 
@@ -26,24 +29,26 @@ export async function loadYearFacts(
   db: YearFactsDb = prisma
 ): Promise<YearFacts> {
   const zone = parseTimeZone(timeZone);
-  const [plays, doneItems, notes, continueFacts] = await Promise.all([
+  const [plays, doneItems, notes, continueFacts, steam] = await Promise.all([
     loadPlays(db, userId, year, zone),
     loadDoneItems(db, userId, year, zone),
     loadNotes(db, userId, year, zone),
     loadContinue(db, userId),
+    loadSteam(db, userId, year, zone),
   ]);
   const games = await loadGames(
     db,
-    collectGameIds(plays, doneItems, notes, continueFacts)
+    collectGameIds(plays, doneItems, notes, continueFacts, steam)
   );
-  return { plays, doneItems, notes, continue: continueFacts, games };
+  return { plays, doneItems, notes, continue: continueFacts, steam, games };
 }
 
 function collectGameIds(
   plays: PlayFact[],
   doneItems: DoneFact[],
   notes: NoteFact[],
-  { playing, upNext }: ContinueFacts
+  { playing, upNext }: ContinueFacts,
+  steam: SteamFacts
 ): string[] {
   const ids = new Set<string>();
   for (const { gameId } of [
@@ -52,6 +57,8 @@ function collectGameIds(
     ...notes,
     ...playing,
     ...upNext,
+    ...steam.played,
+    ...steam.minutes,
   ]) {
     if (gameId !== null) ids.add(gameId);
   }
@@ -234,4 +241,137 @@ function loadNotes(
       AND j."createdAt" < bounds.year_end
     ORDER BY j."createdAt", j."id"
   `;
+}
+
+type SteamPlayedRow = Omit<SteamPlayedFact, "gameId">;
+type SteamMinutesRow = Omit<SteamMinutesFact, "gameId">;
+
+type SteamGameRow = {
+  appId: string;
+  name: string;
+  libraryGameId: string | null;
+};
+
+async function loadSteam(
+  db: YearFactsDb,
+  userId: string,
+  year: number,
+  zone: string
+): Promise<SteamFacts> {
+  const [account] = await db.$queryRaw<{ connected: boolean }[]>`
+    SELECT ("steamId64" IS NOT NULL) AS "connected"
+    FROM "user"
+    WHERE "id" = ${userId}
+  `;
+  if (!account?.connected) {
+    return {
+      connected: false,
+      played: [],
+      minutes: [],
+      offLibraryTitles: {},
+    };
+  }
+
+  const [playedRows, minutesRows] = await Promise.all([
+    loadSteamPlayed(db, userId, year, zone),
+    loadSteamMinutes(db, userId, year, zone),
+  ]);
+  const appIds = [
+    ...new Set([...playedRows, ...minutesRows].map(({ appId }) => appId)),
+  ];
+  const gamesByAppId = await loadSteamGames(db, userId, appIds);
+  const withLibraryGame = <Row extends { appId: string }>(row: Row) => ({
+    ...row,
+    gameId: gamesByAppId.get(row.appId)?.libraryGameId ?? null,
+  });
+  const offLibraryTitles = Object.fromEntries(
+    [...gamesByAppId.values()]
+      .filter(({ libraryGameId }) => libraryGameId === null)
+      .map(({ appId, name }) => [appId, name])
+  );
+  return {
+    connected: true,
+    played: playedRows.map(withLibraryGame),
+    minutes: minutesRows.map(withLibraryGame),
+    offLibraryTitles,
+  };
+}
+
+function loadSteamPlayed(
+  db: YearFactsDb,
+  userId: string,
+  year: number,
+  zone: string
+): Promise<SteamPlayedRow[]> {
+  return db.$queryRaw<SteamPlayedRow[]>`
+    WITH bounds AS (
+      SELECT
+        make_timestamptz(${year}::int, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_start,
+        make_timestamptz(${year}::int + 1, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_end
+    )
+    SELECT DISTINCT
+      sp."storefrontGameId" AS "appId",
+      EXTRACT(MONTH FROM (sp."playedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text)::int AS "localMonth",
+      to_char((sp."playedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text, 'YYYY-MM-DD') AS "localDay"
+    FROM "SteamLastPlayed" sp
+    CROSS JOIN bounds
+    WHERE sp."userId" = ${userId}
+      AND sp."playedAt" >= bounds.year_start
+      AND sp."playedAt" < bounds.year_end
+      AND sp."createdAt" < bounds.year_end
+    ORDER BY "localDay", "appId"
+  `;
+}
+
+function loadSteamMinutes(
+  db: YearFactsDb,
+  userId: string,
+  year: number,
+  zone: string
+): Promise<SteamMinutesRow[]> {
+  return db.$queryRaw<SteamMinutesRow[]>`
+    WITH bounds AS (
+      SELECT
+        make_timestamptz(${year}::int, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_start,
+        make_timestamptz(${year}::int + 1, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_end
+    )
+    SELECT
+      d."storefrontGameId" AS "appId",
+      EXTRACT(MONTH FROM (d."recordedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text)::int AS "localMonth",
+      to_char((d."recordedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text, 'YYYY-MM-DD') AS "localDay",
+      SUM(d."minutes")::int AS "minutes"
+    FROM "SteamPlaytimeDelta" d
+    CROSS JOIN bounds
+    WHERE d."userId" = ${userId}
+      AND d."recordedAt" >= bounds.year_start
+      AND d."recordedAt" < bounds.year_end
+    GROUP BY "appId", "localMonth", "localDay"
+    ORDER BY "localDay", "appId"
+  `;
+}
+
+async function loadSteamGames(
+  db: YearFactsDb,
+  userId: string,
+  appIds: string[]
+): Promise<Map<string, SteamGameRow>> {
+  if (appIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<SteamGameRow[]>`
+    SELECT
+      ig."storefrontGameId" AS "appId",
+      ig."name" AS "name",
+      CASE
+        WHEN EXISTS (
+          SELECT 1 FROM "LibraryItem" li
+          WHERE li."userId" = ig."userId" AND li."gameId" = ig."gameId"
+        )
+        THEN ig."gameId"
+      END AS "libraryGameId"
+    FROM "ImportedGame" ig
+    WHERE ig."userId" = ${userId}
+      AND ig."storefront" = 'STEAM'::"Storefront"
+      AND ig."deletedAt" IS NULL
+      AND ig."storefrontGameId" = ANY(${appIds}::text[])
+  `;
+  return new Map(rows.map((row) => [row.appId, row]));
 }

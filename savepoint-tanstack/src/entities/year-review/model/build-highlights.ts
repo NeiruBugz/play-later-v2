@@ -20,6 +20,8 @@ function collectMostEveningsCandidates(
     candidatesByGame.set(event.gameKey, candidate);
     if (event.kind === "note") {
       candidate.minutes += Math.max(event.note.playedMinutes ?? 0, 0);
+    } else if (event.kind === "steamMinutes") {
+      candidate.minutes += event.minutes;
     }
   }
   return [...candidatesByGame.values()];

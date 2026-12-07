@@ -1,4 +1,9 @@
-import type { DoneFact, NoteFact, YearFacts } from "./year-facts.type";
+import type {
+  DoneFact,
+  NoteFact,
+  SteamGameRef,
+  YearFacts,
+} from "./year-facts.type";
 
 type ActivityEventBase = {
   gameKey: string;
@@ -9,12 +14,24 @@ type ActivityEventBase = {
 export type ActivityEvent =
   | (ActivityEventBase & { kind: "started" })
   | (ActivityEventBase & { kind: "done"; done: DoneFact })
-  | (ActivityEventBase & { kind: "note"; note: NoteFact });
+  | (ActivityEventBase & { kind: "note"; note: NoteFact })
+  | (ActivityEventBase & { kind: "steamPlayed" })
+  | (ActivityEventBase & { kind: "steamMinutes"; minutes: number });
 
-const KIND_RANK = { started: 0, note: 1, done: 2 } as const;
+const KIND_RANK = {
+  started: 0,
+  note: 1,
+  steamPlayed: 1,
+  steamMinutes: 1,
+  done: 2,
+} as const;
 
 export function libraryGameKey(gameId: string): string {
   return `lib:${gameId}`;
+}
+
+export function steamGameKey({ appId, gameId }: SteamGameRef): string {
+  return gameId === null ? `steam:${appId}` : libraryGameKey(gameId);
 }
 
 function latestDonePerLibraryItem(doneItems: DoneFact[]): DoneFact[] {
@@ -64,7 +81,24 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
           },
         ]
   );
-  return [...started, ...noted, ...done].sort(
+  const steamPlayed = facts.steam.played.map(
+    (played): ActivityEvent => ({
+      kind: "steamPlayed",
+      gameKey: steamGameKey(played),
+      localDay: played.localDay,
+      localMonth: played.localMonth,
+    })
+  );
+  const steamMinutes = facts.steam.minutes.map(
+    (counted): ActivityEvent => ({
+      kind: "steamMinutes",
+      gameKey: steamGameKey(counted),
+      localDay: counted.localDay,
+      localMonth: counted.localMonth,
+      minutes: counted.minutes,
+    })
+  );
+  return [...started, ...noted, ...steamPlayed, ...steamMinutes, ...done].sort(
     (a, b) =>
       a.localDay.localeCompare(b.localDay) ||
       KIND_RANK[a.kind] - KIND_RANK[b.kind]

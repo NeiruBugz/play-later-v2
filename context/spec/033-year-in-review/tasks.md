@@ -407,7 +407,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - `computeSteamHistory` rule-table unit tests, including a decrease and an account change;
       - integration: redelivery (run twice) doesn't double-count; a mid-transaction throw rolls back; first sync records no deltas; spec §2.9's Nov 1 / Dec 10 cases (12 h; 5 h for a new game).
     **[Agent: prisma-database]**
-  - [ ] Add the Steam facts and builder parts:
+  - [x] Add the Steam facts and builder parts:
     - In `load-year-facts`:
       - deltas grouped by appid and local month;
       - last-played dates with `createdAt < Ye`;

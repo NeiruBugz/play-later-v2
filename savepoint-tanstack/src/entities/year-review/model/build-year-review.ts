@@ -1,4 +1,8 @@
-import { collectActivityEvents, libraryGameKey } from "./activity-events";
+import {
+  collectActivityEvents,
+  libraryGameKey,
+  steamGameKey,
+} from "./activity-events";
 import { buildCarried } from "./build-carried";
 import { buildHighlights } from "./build-highlights";
 import { buildMonths } from "./build-months";
@@ -31,6 +35,12 @@ function minutesByMonth(facts: YearFacts): Map<number, number> {
       );
     }
   }
+  for (const { localMonth, minutes } of facts.steam.minutes) {
+    minutesByLocalMonth.set(
+      localMonth,
+      (minutesByLocalMonth.get(localMonth) ?? 0) + minutes
+    );
+  }
   return minutesByLocalMonth;
 }
 
@@ -57,14 +67,18 @@ function buildNumbers(facts: YearFacts): YearReviewNumbers {
     (total, minutes) => total + minutes,
     0
   );
-  const gameIdsPlayed = [
-    ...facts.plays.map(({ gameId }) => gameId),
+  const gameKeysPlayed = [
+    ...facts.plays.map(({ gameId }) => libraryGameKey(gameId)),
     ...facts.notes
       .filter(({ playedMinutes }) => (playedMinutes ?? 0) > 0)
-      .flatMap(({ gameId }) => (gameId === null ? [] : [gameId])),
+      .flatMap(({ gameId }) =>
+        gameId === null ? [] : [libraryGameKey(gameId)]
+      ),
+    ...facts.steam.played.map(steamGameKey),
+    ...facts.steam.minutes.map(steamGameKey),
   ];
   const figures = {
-    gamesPlayed: countDistinct(gameIdsPlayed),
+    gamesPlayed: countDistinct(gameKeysPlayed),
     minutesPlayed,
     started: countDistinct(
       facts.plays
@@ -82,7 +96,31 @@ function buildNumbers(facts: YearFacts): YearReviewNumbers {
   );
 }
 
+function buildOffLibrarySteamGames(
+  facts: YearFacts
+): Record<string, YearReviewGame> {
+  return Object.fromEntries(
+    [...facts.steam.played, ...facts.steam.minutes]
+      .filter(({ gameId }) => gameId === null)
+      .map(({ appId }) => [
+        steamGameKey({ appId, gameId: null }),
+        {
+          kind: "steam",
+          title: facts.steam.offLibraryTitles[appId] ?? `Steam game ${appId}`,
+          tint: null,
+        },
+      ])
+  );
+}
+
 function buildGames(facts: YearFacts): Record<string, YearReviewGame> {
+  return {
+    ...buildLibraryGames(facts),
+    ...buildOffLibrarySteamGames(facts),
+  };
+}
+
+function buildLibraryGames(facts: YearFacts): Record<string, YearReviewGame> {
   return Object.fromEntries(
     Object.entries(facts.games).map(
       ([gameId, { title, slug, coverImageId, tint }]) => [
@@ -110,7 +148,7 @@ export function buildYearReview(
     timeZone,
     eveningMinutes,
     isOpen: localYearOf(asOf, timeZone) === year,
-    steamConnected: false,
+    steamConnected: facts.steam.connected,
     achievementsPrivate: false,
     games: buildGames(facts),
     numbers: buildNumbers(facts),
