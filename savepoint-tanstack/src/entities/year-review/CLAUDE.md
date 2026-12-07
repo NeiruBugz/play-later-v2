@@ -7,12 +7,29 @@ facts into one content shape, shared by the live (open) view and the frozen
 ## Structure
 
 - `model/year-facts.type` - `YearFacts`, the builder's INPUT. Rows arrive with
-  `localMonth` (1-12) and `localDay` (`YYYY-MM-DD`) already computed.
+  `localMonth` (1-12) and `localDay` (`YYYY-MM-DD`) already computed;
+  `PlayFact.startedLocalDay` and `DoneFact.localDay` let the builder order
+  events by day without time-zone math.
 - `model/year-review-content` - the V1 Zod schema (`discriminatedUnion("v")`)
   and inferred types. Every block is defined up front; later slices fill them.
   Numbers are raw counts and minutes, never formatted strings. A figure at zero
   is absent from `numbers`, never `0`.
-- `model/build-year-review` - `buildYearReview(facts, options)`, pure.
+- `model/build-year-review` - `buildYearReview(facts, options)`, pure. Copies
+  `facts.games` into content `games` under `lib:<gameId>` (a null cover becomes
+  an absent `coverImageId`; a full IGDB URL passes through unchanged).
+- `model/activity-events` - `collectActivityEvents(facts)`: started (play begun
+  in the year), note (with a game), done (latest per library item), sorted by
+  `localDay`, then started < note < done, then input order. Carry-over is NOT an
+  event. Source of `first`/`last` and of month row order.
+- `model/build-months` - `buildMonths(plays, events, year)`: parts in order
+  carriedFrom(year-1, January only), started, sessions (notes with
+  `playedMinutes > 0`), done(ending) in the Done month only. Notes newest first.
+  Months with no activity are absent.
+- `model/build-highlights` - first/last from the event order; `mostEvenings` via
+  `rankMostEvenings`; `stayedNotes` = newest 3 `STAYED` notes with a game.
+- `model/rank-most-evenings` - `rankMostEvenings(candidates)`, exported so Home
+  can reuse it. Most minutes wins; ties go to the earlier `firstActivityDay`,
+  then input order; zero minutes never ranks.
 - `model/number-labels` - `MONTH_NAMES` and `buildNumberLabels`, the only place
   that turns `numbers` into display text.
 - `model/availability` - `resolveYearReviewAvailability`, the single source for
@@ -30,6 +47,9 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `api/get-year-review.server` - `getYearReview({ viewerId, handle, year, timeZone, now? })`,
   the owner gate. Returns `{ kind: "canonical", handle }` or
   `{ kind: "ready", state, viewer, row }`; `row` never carries `content`.
+- `api/persist-user-time-zone.server` - `persistUserTimeZone(userId, timeZone)`,
+  one guarded `updateMany` (`timeZone` null or different) so an unchanged zone
+  writes nothing. Called by the page fn after the owner gate passes.
 
 ## Owner gate
 
@@ -44,8 +64,9 @@ facts into one content shape, shared by the live (open) view and the frozen
 ## Invariants
 
 - Endings are never aggregated. `doneOutcome` is private: no figure, total or
-  label counts Finished or Let go. Slice 2 puts an ending only on the
-  `done` part of its own month row; `numbers` never carries one.
+  label counts Finished or Let go. An ending appears only on the `done` part of
+  its own month row; `numbers` and labels never carry one (the test checks
+  those, not the whole content).
 - Done counts once per library item, whatever number of rows the facts carry
   for it. The loader returns only items whose CURRENT status is Done with
   `statusChangedAt` in the year, so a game moved back to Playing is absent.
@@ -55,6 +76,8 @@ facts into one content shape, shared by the live (open) view and the frozen
 ## Facts and content contract
 
 - The loader (`api/load-year-facts.server.ts`) returns exactly `YearFacts`.
+- The opening tint is `games[highlights.mostEvenings.gameKey].tint`; there is
+  no dedicated field.
 - Time-zone math happens in Postgres (`AT TIME ZONE`). The builder only
   buckets by the `localMonth` it is given; the one exception is `isOpen`, read
   from `asOf` in the content's time zone.

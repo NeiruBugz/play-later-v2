@@ -140,6 +140,22 @@ vi.mock("@/widgets", () => ({
   ProfileActivityTab: () => null,
 }));
 
+vi.mock("@/features/view-year-review/api/get-year-review-page-data", () => ({
+  getYearReviewPageDataFn: async () => ({
+    kind: "ready",
+    state: "OPEN",
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    content: { v: 1, year: 2026 },
+    gotyKey: null,
+    listedYears: [2026],
+    handle: "other",
+  }),
+}));
+
+vi.mock("@/widgets/year-review-page", () => ({
+  YearReviewPage: () => <div data-testid="year-review-page" />,
+}));
+
 vi.mock("@/widgets/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
@@ -185,6 +201,7 @@ describe("real route tree", () => {
     ["/u/other", "profile-overview"],
     ["/u/other/followers", "user-list-followers"],
     ["/u/other/following", "user-list-following"],
+    ["/u/other/year-in-review/2026", "year-review-page"],
     ["/profile/setup", "profile-setup-form"],
   ])("renders %s content", async (path, testId) => {
     const router = await renderAt(path);
@@ -214,6 +231,24 @@ describe("real route tree", () => {
       expect(screen.getByTestId("user-list-followers")).toBeInTheDocument()
     );
     expect(screen.queryByTestId("profile-overview")).not.toBeInTheDocument();
+  });
+
+  it("does not render the profile page on the year in review route", async () => {
+    await renderAt("/u/other/year-in-review/2026");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("year-review-page")).toBeInTheDocument()
+    );
+    expect(screen.queryByTestId("profile-overview")).not.toBeInTheDocument();
+  });
+
+  it("does not render the year in review on the profile route", async () => {
+    await renderAt("/u/other");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-overview")).toBeInTheDocument()
+    );
+    expect(screen.queryByTestId("year-review-page")).not.toBeInTheDocument();
   });
 
   it("does not render the journal list on a journal detail route", async () => {

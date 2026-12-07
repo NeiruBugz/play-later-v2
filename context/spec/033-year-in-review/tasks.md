@@ -76,7 +76,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - a carried-over play overlaps the year;
       - the owner gate: another user's username, another user's generated handle and a made-up value → NotFound; own username and own generated handle → ready; generated handle plus username → canonical.
     **[Agent: prisma-database]**
-  - [ ] Add the page fn and route (tech §2.7, §2.8):
+  - [x] Add the page fn and route (tech §2.7, §2.8):
     - `src/features/view-year-review/api/get-year-review-page-data.ts` plus `.worker.ts`, using the worker split:
       - GET; `requireUserId()`; `getRequestTimeZone()`;
       - returns `needs-time-zone` when the cookie is absent;

@@ -35,6 +35,7 @@ import { Route as UUsernameFollowersRouteImport } from './routes/u.$username.fol
 import { Route as UUsernameFollowingRouteImport } from './routes/u.$username.following'
 import { Route as AuthedJournalIdIndexRouteImport } from './routes/_authed/journal.$id.index'
 import { Route as AuthedJournalIdEditRouteImport } from './routes/_authed/journal.$id.edit'
+import { Route as AuthedUUsernameYearInReviewYearRouteImport } from './routes/_authed/u.$username.year-in-review.$year'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -165,6 +166,12 @@ const AuthedJournalIdEditRoute = AuthedJournalIdEditRouteImport.update({
   path: '/journal/$id/edit',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedUUsernameYearInReviewYearRoute =
+  AuthedUUsernameYearInReviewYearRouteImport.update({
+    id: '/u/$username/year-in-review/$year',
+    path: '/u/$username/year-in-review/$year',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/u/$username/': typeof UUsernameIndexRoute
   '/journal/$id/edit': typeof AuthedJournalIdEditRoute
   '/journal/$id/': typeof AuthedJournalIdIndexRoute
+  '/u/$username/year-in-review/$year': typeof AuthedUUsernameYearInReviewYearRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -218,6 +226,7 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameIndexRoute
   '/journal/$id/edit': typeof AuthedJournalIdEditRoute
   '/journal/$id': typeof AuthedJournalIdIndexRoute
+  '/u/$username/year-in-review/$year': typeof AuthedUUsernameYearInReviewYearRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -247,6 +256,7 @@ export interface FileRoutesById {
   '/u/$username/': typeof UUsernameIndexRoute
   '/_authed/journal/$id/edit': typeof AuthedJournalIdEditRoute
   '/_authed/journal/$id/': typeof AuthedJournalIdIndexRoute
+  '/_authed/u/$username/year-in-review/$year': typeof AuthedUUsernameYearInReviewYearRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -276,6 +286,7 @@ export interface FileRouteTypes {
     | '/u/$username/'
     | '/journal/$id/edit'
     | '/journal/$id/'
+    | '/u/$username/year-in-review/$year'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -302,6 +313,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/journal/$id/edit'
     | '/journal/$id'
+    | '/u/$username/year-in-review/$year'
   id:
     | '__root__'
     | '/'
@@ -330,6 +342,7 @@ export interface FileRouteTypes {
     | '/u/$username/'
     | '/_authed/journal/$id/edit'
     | '/_authed/journal/$id/'
+    | '/_authed/u/$username/year-in-review/$year'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -528,6 +541,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedJournalIdEditRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/u/$username/year-in-review/$year': {
+      id: '/_authed/u/$username/year-in-review/$year'
+      path: '/u/$username/year-in-review/$year'
+      fullPath: '/u/$username/year-in-review/$year'
+      preLoaderRoute: typeof AuthedUUsernameYearInReviewYearRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -559,6 +579,7 @@ interface AuthedRouteChildren {
   AuthedProfileIndexRoute: typeof AuthedProfileIndexRoute
   AuthedJournalIdEditRoute: typeof AuthedJournalIdEditRoute
   AuthedJournalIdIndexRoute: typeof AuthedJournalIdIndexRoute
+  AuthedUUsernameYearInReviewYearRoute: typeof AuthedUUsernameYearInReviewYearRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -573,6 +594,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedProfileIndexRoute: AuthedProfileIndexRoute,
   AuthedJournalIdEditRoute: AuthedJournalIdEditRoute,
   AuthedJournalIdIndexRoute: AuthedJournalIdIndexRoute,
+  AuthedUUsernameYearInReviewYearRoute: AuthedUUsernameYearInReviewYearRoute,
 }
 
 const AuthedRouteWithChildren =
