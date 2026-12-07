@@ -9,7 +9,11 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { YearReviewPageData } from "@/features/view-year-review";
-import { NotFoundError } from "@/shared/lib/errors";
+import {
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from "@/shared/lib/errors";
 
 import { routeTree } from "../../routeTree.gen";
 
@@ -201,6 +205,13 @@ const elements = {
   queryRecap: () => screen.queryByTestId("year-review-page"),
   findNotFoundHeading: () =>
     screen.findByRole("heading", { name: "Page not found" }),
+  findUnreadableHeading: () =>
+    screen.findByRole("heading", {
+      name: "We can't show this year in review",
+    }),
+  findSignInHeading: () =>
+    screen.findByRole("heading", { name: "Sign in required" }),
+  getSignInLink: () => screen.getByRole("link", { name: "Sign in" }),
   getLoadingStatus: () =>
     screen.getByRole("status", { name: "Loading your year in review" }),
 };
@@ -302,6 +313,41 @@ describe("/u/$username/year-in-review/$year", () => {
 
     it("shows no recap", () => {
       expect(elements.queryRecap()).not.toBeInTheDocument();
+    });
+  });
+
+  describe("given the stored recap cannot be read", () => {
+    beforeEach(async () => {
+      getYearReviewPageDataFnMock.mockRejectedValue(
+        new ValidationError("Year in review content cannot be read", {
+          year: 2026,
+          version: 99,
+        })
+      );
+      await renderAt("/u/alice/year-in-review/2026");
+    });
+
+    it("shows the route's own error message instead of crashing", async () => {
+      expect(await elements.findUnreadableHeading()).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    });
+
+    it("shows no recap", () => {
+      expect(elements.queryRecap()).not.toBeInTheDocument();
+    });
+  });
+
+  describe("given the session expired while loading the recap", () => {
+    beforeEach(async () => {
+      getYearReviewPageDataFnMock.mockRejectedValue(
+        new UnauthorizedError("Sign in required")
+      );
+      await renderAt("/u/alice/year-in-review/2026");
+    });
+
+    it("offers a way to sign in", async () => {
+      await elements.findSignInHeading();
+      expect(elements.getSignInLink()).toHaveAttribute("href", "/login");
     });
   });
 

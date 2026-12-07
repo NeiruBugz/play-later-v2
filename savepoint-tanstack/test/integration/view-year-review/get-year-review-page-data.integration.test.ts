@@ -4,16 +4,21 @@
  *
  * Contract: one of four answers. No time-zone cookie asks the browser to write
  * one; the viewer's generated handle while they own a username redirects to the
- * username; the viewer's own address returns the live-computed recap; anything
- * else (another person's address, a year the recap does not cover, a malformed
- * year) is one NotFoundError. Opening a recap writes nothing but the viewer's
- * own time zone.
+ * username; the viewer's own address returns the live-computed recap for the
+ * open year and the frozen snapshot for a past year (closed on first read, then
+ * served unchanged); anything else (another person's address, a year the recap
+ * does not cover, a malformed year) is one NotFoundError. Opening the open
+ * year's recap writes nothing but the viewer's own time zone.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { getYearReviewPageDataWorker } from "@/features/view-year-review/api/get-year-review-page-data.worker";
-import { NotFoundError, UnauthorizedError } from "@/shared/lib/errors";
+import {
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from "@/shared/lib/errors";
 
 import {
   createGame,
@@ -29,6 +34,7 @@ import {
 } from "../../setup/isolated-db.ts";
 
 const OPEN_DECEMBER_2026 = new Date("2026-12-10T12:00:00.000Z");
+const JANUARY_10_2027 = new Date("2027-01-10T12:00:00.000Z");
 const CLOSED_FEBRUARY_2027 = new Date("2027-02-01T12:00:00.000Z");
 const ACCOUNT_CREATED_AT = new Date("2026-03-01T12:00:00.000Z");
 const NEW_YORK = "America/New_York";
@@ -230,6 +236,43 @@ describe("getYearReviewPageDataWorker: an open recap", () => {
 });
 
 describe("getYearReviewPageDataWorker: a past year", () => {
+  async function seedPlayedGame(userId: string) {
+    const game = await createGame(db.prisma);
+    const item = await createLibraryItem(db.prisma, {
+      userId,
+      gameId: game.id,
+      status: "DONE",
+      doneOutcome: "FINISHED",
+      statusChangedAt: new Date("2026-06-10T18:00:00.000Z"),
+    });
+    await createPlay(db.prisma, {
+      libraryItemId: item.id,
+      startedAt: new Date("2026-06-01T18:00:00.000Z"),
+      finishedAt: new Date("2026-06-10T18:00:00.000Z"),
+    });
+    await createNote(db.prisma, {
+      userId,
+      gameId: game.id,
+      libraryItemId: item.id,
+      playedMinutes: 90,
+      createdAt: new Date("2026-06-05T20:00:00.000Z"),
+    });
+    return { game, item };
+  }
+
+  function openClosedPage(owner: { id: string; username: string | null }) {
+    return openPage({
+      userId: owner.id,
+      handle: owner.username as string,
+      now: JANUARY_10_2027,
+    });
+  }
+
+  function readyOrThrow(result: Awaited<ReturnType<typeof openPage>>) {
+    if (result.kind !== "ready") throw new Error("expected a ready result");
+    return result;
+  }
+
   it("answers CLOSED with a content that is no longer open", async () => {
     const owner = await createOwner();
 
@@ -240,8 +283,122 @@ describe("getYearReviewPageDataWorker: a past year", () => {
     });
 
     expect(result).toMatchObject({ kind: "ready", state: "CLOSED" });
-    if (result.kind !== "ready") throw new Error("expected a ready result");
-    expect(result.content.isOpen).toBe(false);
+    expect(readyOrThrow(result).content.isOpen).toBe(false);
+  });
+
+  it("closes the year on the first read, with source READ", async () => {
+    const owner = await createOwner();
+    await seedPlayedGame(owner.id);
+
+    const result = readyOrThrow(await openClosedPage(owner));
+
+    const row = await db.prisma.yearReview.findUniqueOrThrow({
+      where: { userId_year: { userId: owner.id, year: 2026 } },
+    });
+    expect(row).toMatchObject({
+      status: "CLOSED",
+      closeSource: "READ",
+      closedAt: JANUARY_10_2027,
+    });
+    expect(row.content).toEqual(result.content);
+    expect(result.content).toMatchObject({
+      isOpen: false,
+      numbers: { gamesPlayed: 1, notes: 1 },
+    });
+  });
+
+  it("serves the same content on a second read after the library changes", async () => {
+    const owner = await createOwner();
+    const { game, item } = await seedPlayedGame(owner.id);
+    const first = readyOrThrow(await openClosedPage(owner));
+
+    await db.prisma.libraryItem.update({
+      where: { id: item.id },
+      data: { status: "PLAYING", doneOutcome: null },
+    });
+    await createNote(db.prisma, {
+      userId: owner.id,
+      gameId: game.id,
+      playedMinutes: 600,
+      createdAt: new Date("2026-07-01T20:00:00.000Z"),
+    });
+    const second = readyOrThrow(await openClosedPage(owner));
+
+    expect(second.content).toEqual(first.content);
+    expect(JSON.stringify(second.content)).toBe(
+      JSON.stringify(readyOrThrow(await openClosedPage(owner)).content)
+    );
+    expect(second.state).toBe("CLOSED");
+  });
+
+  it("serves a closed recap even after the library item is removed", async () => {
+    const owner = await createOwner();
+    const { item } = await seedPlayedGame(owner.id);
+    const first = readyOrThrow(await openClosedPage(owner));
+
+    await db.prisma.libraryItem.delete({ where: { id: item.id } });
+    const second = readyOrThrow(await openClosedPage(owner));
+
+    expect(second.content).toEqual(first.content);
+  });
+
+  it("returns the game of the year picked after the close", async () => {
+    const owner = await createOwner();
+    await seedPlayedGame(owner.id);
+    const first = readyOrThrow(await openClosedPage(owner));
+    expect(first.gotyKey).toBeNull();
+    const [pickedKey] = Object.keys(first.content.games);
+
+    await db.prisma.yearReview.update({
+      where: { userId_year: { userId: owner.id, year: 2026 } },
+      data: { gotyKey: pickedKey },
+    });
+    const second = readyOrThrow(await openClosedPage(owner));
+
+    expect(second.gotyKey).toBe(pickedKey);
+    expect(second.content).toEqual(first.content);
+  });
+
+  it("keeps a game of the year picked before the close", async () => {
+    const owner = await createOwner();
+    const { game } = await seedPlayedGame(owner.id);
+    await createYearReview(db.prisma, {
+      userId: owner.id,
+      year: 2026,
+      gotyKey: `lib:${game.id}`,
+    });
+
+    const result = readyOrThrow(await openClosedPage(owner));
+
+    expect(result.gotyKey).toBe(`lib:${game.id}`);
+  });
+
+  it("closes in the cookie's time zone when the viewer had none stored", async () => {
+    const owner = await createOwner({ timeZone: null });
+
+    const result = readyOrThrow(
+      await openPage({
+        userId: owner.id,
+        handle: owner.username as string,
+        timeZone: "Asia/Tokyo",
+        now: JANUARY_10_2027,
+      })
+    );
+
+    expect(result.timeZone).toBe("Asia/Tokyo");
+    expect(result.content.timeZone).toBe("Asia/Tokyo");
+  });
+
+  it("throws a ValidationError when the stored content has an unknown version", async () => {
+    const owner = await createOwner();
+    await createYearReview(db.prisma, {
+      userId: owner.id,
+      year: 2026,
+      status: "CLOSED",
+      content: { v: 99, year: 2026 },
+    });
+
+    await expect(openClosedPage(owner)).rejects.toBeInstanceOf(ValidationError);
   });
 });
 

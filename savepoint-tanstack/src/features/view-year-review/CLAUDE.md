@@ -34,11 +34,19 @@ year segment that is not exactly four digits. The route turns it into
 
 ## Writes
 
-Opening a recap writes only `user.timeZone`, through `persistUserTimeZone`
-(`entities/year-review/api`), after the owner gate passes. Nothing else: no
-`YearReview` row, no `firstOpenedAt`. `resolveContent` in the worker is the one
-seam where content is produced; today it live-computes for OPEN and CLOSED, and
-the close slice replaces it for CLOSED.
+Opening the open year's recap writes only `user.timeZone`, through
+`persistUserTimeZone` (`entities/year-review/api`), after the owner gate passes.
+No `YearReview` row, no `firstOpenedAt`.
+
+Opening a past year (state `CLOSED`) closes it once. `resolveContent` in the
+worker is the one seam where content is produced: for `OPEN` it live-computes and
+takes `gotyKey` from the row; for `CLOSED` it calls `closeYearReview({ source:
+"READ", fallbackTimeZone: <cookie zone>, now })` and serves the returned content
+and `gotyKey` (the stored snapshot, parsed; the first reader writes it, later
+readers get the same content whatever the library does since). Nothing here
+blocks the game of the year pick on a closed row. An unknown stored content
+version surfaces as `ValidationError`; the route's `errorComponent` renders it
+(`UNAUTHORIZED` offers sign-in, everything else a generic message).
 
 ## Time-zone handshake
 

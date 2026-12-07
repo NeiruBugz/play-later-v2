@@ -5,6 +5,7 @@ import {
   recapHandle,
   type YearReviewContentV1,
 } from "@/entities/year-review";
+import { closeYearReview } from "@/entities/year-review/api/close-year-review.server";
 import { getYearReview } from "@/entities/year-review/api/get-year-review.server";
 import { loadYearFacts } from "@/entities/year-review/api/load-year-facts.server";
 import { persistUserTimeZone } from "@/entities/year-review/api/persist-user-time-zone.server";
@@ -41,7 +42,13 @@ type ReadyYearReview = {
   timeZone: string;
   eveningMinutes: number;
   state: "OPEN" | "CLOSED";
+  openGotyKey: string | null;
   now: Date;
+};
+
+type ResolvedContent = {
+  content: YearReviewContentV1;
+  gotyKey: string | null;
 };
 
 async function resolveContent({
@@ -49,15 +56,31 @@ async function resolveContent({
   year,
   timeZone,
   eveningMinutes,
+  state,
+  openGotyKey,
   now,
-}: ReadyYearReview): Promise<YearReviewContentV1> {
+}: ReadyYearReview): Promise<ResolvedContent> {
+  if (state === "CLOSED") {
+    const closed = await closeYearReview({
+      userId,
+      year,
+      fallbackTimeZone: timeZone,
+      source: "READ",
+      now,
+    });
+    return { content: closed.content, gotyKey: closed.gotyKey };
+  }
+
   const facts = await loadYearFacts({ userId, year, timeZone });
-  return buildYearReview(facts, {
-    year,
-    timeZone,
-    eveningMinutes,
-    asOf: now,
-  });
+  return {
+    content: buildYearReview(facts, {
+      year,
+      timeZone,
+      eveningMinutes,
+      asOf: now,
+    }),
+    gotyKey: openGotyKey,
+  };
 }
 
 export async function getYearReviewPageDataWorker(
@@ -91,19 +114,21 @@ export async function getYearReviewPageDataWorker(
     return review;
   }
 
+  const { content, gotyKey } = await resolveContent({
+    userId,
+    year,
+    timeZone,
+    eveningMinutes: review.viewer.eveningMinutes,
+    state: review.state,
+    openGotyKey: review.row?.gotyKey ?? null,
+    now,
+  });
   return {
     kind: "ready",
     state: review.state,
     timeZone,
-    content: await resolveContent({
-      userId,
-      year,
-      timeZone,
-      eveningMinutes: review.viewer.eveningMinutes,
-      state: review.state,
-      now,
-    }),
-    gotyKey: review.row?.gotyKey ?? null,
+    content,
+    gotyKey,
     listedYears: [year],
     handle: recapHandle(review.viewer),
   };

@@ -334,7 +334,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - after close, moving a game back to Playing, editing a note and removing a library item leave the content unchanged (spec §2.10);
       - close refuses before year end.
     **[Agent: prisma-database]**
-  - [ ] Wire close-on-read into `getYearReviewPageDataFn`:
+  - [x] Wire close-on-read into `getYearReviewPageDataFn`:
     - A past year with no CLOSED row closes with source `READ`, then serves the parsed content.
     - `isOpen=false` content drives "And ended with [title]" and the closed carry list.
     - The game of the year stays editable after close (the spec §2.12 assumption).

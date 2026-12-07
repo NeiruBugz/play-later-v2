@@ -1,10 +1,18 @@
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  redirect,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
 
 import {
   getYearReviewPageDataFn,
   YearReviewTimeZoneSync,
 } from "@/features/view-year-review";
-import { NotFoundError } from "@/shared/lib/errors";
+import { AppError, NotFoundError } from "@/shared/lib/errors";
+import { buttonVariants } from "@/shared/ui/button";
+import { PageHeader } from "@/shared/ui/page-header";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { YearReviewPage } from "@/widgets/year-review-page";
 
@@ -32,6 +40,7 @@ export const Route = createFileRoute(
     }
   },
   component: YearInReviewRoute,
+  errorComponent: YearInReviewErrorBoundary,
 });
 
 function YearInReviewRoute() {
@@ -61,5 +70,35 @@ function YearInReviewRoute() {
         isOpen={pageData.state === "OPEN"}
       />
     </>
+  );
+}
+
+function YearInReviewErrorBoundary({ error }: ErrorComponentProps) {
+  const needsSignIn =
+    error instanceof AppError && error.code === "UNAUTHORIZED";
+
+  return (
+    <div
+      role="alert"
+      className="container mx-auto flex flex-col gap-2 px-4 py-12"
+    >
+      <PageHeader
+        title={
+          needsSignIn ? "Sign in required" : "We can't show this year in review"
+        }
+        className="mb-0"
+      />
+      <p>
+        {needsSignIn
+          ? "Sign in to see your year in review."
+          : "Something went wrong while opening it. Please try again later."}
+      </p>
+      <Link
+        to={needsSignIn ? "/login" : "/"}
+        className={buttonVariants({ variant: "outline" })}
+      >
+        {needsSignIn ? "Sign in" : "Go home"}
+      </Link>
+    </div>
   );
 }
