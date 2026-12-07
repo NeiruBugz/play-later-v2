@@ -34,7 +34,7 @@ Gamers who own more games than they will ever play — across stores, subscripti
 - **Fewer at once:** the number of games in "Playing" at the same time stays small (≤ 3) without feeling forced.
 - **Decisions, not paralysis:** when sitting down to play, the next game is picked from the Up Next queue or a suggestion rather than by browsing the whole library.
 - **Memory preserved:** finished or dropped games carry a note the author returns to read.
-- **Anti-metrics (never optimized, never displayed):** games finished per year, speed of completion, pace compared with other players.
+- **Anti-metrics (never optimized, never displayed, except in the person's own, private year in review):** games finished per year, speed of completion, pace compared with other players.
 
 ---
 
@@ -84,7 +84,7 @@ The author connects Steam and his library fills in. He flags three games as Up N
 
 **Not pursuing (conflicts with the vision):**
 
-- Yearly stats cards, "N games this year" challenges, year-in-review counters.
+- Yearly stats cards, "N games this year" challenges, year-in-review counters — except in the person's own, private year in review (spec 033): shown only to its owner, never compared with anyone, never a challenge or a target.
 - Pace-vs-benchmark comparisons ("your pace", "faster than X% of players").
 - Public reviews, community reflection feeds, aggregate community stats, and public collections — SavePoint is personal-first, not a review platform.
 - Importing history from or matching features with Backloggd.

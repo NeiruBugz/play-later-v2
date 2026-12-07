@@ -118,7 +118,7 @@ Two distinct shapes for "I need the signed-in user ID," with different intents:
 
 ## Domain nouns
 
-> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Session. Future: Game, JournalEntry, Follow._
+> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Session, Year review (recap year, closed recap, recap handle). Future: Game, JournalEntry, Follow._
 
 ### Profile
 
@@ -150,3 +150,31 @@ Aggregate currently exposed: `getLibraryStats(userId)` → `{ statusCounts, rece
 A Better Auth session. Module: [`src/entities/session/`](./src/entities/session/).
 
 Three callable shapes — see [Handler helper vs route-guard server fn](#handler-helper-vs-route-guard-server-fn) for which to use where.
+
+### Recap year
+
+---
+
+The calendar year a year in review covers, read in the **person's own time zone** (`tz` cookie, persisted as `user.timeZone`), never in server time. Its bounds are `[Ys, Ye)`, the local start of January 1 and of January 1 of the next year, computed in Postgres with `AT TIME ZONE`. `resolveYearReviewAvailability({ year, now, timeZone, accountCreatedAt })` in [`src/entities/year-review/model/availability.ts`](./src/entities/year-review/model/availability.ts) is the one function that decides what a recap year is right now, so the page, Home and Profile cannot disagree:
+
+- `UNAVAILABLE` for a year before 2026, a future year, the current year before local December 1, or an account created after the local end of that year (a December 15 signup does get that year's recap).
+- `OPEN` for the current year from local December 1: computed live on every read, nothing stored except `firstOpenedAt` and the game-of-the-year pick.
+- `CLOSED` once the local year has passed.
+
+### Closed recap
+
+---
+
+A recap year after its close: a `YearReview` row with `status = CLOSED`, a versioned `jsonb` `content` snapshot and `closedAt`. It copies everything the page shows (titles, covers, full note text, Steam rows), so later status changes, note edits and deletes, and library removals never reach it. Written exactly once by `closeYearReview` in [`src/entities/year-review/`](./src/entities/year-review/), a compare-and-set that is idempotent and first-writer-wins; the writer is either the `year-review-close` Lambda (`closeSource = SCHEDULED`, the Jan 1 to 3 sweep) or the first read of a past year (`READ`, close-on-read). The game-of-the-year pick is the one field still editable after close. Never migrated: an old `content.v` is upcast at read time, and an unknown `v` throws `ValidationError`.
+
+Invariants owned here:
+
+- **Privacy** — `content` holds private note text, so every list, Home and Profile read selects around it; only the owner-gated page read loads it. See [Privacy invariant](#privacy-invariant).
+- **Owner-only** — the owner gate matches the address segment only against the viewer's own `usernameNormalized` or `generatedHandle`, so another person's recap, a made-up value and an unavailable year are all one `NotFoundError`.
+- **Endings are never aggregated** — `doneOutcome` never feeds a figure, total or label.
+
+### Recap handle
+
+---
+
+The address segment of a person's recap, `/u/<handle>/year-in-review/<year>`: `recapHandle({ username, generatedHandle })` is `username ?? generatedHandle` ([`src/entities/year-review/model/recap-handle.ts`](./src/entities/year-review/model/recap-handle.ts)). `user.generatedHandle` is a stored, unique, database-generated identifier (`gen_random_uuid()::text` default, never supplied by the app) for people who have no username. Every link to a recap (Home, Profile, year switcher) goes through `recapHandle`, so the address switches to the username as soon as one is set, and the old generated address then answers `canonical` and redirects to the username one. The generated handle is never shown on the public `/u/$username` profile route, which looks people up by username only.

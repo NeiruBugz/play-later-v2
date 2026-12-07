@@ -481,7 +481,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     **[Agent: testing]**
 
 - [ ] **Slice 11: Product and architecture documents**
-  - [ ] Update the docs (tech §2.10):
+  - [x] Update the docs (tech §2.10):
     - `context/product/product-definition.md`: amend the anti-metric line and the "year-in-review counters" non-goal with "except in the person's own, private year in review".
     - `context/product/roadmap.md`: tick the archived "Year-in-Review / Wrapped" entry with a note pointing to spec 033 (ticked, never deleted).
     - `context/product/architecture.md`:

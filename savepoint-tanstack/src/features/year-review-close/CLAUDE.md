@@ -23,3 +23,11 @@ no web caller.
 ## Scheduler input
 
 `{"v":1,"kind":"sweep"}`. The year defaults to the current UTC year - 1.
+
+The EventBridge Scheduler schedule `savepoint-prod-year-review-sweep`
+(`cron(0 14 1-3 1 ? *)`, UTC) posts it to `savepoint-prod-storefront-year-review-close`
+on Jan 1 to 3; the Jan 2 and Jan 3 runs are idempotent catch-ups. A recap the
+sweep has not closed yet is closed on first read by `getYearReviewPageDataWorker`
+(`features/view-year-review`), which calls the same `closeYearReview` with source
+`"READ"`. Infra and rollback: `infra/docs/storefront-sync-runbook.md`; the decision:
+ADR-010 in `context/product/architecture.md`.
