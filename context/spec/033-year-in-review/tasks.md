@@ -442,7 +442,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 10: Steam achievements**
   > After a sync, a best-effort stage reads unlock dates for recently played games. The recap shows "N achievements" per month and "N achievements on Steam" in the numbers. When game details are private, the figure is left out and the note explains why.
-  - [ ] Add the achievements runtime (tech §2.5):
+  - [x] Add the achievements runtime (tech §2.5):
     - The leaf `src/shared/api/steam/achievements-fetch.ts` with a Zod response schema.
     - Move `createPacer` to `src/shared/lib/pacer.ts` (≈200 ms) and update IGDB imports.
     - The `messages.ts` achievement message `{ v:1, jobId, chunkIndex, appIds ≤40 }`.

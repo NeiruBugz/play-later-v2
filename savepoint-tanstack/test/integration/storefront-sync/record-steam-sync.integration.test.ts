@@ -190,7 +190,7 @@ describe("recordSteamSync", () => {
         "20": 300,
         "30": 50,
       });
-      expect(result).toEqual({ created: 2, updated: 1 });
+      expect(result).toMatchObject({ created: 2, updated: 1 });
     });
 
     it("marks the job as recorded and refreshes its heartbeat", async () => {

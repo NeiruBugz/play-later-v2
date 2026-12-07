@@ -1,7 +1,11 @@
 import type { SyncQueue, SyncQueueName } from "@/shared/api/queue";
 import { createLogger } from "@/shared/lib";
 
-import { enrichMessageSchema, gatherMessageSchema } from "../model/messages";
+import {
+  achievementsMessageSchema,
+  enrichMessageSchema,
+  gatherMessageSchema,
+} from "../model/messages";
 
 const logger = createLogger({ service: "storefront-sync-inline-queue" });
 
@@ -10,6 +14,20 @@ const INLINE_RECEIVE_COUNT = 1;
 const inFlightDeliveries = new Set<Promise<void>>();
 
 async function deliver(queue: SyncQueueName, body: unknown): Promise<void> {
+  if (queue === "achievements") {
+    const { runAchievementsMessage } = await import("./achievements.worker");
+    const parsed = achievementsMessageSchema.safeParse(body);
+    if (!parsed.success) {
+      logger.error({ queue }, "Dropping invalid inline queue message");
+      return;
+    }
+    await runAchievementsMessage({
+      message: parsed.data,
+      receiveCount: INLINE_RECEIVE_COUNT,
+    });
+    return;
+  }
+
   if (queue === "enrich") {
     const { runEnrichMessage } = await import("./enrich.worker");
     const parsed = enrichMessageSchema.safeParse(body);

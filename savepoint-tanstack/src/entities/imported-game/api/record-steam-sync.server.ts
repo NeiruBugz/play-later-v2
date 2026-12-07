@@ -3,6 +3,7 @@ import { prisma } from "@/shared/lib/db.server";
 import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import {
   computeSteamHistory,
+  type SteamHistory,
   type SteamLastPlayedInput,
   type SteamPlaytimeDeltaInput,
 } from "../model/compute-steam-history";
@@ -14,6 +15,10 @@ import { upsertImportedGamesBatchInTx } from "./upsert-imported-games-batch.serv
 
 const INSERT_CHUNK_SIZE = 500;
 const TRANSACTION_TIMEOUT_MS = 60_000;
+
+export type RecordedSteamSync = UpsertImportedGamesBatchResult & {
+  history: SteamHistory & { isFirstRecordedSync: boolean };
+};
 
 export type RecordSteamSyncJob = {
   id: string;
@@ -39,7 +44,7 @@ export type RecordSteamSyncJob = {
 export async function recordSteamSync(
   job: RecordSteamSyncJob,
   games: SteamImportedGameInput[]
-): Promise<UpsertImportedGamesBatchResult> {
+): Promise<RecordedSteamSync> {
   const { id: jobId, userId, storefrontAccountId } = job;
 
   return prisma.$transaction(
@@ -86,7 +91,14 @@ export async function recordSteamSync(
         WHERE "id" = ${jobId}
       `;
 
-      return result;
+      return {
+        ...result,
+        history: {
+          playtimeDeltas,
+          lastPlayed,
+          isFirstRecordedSync: earlierRecordedSync === null,
+        },
+      };
     },
     { timeout: TRANSACTION_TIMEOUT_MS }
   );

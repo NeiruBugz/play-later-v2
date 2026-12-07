@@ -3,8 +3,12 @@ import { failImportJob } from "@/entities/import-job/api/fail-import-job.server"
 import { recordGatherPlan } from "@/entities/import-job/api/record-gather-plan.server";
 import type { ImportFailureCode } from "@/entities/import-job/model";
 import { countRefreshedImportedGames } from "@/entities/imported-game/api/count-refreshed-imported-games.server";
+import { findFreshNoStatsProbes } from "@/entities/imported-game/api/find-fresh-no-stats-probes.server";
 import { findLookupCandidates } from "@/entities/imported-game/api/find-lookup-candidates.server";
-import { recordSteamSync } from "@/entities/imported-game/api/record-steam-sync.server";
+import {
+  recordSteamSync,
+  type RecordedSteamSync,
+} from "@/entities/imported-game/api/record-steam-sync.server";
 import { resolveImportedGamesFromCatalogue } from "@/entities/imported-game/api/resolve-imported-games-from-catalogue.server";
 import type { SteamImportedGameInput } from "@/entities/imported-game/model/types";
 import type { SyncQueue } from "@/shared/api/queue";
@@ -20,10 +24,13 @@ import {
 import { createLogger } from "@/shared/lib";
 
 import {
+  MAX_APP_IDS_PER_ACHIEVEMENTS_CHUNK,
   MAX_IMPORTED_GAME_IDS_PER_CHUNK,
+  type AchievementsMessage,
   type EnrichMessage,
   type GatherMessage,
 } from "../model/messages";
+import { selectAchievementGames } from "../model/select-achievement-games";
 
 const logger = createLogger({ service: "storefront-sync-gather" });
 
@@ -53,7 +60,8 @@ export async function runGatherMessage(args: {
     return;
   }
 
-  await recordSteamSync(job, ownedGames.map(adaptOwnedGame));
+  const recorded = await recordSteamSync(job, ownedGames.map(adaptOwnedGame));
+  await enqueueAchievementChunks({ job, recorded, queue, receiveCount });
 
   await resolveImportedGamesFromCatalogue(job.userId, job.storefront);
   const candidates = await findLookupCandidates(job.userId, job.storefront, {
@@ -90,6 +98,46 @@ export async function runGatherMessage(args: {
       }) satisfies EnrichMessage
   );
   await queue.sendBatch("enrich", messages);
+}
+
+async function enqueueAchievementChunks(args: {
+  job: { id: string; userId: string };
+  recorded: RecordedSteamSync;
+  queue: SyncQueue;
+  receiveCount: number;
+}): Promise<void> {
+  const { job, recorded, queue, receiveCount } = args;
+  try {
+    const { playtimeDeltas, lastPlayed, isFirstRecordedSync } =
+      recorded.history;
+    const candidateIds = [
+      ...playtimeDeltas.map((delta) => delta.storefrontGameId),
+      ...lastPlayed.map((entry) => entry.storefrontGameId),
+    ];
+    const skipGameIds = await findFreshNoStatsProbes(job.userId, candidateIds);
+    const appIds = selectAchievementGames({
+      deltas: playtimeDeltas,
+      lastPlayed,
+      isFirstRecordedSync,
+      skipGameIds,
+      now: new Date(),
+    });
+    const messages = chunkRows(appIds, MAX_APP_IDS_PER_ACHIEVEMENTS_CHUNK).map(
+      (chunk, chunkIndex) =>
+        ({
+          v: 1,
+          jobId: job.id,
+          chunkIndex,
+          appIds: chunk,
+        }) satisfies AchievementsMessage
+    );
+    await queue.sendBatch("achievements", messages);
+  } catch (error) {
+    logger.warn(
+      { jobId: job.id, receiveCount, error },
+      "Achievements enqueue failed; continuing the sync without them"
+    );
+  }
 }
 
 async function fetchOwnedGamesOrFailJob(job: {
@@ -129,14 +177,13 @@ function toFailureCode(error: unknown): ImportFailureCode {
   return "UNKNOWN";
 }
 
-function chunkRows<Row>(rows: Row[]): Row[][] {
+function chunkRows<Row>(
+  rows: Row[],
+  size = MAX_IMPORTED_GAME_IDS_PER_CHUNK
+): Row[][] {
   const chunks: Row[][] = [];
-  for (
-    let start = 0;
-    start < rows.length;
-    start += MAX_IMPORTED_GAME_IDS_PER_CHUNK
-  ) {
-    chunks.push(rows.slice(start, start + MAX_IMPORTED_GAME_IDS_PER_CHUNK));
+  for (let start = 0; start < rows.length; start += size) {
+    chunks.push(rows.slice(start, start + size));
   }
   return chunks;
 }

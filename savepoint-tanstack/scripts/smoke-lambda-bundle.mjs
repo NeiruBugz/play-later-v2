@@ -10,7 +10,11 @@ const distDir = path.resolve(
   "..",
   "dist-lambdas"
 );
-const functionNames = ["steam-sync-gather", "steam-sync-enrich"];
+const functionNames = [
+  "steam-sync-gather",
+  "steam-sync-enrich",
+  "steam-achievements",
+];
 const forbiddenPackages = [
   /^@tanstack\//,
   /^better-auth$/,
