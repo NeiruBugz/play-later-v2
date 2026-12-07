@@ -151,7 +151,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - the Most-evenings tie goes to Game A;
       - 5 stayed notes → the 3 newest.
     **[Agent: tanstack-fullstack]**
-  - [ ] Build the month and highlight components (artboards `Main.dc.html` and `Desktop.dc.html`):
+  - [x] Build the month and highlight components (artboards `Main.dc.html` and `Desktop.dc.html`):
     - `MonthSection` with an `<h3>`.
     - `MonthGameRow`:
       - `CoverTint variant="panel"`;

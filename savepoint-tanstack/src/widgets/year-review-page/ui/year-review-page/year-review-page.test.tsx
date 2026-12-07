@@ -1,9 +1,28 @@
+/* eslint-disable testing-library/no-node-access -- the tint is exposed only as data attributes and custom properties on a role-less wrapper */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import type { YearReviewContentV1 } from "@/entities/year-review";
 
 import { YearReviewPage } from "./year-review-page";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({
+    to,
+    params,
+    children,
+    ...rest
+  }: {
+    to: string;
+    params: { slug: string };
+    children: ReactNode;
+  }) => (
+    <a href={to.replace("$slug", params.slug)} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 function buildContent(
   overrides: Partial<YearReviewContentV1> = {}
@@ -37,6 +56,35 @@ const activeYear = buildContent({
   },
 });
 
+const journeyYear = buildContent({
+  numbers: { gamesPlayed: 2, minutesPlayed: 1470, started: 1 },
+  games: {
+    "lib:1": {
+      kind: "library",
+      title: "Blue Prince",
+      slug: "blue-prince",
+      tint: { hue: 250, chroma: 0.04 },
+    },
+    "lib:3": {
+      kind: "library",
+      title: "Metal Gear Solid Delta",
+      slug: "metal-gear-solid-delta",
+      tint: { hue: 140, chroma: 0.04 },
+    },
+  },
+  months: [
+    {
+      month: 1,
+      rows: [{ gameKey: "lib:1", parts: [{ type: "started" }], notes: [] }],
+    },
+  ],
+  highlights: {
+    first: "lib:1",
+    mostEvenings: { gameKey: "lib:3", minutes: 1470 },
+    stayedNotes: [],
+  },
+});
+
 const OPEN_MESSAGE =
   "Nothing here yet for 2026. Your year in review fills in as you play.";
 
@@ -44,6 +92,7 @@ const elements = {
   getH1: () => screen.getByRole("heading", { level: 1 }),
   getH2s: () => screen.getAllByRole("heading", { level: 2 }),
   getRegions: () => screen.getAllByRole("region"),
+  getOpening: () => document.querySelector("[data-variant='header']"),
   queryNumbers: () =>
     screen.queryByRole("region", { name: "The year in numbers" }),
   queryCounted: () => screen.queryByRole("region", { name: "What's counted" }),
@@ -100,6 +149,39 @@ describe("YearReviewPage", () => {
       );
       expect(elements.queryCounted()).toBeVisible();
       expect(elements.queryNovemberLine()).toBeNull();
+    });
+  });
+
+  describe("given a year with months and highlights", () => {
+    it("shows numbers, then months, then highlights, then the note on what's counted", () => {
+      render(<YearReviewPage content={journeyYear} isOpen />);
+      expect(elements.getH2s().map((h2) => h2.textContent)).toEqual([
+        "The year in numbers",
+        "The year, month by month",
+        "Highlights",
+        "What's counted",
+      ]);
+    });
+
+    it("puts the opening on the tint of the most-evenings game", () => {
+      render(<YearReviewPage content={journeyYear} isOpen />);
+      expect(elements.getOpening()).toHaveAttribute("data-tint", "on");
+      expect(elements.getOpening()).toHaveStyle("--tint-h: 140");
+    });
+  });
+
+  describe("given a year with no game that has time", () => {
+    it("leaves the opening on the plain surface", () => {
+      render(<YearReviewPage content={activeYear} isOpen />);
+      expect(elements.getOpening()).toHaveAttribute("data-tint", "off");
+    });
+
+    it("shows no months or highlights", () => {
+      render(<YearReviewPage content={activeYear} isOpen />);
+      expect(
+        screen.queryByRole("region", { name: "The year, month by month" })
+      ).toBeNull();
+      expect(screen.queryByRole("region", { name: "Highlights" })).toBeNull();
     });
   });
 

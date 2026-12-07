@@ -1,0 +1,145 @@
+/* eslint-disable testing-library/no-node-access -- the tint is exposed only as data attributes and custom properties on a role-less wrapper */
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { YearReviewContentV1 } from "@/entities/year-review";
+
+import { HighlightsSection } from "./highlights-section";
+
+const games: YearReviewContentV1["games"] = {
+  "lib:1": {
+    kind: "library",
+    title: "Blue Prince",
+    slug: "blue-prince",
+    coverImageId: "bp1",
+    tint: { hue: 250, chroma: 0.04 },
+  },
+  "lib:2": {
+    kind: "library",
+    title: "Death Stranding 2",
+    slug: "death-stranding-2",
+    coverImageId: "ds1",
+    tint: { hue: 230, chroma: 0.04 },
+  },
+  "lib:3": {
+    kind: "library",
+    title: "Metal Gear Solid Delta",
+    slug: "metal-gear-solid-delta",
+    coverImageId: "mg1",
+    tint: { hue: 140, chroma: 0.04 },
+  },
+};
+
+const highlights: YearReviewContentV1["highlights"] = {
+  first: "lib:1",
+  last: "lib:2",
+  mostEvenings: { gameKey: "lib:3", minutes: 1470 },
+  stayedNotes: [
+    { gameKey: "lib:3", localDay: "2026-11-02", text: "Newest stayed note" },
+    { gameKey: "lib:1", localDay: "2026-05-02", text: "Older stayed note" },
+  ],
+};
+
+const fullProps = {
+  highlights,
+  games,
+  eveningMinutes: 105,
+};
+
+const elements = {
+  getHeading: () =>
+    screen.getByRole("heading", { level: 2, name: "Highlights" }),
+  queryHeading: () => screen.queryByRole("heading", { level: 2 }),
+  getSentence: (opening: RegExp) => screen.getByText(opening).textContent,
+  getCardTint: (opening: RegExp) =>
+    screen.getByText(opening).closest("[data-variant='panel']"),
+  queryCardText: (text: RegExp) => screen.queryByText(text),
+  getStayedNotes: () =>
+    screen.getAllByText(/stayed note/).map((note) => note.textContent),
+};
+
+describe("HighlightsSection", () => {
+  describe("given every highlight in an open recap", () => {
+    it("opens the year with the first game", () => {
+      render(<HighlightsSection {...fullProps} isOpen />);
+      expect(elements.getHeading()).toBeVisible();
+      expect(elements.getSentence(/Your year began with/)).toBe(
+        "Your year began with Blue Prince"
+      );
+    });
+
+    it("names the last game as most recent", () => {
+      render(<HighlightsSection {...fullProps} isOpen />);
+      expect(elements.getSentence(/Most recently:/)).toBe(
+        "Most recently: Death Stranding 2"
+      );
+      expect(elements.queryCardText(/And ended with/)).toBeNull();
+    });
+
+    it("gives the most-evenings game its length in evenings", () => {
+      render(<HighlightsSection {...fullProps} isOpen />);
+      expect(screen.getByText("Most evenings")).toBeVisible();
+      expect(elements.getSentence(/— About 14 evenings/)).toBe(
+        "Metal Gear Solid Delta — About 14 evenings"
+      );
+    });
+
+    it("sets each card on its own game's tint", () => {
+      render(<HighlightsSection {...fullProps} isOpen />);
+      expect(elements.getCardTint(/Your year began with/)).toHaveStyle(
+        "--tint-h: 250"
+      );
+      expect(elements.getCardTint(/Most recently:/)).toHaveStyle(
+        "--tint-h: 230"
+      );
+    });
+
+    it("lists the stayed-with-you notes newest first as given", () => {
+      render(<HighlightsSection {...fullProps} isOpen />);
+      expect(elements.getStayedNotes()).toEqual([
+        "Newest stayed note",
+        "Older stayed note",
+      ]);
+    });
+  });
+
+  describe("given a closed recap", () => {
+    it("says the year ended with the last game", () => {
+      render(<HighlightsSection {...fullProps} isOpen={false} />);
+      expect(elements.getSentence(/And ended with/)).toBe(
+        "And ended with Death Stranding 2"
+      );
+      expect(elements.queryCardText(/Most recently/)).toBeNull();
+    });
+  });
+
+  describe("given only a first game", () => {
+    it("shows that card and no others", () => {
+      render(
+        <HighlightsSection
+          {...fullProps}
+          highlights={{ first: "lib:1", stayedNotes: [] }}
+          isOpen
+        />
+      );
+      expect(elements.getSentence(/Your year began with/)).toBe(
+        "Your year began with Blue Prince"
+      );
+      expect(elements.queryCardText(/Most recently|Most evenings/)).toBeNull();
+      expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    });
+  });
+
+  describe("given no highlights", () => {
+    it("shows no section", () => {
+      render(
+        <HighlightsSection
+          {...fullProps}
+          highlights={{ stayedNotes: [] }}
+          isOpen
+        />
+      );
+      expect(elements.queryHeading()).toBeNull();
+    });
+  });
+});
