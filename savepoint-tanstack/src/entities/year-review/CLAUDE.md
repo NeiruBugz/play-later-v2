@@ -72,8 +72,25 @@ facts into one content shape, shared by the live (open) view and the frozen
   transaction with `asOf = Ye` (`Ye` from `make_timestamptz` in Postgres). The
   compare-and-set is `createMany({ skipDuplicates })`, then one raw
   `UPDATE ... WHERE status='OPEN' RETURNING` that also nulls a `gotyKey` not in
-  `content.games` (tighten to `gotyCandidates` once slice 6 fills them). The
+  `content.gotyCandidates` (a game in `games` without a month-by-month row,
+  such as an Up Next-only game, is dropped too). The
   loser returns the winner's stored snapshot. Lambda-safe imports only.
+- `api/set-game-of-the-year.server` - `setGameOfTheYear({ viewerId, handle, year, gameKey, timeZone, now? })`
+  and `clearGameOfTheYear({ viewerId, handle, year, timeZone, now? })`, both
+  returning `{ gotyKey: string | null }`. Same owner gate as `getYearReview` (a
+  foreign handle or an unavailable year is `NotFoundError`; the viewer's own
+  generated handle is retried under the username). `timeZone` null falls back to
+  `user.timeZone`, then UTC. Set validates `gameKey` against
+  `content.gotyCandidates`: live (`loadYearFacts` -> `buildYearReview`) while
+  OPEN, the frozen content once CLOSED (a past year not yet closed is closed
+  first via `closeYearReview`, source READ). A key outside them is
+  `ValidationError`. It writes only `gotyKey` (`createMany skipDuplicates` +
+  `updateMany`, so `firstOpenedAt`, status and content are untouched). Clear
+  never creates a row. The pick stays editable after close (spec 2.12).
+- `model/build-goty-candidates` - `buildGotyCandidates(months, events)`: every
+  game key with a month-by-month row (library and `steam:`), ordered by first
+  activity event, no duplicates; a carried-over game with no activity event
+  follows, in month order.
 - `api/read-closed-year-review.server` - `readClosedYearReview(userId, year)`
   returns `{ content, gotyKey, closedAt }` or null (missing or OPEN);
   `parseStoredYearReviewContent` throws `ValidationError` for an unknown `v`.

@@ -4,6 +4,7 @@ import {
   steamGameKey,
 } from "./activity-events";
 import { buildCarried } from "./build-carried";
+import { buildGotyCandidates } from "./build-goty-candidates";
 import { buildHighlights } from "./build-highlights";
 import { buildMonths } from "./build-months";
 import { localYearOf } from "./local-day";
@@ -150,6 +151,7 @@ export function buildYearReview(
   { year, timeZone, eveningMinutes, asOf }: BuildYearReviewOptions
 ): YearReviewContentV1 {
   const events = collectActivityEvents(facts);
+  const months = buildMonths(facts.plays, events, year);
   return {
     v: 1,
     year,
@@ -160,9 +162,9 @@ export function buildYearReview(
     achievementsPrivate: facts.steam.achievementsPrivate,
     games: buildGames(facts),
     numbers: buildNumbers(facts),
-    months: buildMonths(facts.plays, events, year),
+    months,
     highlights: buildHighlights(events),
     carried: buildCarried(facts.continue),
-    gotyCandidates: [],
+    gotyCandidates: buildGotyCandidates(months, events),
   };
 }

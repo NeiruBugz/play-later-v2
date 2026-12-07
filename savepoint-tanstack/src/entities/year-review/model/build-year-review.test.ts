@@ -443,7 +443,6 @@ describe("buildYearReview", () => {
 
     it("leaves the later-slice blocks empty", () => {
       expect(content).toMatchObject({
-        gotyCandidates: [],
         steamConnected: false,
         achievementsPrivate: false,
       });
@@ -1469,6 +1468,54 @@ describe("buildYearReview: Steam achievements", () => {
       expect(content.achievementsPrivate).toBe(true);
       expect(content.numbers.achievements).toBeUndefined();
       expect(buildNumberLabels(content).achievements).toBeUndefined();
+    });
+  });
+});
+
+describe("buildYearReview: game of the year candidates", () => {
+  describe("given library and off-library Steam games with activity", () => {
+    const content = build(
+      facts({
+        plays: [
+          play("b", { gameId: "g-b", startedLocalMonth: 5 }),
+          carriedPlay("c", "g-c"),
+        ],
+        notes: [note("n1", { gameId: "g-a", localMonth: 2 })],
+        steam: steamFacts({
+          connected: true,
+          played: [steamPlayed("9", 3)],
+          offLibraryTitles: { "9": "Steam Only" },
+        }),
+        games: {
+          "g-a": gameFact("Game A"),
+          "g-b": gameFact("Game B"),
+          "g-c": gameFact("Game C"),
+        },
+      })
+    );
+
+    it("lists every month-by-month game in the order of first activity, carried-over last", () => {
+      expect(content.gotyCandidates).toEqual([
+        "lib:g-a",
+        "steam:9",
+        "lib:g-b",
+        "lib:g-c",
+      ]);
+    });
+
+    it("lists only games that have a month row", () => {
+      const monthKeys = content.months.flatMap(({ rows }) =>
+        rows.map(({ gameKey }) => gameKey)
+      );
+      expect([...content.gotyCandidates].sort()).toEqual(
+        [...new Set(monthKeys)].sort()
+      );
+    });
+  });
+
+  describe("given no activity", () => {
+    it("has no candidates", () => {
+      expect(build(facts()).gotyCandidates).toEqual([]);
     });
   });
 });

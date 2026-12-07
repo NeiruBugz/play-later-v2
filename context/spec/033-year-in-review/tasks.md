@@ -286,7 +286,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 6: Pick your game of the year**
   > Highlights opens with "Pick your game of the year". **Pick** opens a sheet on phone (a dialog on desktop) listing the month-by-month games in first-activity order. Choosing saves; the card then shows the game on its tint with **Change** and **Remove**.
-  - [ ] Add `src/features/set-game-of-the-year/api/`:
+  - [x] Add `src/features/set-game-of-the-year/api/`:
     - `setGameOfTheYearFn` and `clearGameOfTheYearFn`, plus workers.
     - The entity validates the key against live `gotyCandidates` (OPEN) or `content.gotyCandidates` (CLOSED) and writes only `gotyKey`.
     - Add `gotyCandidates` to `buildYearReview`.

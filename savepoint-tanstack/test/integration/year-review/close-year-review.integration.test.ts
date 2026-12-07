@@ -343,7 +343,7 @@ describe("closeYearReview: the snapshot never changes after the close (spec 2.10
 });
 
 describe("closeYearReview: a dangling game of the year", () => {
-  it("keeps a pick that is a game in the frozen content", async () => {
+  it("keeps a pick that is a game of the month-by-month section", async () => {
     const { user, finishedGame } = await seedYear({ timeZone: "UTC" });
     const gotyKey = `lib:${finishedGame.id}`;
     await createYearReview(db.prisma, { userId: user.id, gotyKey });
@@ -352,6 +352,26 @@ describe("closeYearReview: a dangling game of the year", () => {
 
     expect(result.gotyKey).toBe(gotyKey);
     expect((await storedRow(user.id)).gotyKey).toBe(gotyKey);
+  });
+
+  it("drops a pick that is in the frozen games but has no month-by-month row", async () => {
+    const { user } = await seedYear({ timeZone: "UTC" });
+    const upNextGame = await createGame(db.prisma, { title: "Only Up Next" });
+    await createLibraryItem(db.prisma, {
+      userId: user.id,
+      gameId: upNextGame.id,
+      status: "WANT",
+      upNextPosition: 1,
+    });
+    const gotyKey = `lib:${upNextGame.id}`;
+    await createYearReview(db.prisma, { userId: user.id, gotyKey });
+
+    const result = await closeAt(user.id);
+
+    expect(Object.keys(result.content.games)).toContain(gotyKey);
+    expect(result.content.gotyCandidates).not.toContain(gotyKey);
+    expect(result.gotyKey).toBeNull();
+    expect((await storedRow(user.id)).gotyKey).toBeNull();
   });
 
   it("drops a pick whose game is not in the frozen content", async () => {

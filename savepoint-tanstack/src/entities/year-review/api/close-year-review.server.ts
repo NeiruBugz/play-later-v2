@@ -137,7 +137,7 @@ async function writeSnapshotIfStillOpen({
   });
 
   const closedAtIso = closedAt.toISOString();
-  const frozenGameKeys = Object.keys(content.games);
+  const { gotyCandidates } = content;
   const [written] = await prisma.$queryRaw<
     { gotyKey: string | null; closedAt: Date }[]
   >`
@@ -148,7 +148,7 @@ async function writeSnapshotIfStillOpen({
       "closedAt" = (${closedAtIso}::timestamptz AT TIME ZONE 'UTC'),
       "closeSource" = ${source}::"YearReviewCloseSource",
       "timeZone" = ${timeZone}::text,
-      "gotyKey" = CASE WHEN "gotyKey" = ANY(${frozenGameKeys}::text[]) THEN "gotyKey" END,
+      "gotyKey" = CASE WHEN "gotyKey" = ANY(${gotyCandidates}::text[]) THEN "gotyKey" END,
       "updatedAt" = (${closedAtIso}::timestamptz AT TIME ZONE 'UTC')
     WHERE "userId" = ${userId}::text
       AND "year" = ${year}::int
