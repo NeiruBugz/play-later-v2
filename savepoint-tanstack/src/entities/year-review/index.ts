@@ -4,6 +4,8 @@ export {
 } from "./model/availability";
 export type { YearReviewAvailability } from "./model/availability";
 export { buildYearReview } from "./model/build-year-review";
+export { rankMostEvenings } from "./model/rank-most-evenings";
+export type { MostEveningsCandidate } from "./model/rank-most-evenings";
 export {
   BUSIEST_MONTH_LABEL,
   MONTH_NAMES,

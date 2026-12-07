@@ -4,11 +4,15 @@ import { buildYearReview } from "./build-year-review";
 import { buildNumberLabels } from "./number-labels";
 import type {
   DoneFact,
+  GameFact,
   NoteFact,
   PlayFact,
   YearFacts,
 } from "./year-facts.type";
-import { yearReviewContentSchema } from "./year-review-content";
+import {
+  yearReviewContentSchema,
+  type YearReviewContentV1,
+} from "./year-review-content";
 
 const DEFAULT_EVENING_MINUTES = 105;
 
@@ -41,25 +45,63 @@ function note(id: string, overrides: Partial<NoteFact> = {}): NoteFact {
   };
 }
 
+function monthDay(month: number | null, day = 10) {
+  return month === null
+    ? null
+    : `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 function play(libraryItemId: string, overrides: Partial<PlayFact> = {}) {
+  const startedLocalMonth =
+    "startedLocalMonth" in overrides ? overrides.startedLocalMonth! : 3;
   return {
     libraryItemId,
     gameId: `game-of-${libraryItemId}`,
     startedInYear: true,
-    startedLocalMonth: 3,
+    startedLocalMonth,
+    startedLocalDay: monthDay(startedLocalMonth),
     carriedOver: false,
     ...overrides,
   } satisfies PlayFact;
 }
 
+function carriedPlay(libraryItemId: string, gameId: string) {
+  return play(libraryItemId, {
+    gameId,
+    startedInYear: false,
+    startedLocalMonth: null,
+    carriedOver: true,
+  });
+}
+
 function done(libraryItemId: string, overrides: Partial<DoneFact> = {}) {
+  const localMonth = overrides.localMonth ?? 4;
   return {
     libraryItemId,
     gameId: `game-of-${libraryItemId}`,
-    localMonth: 4,
+    localMonth,
+    localDay: monthDay(localMonth)!,
     ending: null,
     ...overrides,
   } satisfies DoneFact;
+}
+
+function gameFact(title: string, overrides: Partial<GameFact> = {}): GameFact {
+  return {
+    title,
+    slug: title.toLowerCase().replace(/\s+/g, "-"),
+    coverImageId: null,
+    tint: null,
+    ...overrides,
+  };
+}
+
+function monthOf(content: YearReviewContentV1, month: number) {
+  return content.months.find((block) => block.month === month);
+}
+
+function rowOf(content: YearReviewContentV1, month: number, gameKey: string) {
+  return monthOf(content, month)?.rows.find((row) => row.gameKey === gameKey);
 }
 
 function build(
@@ -136,8 +178,13 @@ describe("buildYearReview", () => {
       });
     });
 
-    it("carries no finished or let-go count anywhere in the content", () => {
-      expect(JSON.stringify(content)).not.toMatch(/finished|let.?go/i);
+    it("carries no finished or let-go count anywhere in the numbers or labels", () => {
+      expect(
+        JSON.stringify({
+          numbers: content.numbers,
+          labels: buildNumberLabels(content),
+        })
+      ).not.toMatch(/finished|let.?go/i);
     });
   });
 
@@ -326,9 +373,6 @@ describe("buildYearReview", () => {
 
     it("leaves the later-slice blocks empty", () => {
       expect(content).toMatchObject({
-        games: {},
-        months: [],
-        highlights: { stayedNotes: [] },
         carried: { playing: [], upNext: [] },
         gotyCandidates: [],
         steamConnected: false,
@@ -351,6 +395,503 @@ describe("buildYearReview", () => {
       });
 
       expect(content.isOpen).toBe(false);
+    });
+  });
+});
+
+describe("buildYearReview: the year month by month", () => {
+  const gamesAB = {
+    "g-a": gameFact("Game A"),
+    "g-b": gameFact("Game B"),
+  };
+
+  describe("given a game started in March and marked Done (Finished) in April", () => {
+    const content = build(
+      facts({
+        plays: [play("a", { gameId: "g-a", startedLocalMonth: 3 })],
+        doneItems: [
+          done("a", { gameId: "g-a", localMonth: 4, ending: "FINISHED" }),
+        ],
+        games: gamesAB,
+      })
+    );
+
+    it("lists March then April", () => {
+      expect(content.months.map(({ month }) => month)).toEqual([3, 4]);
+    });
+
+    it('shows only "Started" under March', () => {
+      expect(rowOf(content, 3, "lib:g-a")?.parts).toEqual([
+        { type: "started" },
+      ]);
+    });
+
+    it('shows only "Done — Finished" under April', () => {
+      expect(rowOf(content, 4, "lib:g-a")?.parts).toEqual([
+        { type: "done", ending: "FINISHED" },
+      ]);
+    });
+  });
+
+  describe("given a game that was Done more than once for one library item", () => {
+    it("shows the latest ending under its latest Done month only", () => {
+      const content = build(
+        facts({
+          doneItems: [
+            done("a", { gameId: "g-a", localMonth: 3, ending: "LET_GO" }),
+            done("a", { gameId: "g-a", localMonth: 6, ending: "FINISHED" }),
+          ],
+          games: gamesAB,
+        })
+      );
+
+      expect(content.months.map(({ month }) => month)).toEqual([6]);
+      expect(rowOf(content, 6, "lib:g-a")?.parts).toEqual([
+        { type: "done", ending: "FINISHED" },
+      ]);
+    });
+  });
+
+  describe("given a game with no ending marked Done", () => {
+    it("shows a done part without an ending", () => {
+      const content = build(
+        facts({
+          doneItems: [done("a", { gameId: "g-a", ending: null })],
+          games: gamesAB,
+        })
+      );
+
+      expect(rowOf(content, 4, "lib:g-a")?.parts).toEqual([
+        { type: "done", ending: null },
+      ]);
+    });
+  });
+
+  describe("given a game Playing since 2025 with one session in February", () => {
+    const content = build(
+      facts({
+        plays: [carriedPlay("b", "g-b")],
+        notes: [session("s1", 60, 2, "g-b")],
+        games: gamesAB,
+      })
+    );
+
+    it('shows "Still playing from 2025" under January', () => {
+      expect(rowOf(content, 1, "lib:g-b")?.parts).toEqual([
+        { type: "carriedFrom", year: 2025 },
+      ]);
+    });
+
+    it('shows "1 session · 1 h" under February', () => {
+      expect(rowOf(content, 2, "lib:g-b")?.parts).toEqual([
+        { type: "sessions", count: 1, minutes: 60 },
+      ]);
+    });
+
+    it("has no other month", () => {
+      expect(content.months.map(({ month }) => month)).toEqual([1, 2]);
+    });
+  });
+
+  describe("given a carried-over game that also had January activity", () => {
+    it("adds the carry-over to the January line", () => {
+      const content = build(
+        facts({
+          plays: [carriedPlay("b", "g-b")],
+          notes: [session("s1", 45, 1, "g-b")],
+          games: gamesAB,
+        })
+      );
+
+      expect(rowOf(content, 1, "lib:g-b")?.parts).toEqual([
+        { type: "carriedFrom", year: 2025 },
+        { type: "sessions", count: 1, minutes: 45 },
+      ]);
+    });
+  });
+
+  describe("given activity in no July", () => {
+    it("leaves July out", () => {
+      const content = build(
+        facts({
+          plays: [play("a", { gameId: "g-a", startedLocalMonth: 6 })],
+          notes: [session("s1", 30, 8, "g-a")],
+          games: gamesAB,
+        })
+      );
+
+      expect(content.months.map(({ month }) => month)).toEqual([6, 8]);
+    });
+  });
+
+  describe("given sessions and notes in one month", () => {
+    const content = build(
+      facts({
+        notes: [
+          session("s1", 30, 5, "g-a"),
+          session("s2", 45, 5, "g-a"),
+          note("n1", { gameId: "g-a", localMonth: 5 }),
+          note("n2", { gameId: null, localMonth: 5 }),
+        ],
+        games: gamesAB,
+      })
+    );
+
+    it("counts only the notes with time as sessions and sums their time", () => {
+      expect(rowOf(content, 5, "lib:g-a")?.parts).toEqual([
+        { type: "sessions", count: 2, minutes: 75 },
+      ]);
+    });
+
+    it("leaves a note without a game out of the rows", () => {
+      expect(monthOf(content, 5)?.rows).toHaveLength(1);
+    });
+  });
+
+  describe("given a game whose only activity in a month was a note without time", () => {
+    it("shows the game with no parts and its note", () => {
+      const content = build(
+        facts({
+          notes: [note("n1", { gameId: "g-a", localMonth: 9 })],
+          games: gamesAB,
+        })
+      );
+
+      expect(rowOf(content, 9, "lib:g-a")).toEqual({
+        gameKey: "lib:g-a",
+        parts: [],
+        notes: [{ id: "n1", localDay: "2026-09-10", text: "A note" }],
+      });
+    });
+  });
+
+  describe("given two notes for a game in May", () => {
+    const content = build(
+      facts({
+        notes: [
+          note("older", {
+            gameId: "g-a",
+            localMonth: 5,
+            localDay: "2026-05-03",
+            text: "First thoughts\nsecond line",
+          }),
+          note("newer", {
+            gameId: "g-a",
+            localMonth: 5,
+            localDay: "2026-05-20",
+            text: "Later thoughts",
+          }),
+        ],
+        games: gamesAB,
+      })
+    );
+
+    it("lists both notes under that game, newest first, with their full text and day", () => {
+      expect(rowOf(content, 5, "lib:g-a")?.notes).toEqual([
+        { id: "newer", localDay: "2026-05-20", text: "Later thoughts" },
+        {
+          id: "older",
+          localDay: "2026-05-03",
+          text: "First thoughts\nsecond line",
+        },
+      ]);
+    });
+  });
+
+  describe("given two notes written on the same day", () => {
+    it("lists the one written later first", () => {
+      const content = build(
+        facts({
+          notes: [
+            note("morning", { gameId: "g-a", localMonth: 5 }),
+            note("evening", { gameId: "g-a", localMonth: 5 }),
+          ],
+          games: gamesAB,
+        })
+      );
+
+      expect(rowOf(content, 5, "lib:g-a")?.notes.map(({ id }) => id)).toEqual([
+        "evening",
+        "morning",
+      ]);
+    });
+  });
+
+  describe("given two plays of one game started in the same month", () => {
+    it("shows Started once", () => {
+      const content = build(
+        facts({
+          plays: [
+            play("a", { gameId: "g-a", startedLocalMonth: 3 }),
+            play("a", { gameId: "g-a", startedLocalMonth: 3 }),
+          ],
+          games: gamesAB,
+        })
+      );
+
+      expect(rowOf(content, 3, "lib:g-a")?.parts).toEqual([
+        { type: "started" },
+      ]);
+    });
+  });
+
+  describe("given games with activity in the same month", () => {
+    it("orders the rows by their first activity that month", () => {
+      const content = build(
+        facts({
+          notes: [
+            note("late", {
+              gameId: "g-b",
+              localMonth: 5,
+              localDay: "2026-05-20",
+            }),
+            note("early", {
+              gameId: "g-a",
+              localMonth: 5,
+              localDay: "2026-05-02",
+            }),
+          ],
+          games: gamesAB,
+        })
+      );
+
+      expect(monthOf(content, 5)?.rows.map(({ gameKey }) => gameKey)).toEqual([
+        "lib:g-a",
+        "lib:g-b",
+      ]);
+    });
+  });
+
+  describe("given games in the facts", () => {
+    const content = build(
+      facts({
+        notes: [note("n1", { gameId: "g-a" }), note("n2", { gameId: "g-b" })],
+        games: {
+          "g-a": gameFact("Game A", {
+            coverImageId:
+              "https://images.igdb.com/igdb/image/upload/t_cover_big/co1.jpg",
+            tint: { hue: 210, chroma: 0.04 },
+          }),
+          "g-b": gameFact("Game B", { coverImageId: null, tint: null }),
+        },
+      })
+    );
+
+    it("copies title, slug and tint, and passes the cover through unchanged", () => {
+      expect(content.games["lib:g-a"]).toEqual({
+        kind: "library",
+        title: "Game A",
+        slug: "game-a",
+        coverImageId:
+          "https://images.igdb.com/igdb/image/upload/t_cover_big/co1.jpg",
+        tint: { hue: 210, chroma: 0.04 },
+      });
+    });
+
+    it("leaves the cover out for a game without one", () => {
+      expect(content.games["lib:g-b"]).not.toHaveProperty("coverImageId");
+      expect(content.games["lib:g-b"]).toMatchObject({ tint: null });
+    });
+
+    it("produces content the schema accepts", () => {
+      expect(yearReviewContentSchema.parse(content)).toEqual(content);
+    });
+  });
+});
+
+describe("buildYearReview: highlights", () => {
+  const games = {
+    "g-a": gameFact("Game A", { tint: { hue: 30, chroma: 0.05 } }),
+    "g-b": gameFact("Game B", { tint: { hue: 200, chroma: 0.02 } }),
+    "g-c": gameFact("Game C"),
+  };
+
+  describe("given the earliest activity was a session for Game A on January 4", () => {
+    it("names Game A first", () => {
+      const content = build(
+        facts({
+          notes: [
+            session("s1", 60, 1, "g-a"),
+            note("n1", { gameId: "g-b", localMonth: 3 }),
+          ],
+          games,
+        })
+      );
+
+      expect(content.highlights.first).toBe("lib:g-a");
+    });
+  });
+
+  describe("given Game B was Playing from 2025 and Game A had the earliest activity", () => {
+    it("still names Game A first, not the carry-over", () => {
+      const content = build(
+        facts({
+          plays: [carriedPlay("b", "g-b")],
+          notes: [session("s1", 60, 1, "g-a")],
+          games,
+        })
+      );
+
+      expect(content.highlights.first).toBe("lib:g-a");
+    });
+  });
+
+  describe("given only a carried-over game", () => {
+    it("has no first or last game", () => {
+      const content = build(facts({ plays: [carriedPlay("b", "g-b")], games }));
+
+      expect(content.highlights.first).toBeUndefined();
+      expect(content.highlights.last).toBeUndefined();
+    });
+  });
+
+  describe("given activity of different kinds across games", () => {
+    const content = build(
+      facts({
+        plays: [
+          play("c", { gameId: "g-c", startedLocalMonth: 2 }),
+          play("a", { gameId: "g-a", startedLocalMonth: 11 }),
+        ],
+        doneItems: [done("b", { gameId: "g-b", localMonth: 12 })],
+        notes: [
+          note("n1", { gameId: "g-a", localMonth: 6 }),
+          note("n2", { gameId: null, localMonth: 1 }),
+          note("n3", { gameId: null, localMonth: 12, localDay: "2026-12-31" }),
+        ],
+        games,
+      })
+    );
+
+    it("takes the first from the earliest dated event, whichever kind", () => {
+      expect(content.highlights.first).toBe("lib:g-c");
+    });
+
+    it("takes the last from the latest dated event, whichever kind", () => {
+      expect(content.highlights.last).toBe("lib:g-b");
+    });
+  });
+
+  describe("given a game started, noted and marked Done on one day", () => {
+    it("ends with the game marked Done that day", () => {
+      const sameDay = "2026-05-05";
+      const content = build(
+        facts({
+          plays: [
+            play("a", {
+              gameId: "g-a",
+              startedLocalMonth: 5,
+              startedLocalDay: sameDay,
+            }),
+          ],
+          doneItems: [
+            done("b", { gameId: "g-b", localMonth: 5, localDay: sameDay }),
+          ],
+          notes: [
+            note("n1", { gameId: "g-c", localMonth: 5, localDay: sameDay }),
+          ],
+          games,
+        })
+      );
+
+      expect(content.highlights.first).toBe("lib:g-a");
+      expect(content.highlights.last).toBe("lib:g-b");
+    });
+  });
+
+  describe("given Game A and Game B share the most time played", () => {
+    const sessionA = session("a", 90, 2, "g-a");
+    const sessionB = session("b", 90, 5, "g-b");
+
+    it("shows Game A, whose first activity came in February", () => {
+      const content = build(facts({ notes: [sessionB, sessionA], games }));
+
+      expect(content.highlights.mostEvenings).toEqual({
+        gameKey: "lib:g-a",
+        minutes: 90,
+      });
+    });
+
+    it("shows the game with more time when one is ahead", () => {
+      const content = build(
+        facts({
+          notes: [sessionA, sessionB, session("more", 1, 6, "g-b")],
+          games,
+        })
+      );
+
+      expect(content.highlights.mostEvenings).toEqual({
+        gameKey: "lib:g-b",
+        minutes: 91,
+      });
+    });
+
+    it("takes the opening tint from the Most evenings game", () => {
+      const content = build(facts({ notes: [sessionB, sessionA], games }));
+      const gameKey = content.highlights.mostEvenings!.gameKey;
+
+      expect(content.games[gameKey].tint).toEqual({ hue: 30, chroma: 0.05 });
+    });
+  });
+
+  describe("given no time played", () => {
+    it("has no Most evenings", () => {
+      const content = build(
+        facts({ notes: [note("n1", { gameId: "g-a" })], games })
+      );
+
+      expect(content.highlights).not.toHaveProperty("mostEvenings");
+    });
+  });
+
+  describe("given 5 what-stayed-with-you notes", () => {
+    const stayed = (id: string, day: string, text: string) =>
+      note(id, {
+        gameId: "g-a",
+        localMonth: Number(day.slice(5, 7)),
+        localDay: day,
+        prompt: "STAYED",
+        text,
+      });
+    const content = build(
+      facts({
+        notes: [
+          stayed("s1", "2026-01-05", "one"),
+          stayed("s4", "2026-08-05", "four"),
+          stayed("s2", "2026-03-05", "two"),
+          stayed("s5", "2026-11-05", "five"),
+          stayed("s3", "2026-06-05", "three"),
+          note("why", {
+            gameId: "g-b",
+            localMonth: 12,
+            localDay: "2026-12-05",
+            prompt: "WHY",
+            text: "why",
+          }),
+        ],
+        games,
+      })
+    );
+
+    it("shows the 3 newest, newest first, with their game, day and text", () => {
+      expect(content.highlights.stayedNotes).toEqual([
+        { gameKey: "lib:g-a", localDay: "2026-11-05", text: "five" },
+        { gameKey: "lib:g-a", localDay: "2026-08-05", text: "four" },
+        { gameKey: "lib:g-a", localDay: "2026-06-05", text: "three" },
+      ]);
+    });
+  });
+
+  describe("given fewer than 3 what-stayed-with-you notes", () => {
+    it("shows all of them, and none when there are none", () => {
+      const withOne = build(
+        facts({
+          notes: [note("s1", { gameId: "g-a", prompt: "STAYED" })],
+          games,
+        })
+      );
+
+      expect(withOne.highlights.stayedNotes).toHaveLength(1);
+      expect(build(facts()).highlights.stayedNotes).toEqual([]);
     });
   });
 });

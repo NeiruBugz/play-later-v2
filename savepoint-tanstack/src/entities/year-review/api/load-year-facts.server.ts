@@ -105,6 +105,10 @@ function loadPlays(
         WHEN p."startedAt" >= bounds.year_start
         THEN EXTRACT(MONTH FROM (p."startedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text)::int
       END AS "startedLocalMonth",
+      CASE
+        WHEN p."startedAt" >= bounds.year_start
+        THEN to_char((p."startedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text, 'YYYY-MM-DD')
+      END AS "startedLocalDay",
       (p."startedAt" < bounds.year_start) AS "carriedOver"
     FROM "Playthrough" p
     JOIN "LibraryItem" li ON li."id" = p."libraryItemId"
@@ -132,6 +136,7 @@ function loadDoneItems(
       li."id"::text AS "libraryItemId",
       li."gameId" AS "gameId",
       EXTRACT(MONTH FROM (li."statusChangedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text)::int AS "localMonth",
+      to_char((li."statusChangedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text, 'YYYY-MM-DD') AS "localDay",
       li."doneOutcome"::text AS "ending"
     FROM "LibraryItem" li
     CROSS JOIN bounds

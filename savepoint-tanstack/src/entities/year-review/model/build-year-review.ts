@@ -1,7 +1,11 @@
+import { collectActivityEvents, libraryGameKey } from "./activity-events";
+import { buildHighlights } from "./build-highlights";
+import { buildMonths } from "./build-months";
 import { localYearOf } from "./local-day";
 import type { YearFacts } from "./year-facts.type";
 import type {
   YearReviewContentV1,
+  YearReviewGame,
   YearReviewNumbers,
 } from "./year-review-content";
 
@@ -77,10 +81,28 @@ function buildNumbers(facts: YearFacts): YearReviewNumbers {
   );
 }
 
+function buildGames(facts: YearFacts): Record<string, YearReviewGame> {
+  return Object.fromEntries(
+    Object.entries(facts.games).map(
+      ([gameId, { title, slug, coverImageId, tint }]) => [
+        libraryGameKey(gameId),
+        {
+          kind: "library",
+          title,
+          slug,
+          ...(coverImageId !== null && { coverImageId }),
+          tint,
+        },
+      ]
+    )
+  );
+}
+
 export function buildYearReview(
   facts: YearFacts,
   { year, timeZone, eveningMinutes, asOf }: BuildYearReviewOptions
 ): YearReviewContentV1 {
+  const events = collectActivityEvents(facts);
   return {
     v: 1,
     year,
@@ -89,10 +111,10 @@ export function buildYearReview(
     isOpen: localYearOf(asOf, timeZone) === year,
     steamConnected: false,
     achievementsPrivate: false,
-    games: {},
+    games: buildGames(facts),
     numbers: buildNumbers(facts),
-    months: [],
-    highlights: { stayedNotes: [] },
+    months: buildMonths(facts.plays, events, year),
+    highlights: buildHighlights(events),
     carried: { playing: [], upNext: [] },
     gotyCandidates: [],
   };

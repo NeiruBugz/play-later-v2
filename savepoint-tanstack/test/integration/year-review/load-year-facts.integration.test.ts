@@ -245,6 +245,7 @@ describe("loadYearFacts: plays", () => {
         gameId: game.id,
         startedInYear: false,
         startedLocalMonth: null,
+        startedLocalDay: null,
         carriedOver: true,
       },
     ]);
@@ -301,6 +302,7 @@ describe("loadYearFacts: plays", () => {
         gameId: endedGame.id,
         startedInYear: false,
         startedLocalMonth: null,
+        startedLocalDay: null,
         carriedOver: true,
       },
       {
@@ -308,6 +310,7 @@ describe("loadYearFacts: plays", () => {
         gameId: game.id,
         startedInYear: true,
         startedLocalMonth: 4,
+        startedLocalDay: "2026-04-01",
         carriedOver: false,
       },
     ]);
@@ -333,7 +336,11 @@ describe("loadYearFacts: plays", () => {
     });
 
     expect(facts.plays).toEqual([
-      expect.objectContaining({ startedInYear: true, startedLocalMonth: 3 }),
+      expect.objectContaining({
+        startedInYear: true,
+        startedLocalMonth: 3,
+        startedLocalDay: "2026-03-31",
+      }),
     ]);
   });
 
@@ -395,12 +402,14 @@ describe("loadYearFacts: done in the year", () => {
         libraryItemId: String(noEnding.id),
         gameId: noEndingGame.id,
         localMonth: 3,
+        localDay: "2026-03-31",
         ending: null,
       },
       {
         libraryItemId: String(letGo.id),
         gameId: game.id,
         localMonth: 12,
+        localDay: "2026-12-31",
         ending: "LET_GO",
       },
     ]);

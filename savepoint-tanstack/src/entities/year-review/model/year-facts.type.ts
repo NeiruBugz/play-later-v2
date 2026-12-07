@@ -7,6 +7,7 @@ export type PlayFact = {
   gameId: string;
   startedInYear: boolean;
   startedLocalMonth: number | null;
+  startedLocalDay: string | null;
   carriedOver: boolean;
 };
 
@@ -14,6 +15,7 @@ export type DoneFact = {
   libraryItemId: string;
   gameId: string;
   localMonth: number;
+  localDay: string;
   ending: DoneEnding | null;
 };
 
