@@ -53,6 +53,19 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `api/persist-user-time-zone.server` - `persistUserTimeZone(userId, timeZone)`,
   one guarded `updateMany` (`timeZone` null or different) so an unchanged zone
   writes nothing. Called by the page fn after the owner gate passes.
+- `api/close-year-review.server` - `closeYearReview({ userId, year, fallbackTimeZone?, source: "READ" | "SCHEDULED", now? })`
+  returns `{ content, gotyKey, closedAt }`. An existing CLOSED row is returned
+  as-is. Otherwise it throws `ConflictError` before `Ye(tz)` and
+  `NotFoundError` for an unknown user. The zone is `user.timeZone`, else the
+  fallback (the cookie), else UTC. Facts are read in a RepeatableRead
+  transaction with `asOf = Ye` (`Ye` from `make_timestamptz` in Postgres). The
+  compare-and-set is `createMany({ skipDuplicates })`, then one raw
+  `UPDATE ... WHERE status='OPEN' RETURNING` that also nulls a `gotyKey` not in
+  `content.games` (tighten to `gotyCandidates` once slice 6 fills them). The
+  loser returns the winner's stored snapshot. Lambda-safe imports only.
+- `api/read-closed-year-review.server` - `readClosedYearReview(userId, year)`
+  returns `{ content, gotyKey, closedAt }` or null (missing or OPEN);
+  `parseStoredYearReviewContent` throws `ValidationError` for an unknown `v`.
 
 ## Owner gate
 
@@ -75,6 +88,8 @@ facts into one content shape, shared by the live (open) view and the frozen
   `statusChangedAt` in the year, so a game moved back to Playing is absent.
 - Games added to the library are never counted.
 - Busiest month ties go to the earlier month.
+- Nothing but the single close CAS statement writes `status`, `closedAt` and
+  `content` (FOOT-GUNS #13).
 - Playing and Up Next order comes from the shared `orderContinueGames`
   (`@/shared/lib/order-continue-games`), the same function Home uses; an
   integration test compares the loader with `getDashboardPageDataWorker`.

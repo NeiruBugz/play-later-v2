@@ -321,7 +321,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 7: A past year's recap is frozen (close-on-read)**
   > Opening a past year closes it once. The snapshot is written and served unchanged from then on. A closed recap reads "And ended with…" and "Carried into [year]", keeps Steam figures after a disconnect, and still allows the game of the year pick.
-  - [ ] Add `src/entities/year-review/api/close-year-review.server.ts` (tech §2.6):
+  - [x] Add `src/entities/year-review/api/close-year-review.server.ts` (tech §2.6):
     - Refuse before `Ye(tz)`.
     - Read facts in a RepeatableRead transaction bounded by `asOf = Ye`.
     - Build and Zod-parse the content.
