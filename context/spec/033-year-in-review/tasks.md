@@ -359,7 +359,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - skips users created after year end and already CLOSED rows;
       - the cursor pages correctly.
     **[Agent: prisma-database]**
-  - [ ] Add `src/lambdas/year-review-close/handler.ts` and `features/year-review-close/api/*.worker.ts` (tech §2.6):
+  - [x] Add `src/lambdas/year-review-close/handler.ts` and `features/year-review-close/api/*.worker.ts` (tech §2.6):
     - Messages, Zod `v:1`:
       - `sweep { year?, cursor? }`: the year defaults to the current UTC year − 1; enqueue `close` per user with `SendMessageBatch` in groups of 10, then the next `sweep` with the cursor;
       - `close { userId, year }` → `closeYearReview(…, "SCHEDULED")`.

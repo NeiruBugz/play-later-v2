@@ -12,7 +12,7 @@ const MAX_BATCH_ENTRIES = 10;
 
 interface SqsSyncQueueOptions {
   client: Pick<SQSClient, "send">;
-  queueUrls: { gather?: string; enrich?: string; achievements?: string };
+  queueUrls: Partial<Record<SyncQueueName, string | undefined>>;
 }
 
 interface BatchEntry {

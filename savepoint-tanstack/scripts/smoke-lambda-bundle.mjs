@@ -14,6 +14,7 @@ const functionNames = [
   "steam-sync-gather",
   "steam-sync-enrich",
   "steam-achievements",
+  "year-review-close",
 ];
 const forbiddenPackages = [
   /^@tanstack\//,

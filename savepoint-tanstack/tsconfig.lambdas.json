@@ -5,7 +5,8 @@
     "src/lambdas/**/*.ts",
     "src/features/storefront-sync/api/gather.worker.ts",
     "src/features/storefront-sync/api/enrich.worker.ts",
-    "src/features/storefront-sync/api/achievements.worker.ts"
+    "src/features/storefront-sync/api/achievements.worker.ts",
+    "src/features/year-review-close/api/year-review-close.worker.ts"
   ],
   "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.tsx"],
   "compilerOptions": {
