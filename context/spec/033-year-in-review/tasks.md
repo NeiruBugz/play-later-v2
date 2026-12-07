@@ -394,7 +394,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 9: Steam play history — "Played on Steam", Steam hours, and off-library games**
   > Every sync now records Steam deltas and last-played dates. The recap shows "Played on Steam" and "X h on Steam" per month, counts Steam time in time played, and lists Steam games outside the library as "on Steam" with no link. Disconnecting Steam hides Steam figures in the open recap only.
-  - [ ] Add `src/entities/imported-game/api/record-steam-sync.server.ts` (tech §2.4):
+  - [x] Add `src/entities/imported-game/api/record-steam-sync.server.ts` (tech §2.4):
     - One `$transaction` (timeout 60 s) with the advisory lock.
     - Pre-select the baseline.
     - Run the pure `computeSteamHistory`: no prior recorded sync for the account → no delta; game in the baseline → `max(0, new−old)`; game not in the baseline → full time. Last-played dates are recorded at or after the 2025-12-31 UTC floor.

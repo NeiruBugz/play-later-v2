@@ -4,8 +4,8 @@ import { recordGatherPlan } from "@/entities/import-job/api/record-gather-plan.s
 import type { ImportFailureCode } from "@/entities/import-job/model";
 import { countRefreshedImportedGames } from "@/entities/imported-game/api/count-refreshed-imported-games.server";
 import { findLookupCandidates } from "@/entities/imported-game/api/find-lookup-candidates.server";
+import { recordSteamSync } from "@/entities/imported-game/api/record-steam-sync.server";
 import { resolveImportedGamesFromCatalogue } from "@/entities/imported-game/api/resolve-imported-games-from-catalogue.server";
-import { upsertImportedGamesBatch } from "@/entities/imported-game/api/upsert-imported-games-batch.server";
 import type { SteamImportedGameInput } from "@/entities/imported-game/model/types";
 import type { SyncQueue } from "@/shared/api/queue";
 import {
@@ -53,11 +53,7 @@ export async function runGatherMessage(args: {
     return;
   }
 
-  await upsertImportedGamesBatch(
-    job.userId,
-    ownedGames.map(adaptOwnedGame),
-    job.storefront
-  );
+  await recordSteamSync(job, ownedGames.map(adaptOwnedGame));
 
   await resolveImportedGamesFromCatalogue(job.userId, job.storefront);
   const candidates = await findLookupCandidates(job.userId, job.storefront, {

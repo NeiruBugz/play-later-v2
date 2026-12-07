@@ -32,6 +32,28 @@ export async function upsertImportedGamesBatch(
   games: SteamImportedGameInput[],
   storefront: Storefront
 ): Promise<UpsertImportedGamesBatchResult> {
+  return upsertChunks(prisma, userId, games, storefront);
+}
+
+/**
+ * Same as {@link upsertImportedGamesBatch} but joins the caller's transaction, so
+ * the upsert commits or rolls back together with the rest of the unit of work.
+ */
+export async function upsertImportedGamesBatchInTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  games: SteamImportedGameInput[],
+  storefront: Storefront
+): Promise<UpsertImportedGamesBatchResult> {
+  return upsertChunks(tx, userId, games, storefront);
+}
+
+async function upsertChunks(
+  db: Prisma.TransactionClient,
+  userId: string,
+  games: SteamImportedGameInput[],
+  storefront: Storefront
+): Promise<UpsertImportedGamesBatchResult> {
   const unique = [
     ...new Map(games.map((g) => [g.storefrontGameId, g])).values(),
   ].sort((a, b) => a.storefrontGameId.localeCompare(b.storefrontGameId));
@@ -39,6 +61,7 @@ export async function upsertImportedGamesBatch(
   let created = 0;
   for (let i = 0; i < unique.length; i += CHUNK_SIZE) {
     created += await upsertChunk(
+      db,
       userId,
       storefront,
       unique.slice(i, i + CHUNK_SIZE)
@@ -49,6 +72,7 @@ export async function upsertImportedGamesBatch(
 }
 
 async function upsertChunk(
+  db: Prisma.TransactionClient,
   userId: string,
   storefront: Storefront,
   chunk: SteamImportedGameInput[]
@@ -70,7 +94,7 @@ async function upsertChunk(
     )`
   );
 
-  const rows = await prisma.$queryRaw<Array<{ inserted: boolean }>>`
+  const rows = await db.$queryRaw<Array<{ inserted: boolean }>>`
     INSERT INTO "ImportedGame" (
       "id", "userId", "storefront", "storefrontGameId", "name",
       "playtime", "playtimeWindows", "playtimeMac", "playtimeLinux",
