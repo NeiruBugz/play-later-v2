@@ -86,21 +86,22 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - NOT_FOUND → `notFound()`;
       - `canonical` → `redirect`;
       - `needs-time-zone` → a skeleton, then the client writes the cookie and calls `router.invalidate()` once;
-      - on mount, a tz mismatch triggers a reconcile.
+      - on mount, a tz mismatch triggers a reconcile;
+      - renders `YearReviewPage` from `@/widgets/year-review-page` with the parsed content and `isOpen`.
     - Confirm in `-route-tree.test.tsx` that `/u/$username/` and the new route coexist.
     - The slice's `CLAUDE.md`.
     - Tests:
       - a worker integration test for each output kind;
       - a route test that a NotFound renders the root `NotFoundPage`.
     **[Agent: tanstack-fullstack]**
-  - [ ] Build `src/widgets/year-review-page/` (tech §2.9; artboards `Main.dc.html` and `Desktop.dc.html`; empty states from `States.dc.html`):
+  - [x] Build `src/widgets/year-review-page/` (tech §2.9; artboards `Main.dc.html` and `Desktop.dc.html`; empty states from `States.dc.html`):
     - `YearReviewPage` with the spec §2.4 section order; one `<h1>`; each section a `<section aria-labelledby>`.
     - `RecapOpening` with a plain surface until slice 2 supplies the tint.
     - `NumbersGrid` as a `<dl>`: 2 columns on phone, auto-fit on desktop, "Busiest month" as label over value.
     - `EmptyYear` reusing `EmptyState`, with both messages.
     - `CountedNote` with the "Games played" and "Time played" lines plus the 2026-only November line.
     - Rules: no `animate-in`; body text `text-base md:text-sm`.
-    - Wire it into the route.
+    - Wiring into the route moved to the page fn and route task (the widget was built before the route existed).
     - Component tests (user-observable):
       - sections render in order;
       - figures appear only above zero;

@@ -80,16 +80,20 @@ describe("buildYearReview", () => {
       {
         logged: [60, 120, 30],
         eveningMinutes: 105,
-        reads: "3.5 h · About 2 evenings",
+        reads: { value: "3.5 h", label: "About 2 evenings" },
       },
-      { logged: [540], eveningMinutes: 180, reads: "9 h · About 3 evenings" },
+      {
+        logged: [540],
+        eveningMinutes: 180,
+        reads: { value: "9 h", label: "About 3 evenings" },
+      },
       {
         logged: [30],
         eveningMinutes: 105,
-        reads: "0.5 h · Less than an evening",
+        reads: { value: "0.5 h", label: "Less than an evening" },
       },
     ])(
-      "$reads for $logged minutes at an evening of $eveningMinutes",
+      "$reads.value over $reads.label for $logged minutes at an evening of $eveningMinutes",
       ({ logged, eveningMinutes, reads }) => {
         const content = build(
           facts({
@@ -100,7 +104,7 @@ describe("buildYearReview", () => {
           { eveningMinutes }
         );
 
-        expect(buildNumberLabels(content).timePlayed).toBe(reads);
+        expect(buildNumberLabels(content).timePlayed).toEqual(reads);
       }
     );
 
@@ -125,8 +129,11 @@ describe("buildYearReview", () => {
       })
     );
 
-    it('reads "4 done"', () => {
-      expect(buildNumberLabels(content).done).toBe("4 done");
+    it('reads "4" over "done"', () => {
+      expect(buildNumberLabels(content).done).toEqual({
+        value: "4",
+        label: "done",
+      });
     });
 
     it("carries no finished or let-go count anywhere in the content", () => {
@@ -234,9 +241,9 @@ describe("buildYearReview", () => {
 
     it("reads the labels", () => {
       expect(buildNumberLabels(content)).toMatchObject({
-        gamesPlayed: "3 games played",
-        started: "1 started",
-        notes: "4 notes",
+        gamesPlayed: { value: "3", label: "games played" },
+        started: { value: "1", label: "started" },
+        notes: { value: "4", label: "notes" },
       });
     });
   });
@@ -251,8 +258,8 @@ describe("buildYearReview", () => {
       );
 
       expect(buildNumberLabels(content)).toMatchObject({
-        gamesPlayed: "1 game played",
-        notes: "1 note",
+        gamesPlayed: { value: "1", label: "game played" },
+        notes: { value: "1", label: "note" },
       });
     });
   });
@@ -277,7 +284,9 @@ describe("buildYearReview", () => {
       const content = build(facts({ doneItems: [done("a")] }));
 
       expect(content.numbers).toEqual({ done: 1 });
-      expect(buildNumberLabels(content)).toEqual({ done: "1 done" });
+      expect(buildNumberLabels(content)).toEqual({
+        done: { value: "1", label: "done" },
+      });
     });
   });
 

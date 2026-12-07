@@ -1,6 +1,5 @@
 import { formatHours } from "@/shared/lib/date";
 import { formatEveningsPlayed } from "@/shared/lib/evenings";
-import { formatCount } from "@/shared/lib/format-count";
 
 import type { YearReviewContentV1 } from "./year-review-content";
 
@@ -21,13 +20,19 @@ export const MONTH_NAMES = [
 
 export const BUSIEST_MONTH_LABEL = "Busiest month";
 
+function pluralize(count: number, singular: string) {
+  return count === 1 ? singular : `${singular}s`;
+}
+
+type NumberLabel = { value: string; label: string };
+
 export type YearReviewNumberLabels = {
-  gamesPlayed?: string;
-  timePlayed?: string;
-  started?: string;
-  done?: string;
-  notes?: string;
-  busiestMonth?: { label: string; value: string };
+  gamesPlayed?: NumberLabel;
+  timePlayed?: NumberLabel;
+  started?: NumberLabel;
+  done?: NumberLabel;
+  notes?: NumberLabel;
+  busiestMonth?: NumberLabel;
 };
 
 export function buildNumberLabels({
@@ -41,18 +46,26 @@ export function buildNumberLabels({
     numbers;
   return {
     ...(gamesPlayed && {
-      gamesPlayed: `${formatCount(gamesPlayed, "game")} played`,
+      gamesPlayed: {
+        value: `${gamesPlayed}`,
+        label: `${pluralize(gamesPlayed, "game")} played`,
+      },
     }),
     ...(minutesPlayed && {
-      timePlayed: `${formatHours(minutesPlayed)} · ${formatEveningsPlayed(minutesPlayed, eveningMinutes)}`,
+      timePlayed: {
+        value: formatHours(minutesPlayed),
+        label: formatEveningsPlayed(minutesPlayed, eveningMinutes),
+      },
     }),
-    ...(started && { started: `${started} started` }),
-    ...(done && { done: `${done} done` }),
-    ...(notes && { notes: formatCount(notes, "note") }),
+    ...(started && { started: { value: `${started}`, label: "started" } }),
+    ...(done && { done: { value: `${done}`, label: "done" } }),
+    ...(notes && {
+      notes: { value: `${notes}`, label: pluralize(notes, "note") },
+    }),
     ...(busiestMonth && {
       busiestMonth: {
-        label: BUSIEST_MONTH_LABEL,
         value: MONTH_NAMES[busiestMonth - 1],
+        label: BUSIEST_MONTH_LABEL,
       },
     }),
   };
