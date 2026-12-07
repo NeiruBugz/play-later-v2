@@ -14,6 +14,10 @@ export {
 export type { YearReviewNumberLabels } from "./model/number-labels";
 export { recapHandle } from "./model/recap-handle";
 export type {
+  YearReviewHomeEntry,
+  YearReviewProfileEntry,
+} from "./model/year-review-entry.type";
+export type {
   DoneEnding,
   DoneFact,
   NoteFact,

@@ -342,7 +342,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - a worker integration test with a pinned Jan 10, 2027: closes, then serves the same content on a second call; a pick after close persists;
       - an unknown content `v` → AppError, rendered by the route's `errorComponent`.
     **[Agent: tanstack-fullstack]**
-  - [ ] Closed rendering (artboard `States.dc.html`):
+  - [x] Closed rendering (artboard `States.dc.html`): delivered and tested by the widget tasks 1.6 (EmptyYear closed), 2.3 (And ended with) and 3.3 (Carried into).
     - "And ended with [title]".
     - `ContinueIntoNextYear` closed mode, "Carried into 2027", with no question.
     - `EmptyYear` closed: "Nothing was recorded for [year]." with no numbers, months, highlights or counted note.
