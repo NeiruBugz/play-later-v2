@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year in review</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f6f7f9; --ink: #1c2430; --muted: #5b6572;
+    --line: #e3e7ec; --accent: #2563eb;
+    --src-interview: #2563eb; --src-code: #7c3aed; --src-web: #0f766e; --src-kb: #b45309;
+    --ok: #15803d; --pending: #9aa3ad; --warn: #b45309; --chip-ink: #ffffff;
+}
+  @media (prefers-color-scheme: dark) {
+    :root {
+    --bg: #10151c; --panel: #171e27; --ink: #e8edf3; --muted: #9aa7b5;
+    --line: #26303c; --accent: #60a5fa;
+    --src-interview: #60a5fa; --src-code: #bda6f5; --src-web: #4fd1c0; --src-kb: #f0b26b;
+    --ok: #4ade80; --pending: #64748b; --warn: #f0b26b; --chip-ink: #10151c;
+}
+  }
+  :root[data-theme='dark'] {
+    --bg: #10151c; --panel: #171e27; --ink: #e8edf3; --muted: #9aa7b5;
+    --line: #26303c; --accent: #60a5fa;
+    --src-interview: #60a5fa; --src-code: #bda6f5; --src-web: #4fd1c0; --src-kb: #f0b26b;
+    --ok: #4ade80; --pending: #64748b; --warn: #f0b26b; --chip-ink: #10151c;
+}
+  :root[data-theme='light'] {
+    --bg: #ffffff; --panel: #f6f7f9; --ink: #1c2430; --muted: #5b6572;
+    --line: #e3e7ec; --accent: #2563eb;
+    --src-interview: #2563eb; --src-code: #7c3aed; --src-web: #0f766e; --src-kb: #b45309;
+    --ok: #15803d; --pending: #9aa3ad; --warn: #b45309; --chip-ink: #ffffff;
+}
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 36px 28px 80px; }
+  @media (max-width: 700px) { main { padding: 20px 16px 60px; } }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 42px 0 12px; }
+  h4 { margin: 14px 0 6px; font-size: 14px; }
+  .meta { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  .statusbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 6px; }
+  .status-chip { font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--warn); color: var(--chip-ink); }
+  .progress { font-size: 13px; color: var(--muted); }
+  .bar { display: inline-block; width: 140px; height: 7px; border-radius: 4px; background: var(--line); vertical-align: middle; margin: 0 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--ok); }
+  .src { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: var(--chip-ink); white-space: nowrap; }
+  .src.interview { background: var(--src-interview); }
+  .src.code { background: var(--src-code); }
+  .src.web { background: var(--src-web); }
+  .src.kb { background: var(--src-kb); }
+  .glance { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; margin-top: 14px; }
+  .glance ul { margin: 8px 0 0; padding-left: 20px; }
+  .glance li { margin: 6px 0; }
+  table.decisions { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+  table.decisions th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--line); }
+  table.decisions td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.decisions td:first-child { font-weight: 600; width: 26%; }
+  .why { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; }
+  .diagram-wrap { overflow-x: auto; margin-top: 12px; }
+  .diagram-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .diagram-wrap svg { max-width: 100%; height: auto; display: block; }
+  .d-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  .d-label { fill: var(--ink); font-size: 13px; font-weight: 600; }
+  .d-sublabel { fill: var(--muted); font-size: 11.5px; }
+  .d-arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .d-arrow.dashed { stroke-dasharray: 5 4; }
+  .d-head { fill: var(--muted); }
+  .tabs { margin-top: 12px; }
+  .tabbar { display: flex; gap: 4px; border-bottom: 2px solid var(--line); }
+  .tabbar button { appearance: none; border: none; background: none; color: var(--muted); font: 600 14px/1.4 inherit; padding: 8px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .tabbar button.active { color: var(--ink); border-bottom-color: var(--accent); }
+  .tabbar button .count { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+  .tabpanel { display: none; padding: 6px 2px 0; }
+  .tabpanel.active { display: block; }
+  ul.findings { list-style: none; margin: 10px 0 0; padding: 0; }
+  ul.findings li { margin: 0; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  ul.findings li:last-child { border-bottom: none; }
+  .impact { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .impact a { color: var(--accent); text-decoration: none; }
+  .impact a:hover { text-decoration: underline; }
+  .empty { color: var(--muted); font-size: 14px; padding: 16px 4px; }
+  .req { border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; margin: 16px 0; }
+  .req h3 { margin: 0 0 4px; font-size: 16.5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .req h3 .provrow { display: flex; gap: 5px; }
+  .req .oneliner { margin: 2px 0 6px; }
+  .req .prose { color: var(--muted); font-size: 14px; margin: 0 0 4px; }
+  details.ac { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  details.ac summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+  details.ac ul { list-style: none; padding-left: 4px; margin: 10px 0 2px; }
+  details.ac li { margin: 10px 0; padding-left: 26px; position: relative; font-size: 14.5px; }
+  details.ac li::before { content: "☐"; position: absolute; left: 2px; top: 0; color: var(--pending); font-size: 15px; }
+  details.ac li.done::before { content: "☑"; color: var(--ok); }
+  details.ac li b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .cols h4 { margin: 0 0 6px; }
+  .cols ul { margin: 0; padding-left: 20px; font-size: 14px; }
+  .cols li { margin: 5px 0; }
+  footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  code { background: var(--panel); border-radius: 4px; padding: 1px 5px; font-size: .92em; }
+  .tablewrap { overflow-x: auto; margin: 12px 0; }
+  table.md { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+  table.md th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--line); white-space: nowrap; }
+  table.md td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.md tr:last-child td { border-bottom: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Year in review</h1>
+<div class="meta">Topic: Continue? gets a once-a-year look back at a person's play, in its own voice and look. The page shows the year's full stats, the year month by month, a few highlights, and what carries into the next year. Only the person themselves can see it. It opens in December and stays available every year after. &nbsp;·&nbsp; Author: Nail Badiullin</div>
+<div class="statusbar">
+  <span class="status-chip">Draft</span>
+  <span class="progress">Verification: <span class="bar"><i style="width:0%"></i></span> 0 of 74 criteria verified</span>
+</div>
+<h2 id="glance">At a glance</h2>
+<div class="glance"><ul><li>Every December, Continue? opens a private 'year in review' page that looks back over the person's year of play.</li>
+<li>It shows full stats (games played, time played in hours and evenings, games started, games done, notes, Steam achievements, busiest month), the year month by month, and a few highlights.</li>
+<li>It closes by asking 'Continue [game] in [next year]?' and lets the person pick their game of the year.</li>
+<li>Steam games count too: Continue? starts recording Steam hours, last-played dates and achievements at every sync from release onward.</li>
+<li>The recap opens December 1, updates until December 31, and is then kept exactly as it was. Only its owner ever sees it.</li></ul></div>
+<h2 id="decisions">Decisions to approve</h2>
+<p class="meta">These are the judgment calls in this spec — the things a reviewer might want to challenge. Everything else follows from them.</p>
+<table class="decisions">
+  <tr><th>Decision</th><th>Choice</th><th>Source</th></tr>
+<tr>
+    <td>Build a year in review at all</td>
+    <td>Yes, in Continue?'s own voice and look, with full stats<span class="why">Owner chose a seasonal moment plus 'remember what it gave me'; this amends the product definition's anti-metric and the roadmap's archived Wrapped entry</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Finished / Let go counts</td>
+    <td>Show a 'done' total only; endings are never counted<span class="why">Keeps spec 026's promise that the ending is never counted or totalled</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Past years</td>
+    <td>Frozen at the end of December 31<span class="why">The app keeps only the latest status change and removing a game erases its plays, so a recalculated past year would silently change</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Availability and entry</td>
+    <td>All of December, kept forever; Home card until first open, then Home link and Profile link; Home entry ends Dec 31<span class="why">Owner's choice; logbook apps (Letterboxd, Goodreads, Backloggd) keep every year</span></td>
+    <td><span class="src interview">Interview</span> <span class="src web">Web</span></td>
+  </tr>
+<tr>
+    <td>Who can see it</td>
+    <td>Owner only, no sharing<span class="why">Notes, ratings and endings are private by promise; there is no sharing feature today</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Steam hours per year</td>
+    <td>Recorded at each sync from release; the increase counts at the date of the sync<span class="why">Steam only reports all-time hours; no per-year figure exists and Replay data is unofficial</span></td>
+    <td><span class="src interview">Interview</span> <span class="src web">Web</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Steam data from late December synced in January</td>
+    <td>Left out; the page reminds the person to sync before the year ends<span class="why">The closed recap no longer changes</span></td>
+    <td><span class="src interview">Interview</span></td>
+  </tr>
+<tr>
+    <td>Steam games outside the library</td>
+    <td>Counted and shown as 'on Steam'<span class="why">Owner wants to respect what Steam knows</span></td>
+    <td><span class="src interview">Interview</span></td>
+  </tr>
+<tr>
+    <td>Comparisons with other players</td>
+    <td>None<span class="why">The product is 'not a competition'; recap criticism centres on comparison pressure</span></td>
+    <td><span class="src interview">Interview</span> <span class="src web">Web</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Year boundaries</td>
+    <td>The device's time zone<span class="why">Continue? stores no time zone today</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Highlights</td>
+    <td>First and last game, most evenings, what stayed with you, plus a game of the year pick; no 'highest rated'<span class="why">Ratings carry no date; game of the year pulled in by the owner (Nintendo, Backloggd offer it)</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span> <span class="src web">Web</span></td>
+  </tr>
+<tr>
+    <td>Format</td>
+    <td>One scrolling page, no slides or auto-advance<span class="why">Owner's choice; auto-advancing stories need pause controls for accessibility</span></td>
+    <td><span class="src interview">Interview</span> <span class="src web">Web</span></td>
+  </tr>
+<tr>
+    <td>Genres and 'games added'</td>
+    <td>Both left out<span class="why">Genres aren't kept yet (spec 032); a Steam sync adds a whole library in one day</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+</table>
+<h2 id="lifecycle">A year's recap over time</h2>
+<div class="diagram-wrap"><svg viewBox="0 0 880 250" role="img" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="d-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" class="d-head"/></marker></defs>
+<rect class="d-box" x="20" y="40" width="220" height="70" rx="8"/><text class="d-label" x="130" y="72" text-anchor="middle">Not available</text><text class="d-sublabel" x="130" y="89" text-anchor="middle">Jan 1 – Nov 30</text>
+<rect class="d-box" x="330" y="40" width="220" height="70" rx="8"/><text class="d-label" x="440" y="72" text-anchor="middle">Open recap</text><text class="d-sublabel" x="440" y="89" text-anchor="middle">Dec 1 – Dec 31, updates live</text>
+<rect class="d-box" x="640" y="40" width="220" height="70" rx="8"/><text class="d-label" x="750" y="72" text-anchor="middle">Closed recap</text><text class="d-sublabel" x="750" y="89" text-anchor="middle">From Jan 1, kept as it was</text>
+<path class="d-arrow" d="M 240 75 L 330 75" marker-end="url(#d-head)"/><text class="d-sublabel" x="285" y="69" text-anchor="middle">Dec 1</text>
+<path class="d-arrow" d="M 550 75 L 640 75" marker-end="url(#d-head)"/><text class="d-sublabel" x="595" y="69" text-anchor="middle">end of Dec 31</text>
+<rect class="d-box" x="330" y="160" width="220" height="60" rx="8"/><text class="d-label" x="440" y="187" text-anchor="middle">Home card → Home link</text><text class="d-sublabel" x="440" y="204" text-anchor="middle">link after first open</text>
+<rect class="d-box" x="640" y="160" width="220" height="60" rx="8"/><text class="d-label" x="750" y="187" text-anchor="middle">Profile link</text><text class="d-sublabel" x="750" y="204" text-anchor="middle">plus the year switcher</text>
+<path class="d-arrow dashed" d="M 440 110 L 440 160" marker-end="url(#d-head)"/>
+<path class="d-arrow dashed" d="M 750 110 L 750 160" marker-end="url(#d-head)"/>
+</svg></div>
+<div class="diagram-note">Illustration only. The acceptance criteria remain the contract.</div>
+<h2 id="findings">Findings that shaped this spec</h2>
+<p class="meta">What the research phase discovered and where it landed. The technical detail behind each finding lives in <code>research-notes.md</code>.</p>
+<div class="tabs">
+  <div class="tabbar" role="tablist">
+<button class="active" role="tab" onclick="tab(0, this)">Codebase exploration <span class="count">· 8</span></button>
+<button class="" role="tab" onclick="tab(1, this)">Web research <span class="count">· 6</span></button>
+<button class="" role="tab" onclick="tab(2, this)">Knowledge base <span class="count">· 0</span></button>
+  </div>
+<div class="tabpanel active"><ul class="findings"><li>Only the most recent status change is dated; there is no history of earlier changes, and that date exists only from April 2026.<span class="impact">→ <a href="#r210">Defined 'done in a year' by the last time a game was marked Done, and froze closed recaps so later changes can't rewrite them.</a></span></li>
+<li>2026 was recorded three different ways, and two data upgrades (June 10, November 4) filled missing dates with the upgrade day.<span class="impact">→ <a href="#r211">Added the 2026-only line in the note on what's counted.</a></span></li>
+<li>The Finished / Let go ending is promised to be never counted and never shown to anyone else.<span class="impact">→ <a href="#r25">Games done shows a total only; endings appear per game, to the owner.</a></span></li>
+<li>Steam reports all-time hours only and overwrites last-played at every sync; syncs only happen when the person starts one.<span class="impact">→ <a href="#r29">Steam hours are counted as the increase between syncs, at the sync's date; last-played dates are kept from release.</a></span></li>
+<li>A Steam sync can add a whole library in one day.<span class="impact">→ <a href="#r25">'Games added' is not a figure.</a></span></li>
+<li>Notes are dated when written; sessions are notes with time; time played is the sum of sessions.<span class="impact">→ <a href="#r20">Defined session and time played for the recap.</a></span></li>
+<li>No user time zone is stored.<span class="impact">→ <a href="#r20">Year boundaries follow the device's time zone.</a></span></li>
+<li>Product definition and roadmap explicitly reject year-in-review counters.<span class="impact">→ Spec includes amending those documents.</span></li></ul></div>
+<div class="tabpanel "><ul class="findings"><li>Logbook apps (Letterboxd, Goodreads, Backloggd, StoryGraph) keep a permanent page per year; Spotify and consoles show theirs for a few weeks.<span class="impact">→ <a href="#r21">Recaps stay available every year after.</a></span></li>
+<li>Spotify hides sections without enough data instead of refusing the whole recap; hard thresholds confuse users.<span class="impact">→ <a href="#r24">No minimum; sections appear only when they have material.</a></span></li>
+<li>Steam Replay compares every figure with the median player; recap criticism centres on comparison and performance pressure.<span class="impact">→ <a href="#r25">No comparisons with other players.</a></span></li>
+<li>Steam's public API dates only last-played and achievement unlocks; per-year hours need recording at each sync, with no backfill; Replay data is unofficial.<span class="impact">→ <a href="#r29">Steam section built on per-sync records from release onward.</a></span></li>
+<li>Nintendo and Backloggd let people pick a game of the year.<span class="impact">→ <a href="#r212">Game of the year pick added.</a></span></li>
+<li>Auto-advancing stories need a way to pause (WCAG 2.2.2).<span class="impact">→ <a href="#r24">One scrolling page with no auto-advance.</a></span></li></ul></div>
+<div class="tabpanel "><div class="empty">No internal knowledge sources are configured for this project (declined 2026-11-10).</div></div>
+</div>
+<h2>Requirements</h2>
+<section class="req" id="r20">
+  <h3><span>2.0 Definitions used in this specification</span><span class="provrow"><span class="src code">Codebase</span> <span class="src interview">Interview</span></span></h3>
+  <p class="oneliner">The words the spec relies on: activity, played in a year, done in a year, session, evening, open and closed recap.</p>
+  <p class="prose"><strong>Statuses:</strong> a game in the library is <strong>Want</strong> (not started), <strong>Playing</strong> or <strong>Done</strong>. A game can go straight from Want to Done.</p>
+<p class="prose"><strong>Ending:</strong> a private word on a Done game, <strong>Finished</strong> or <strong>Let go</strong>, that only its owner sees. The person chooses it in the short follow-up after marking a game Done, or skips it. It can be changed later.</p>
+<p class="prose"><strong>Play:</strong> one stretch of a game being in Playing, from when it was started to when it left Playing.</p>
+<p class="prose"><strong>Note:</strong> a free-text entry the person writes about a game, with or without time. A note's date is the moment it was written. A <strong>&quot;what stayed with you&quot; note</strong> is one written in answer to the Done prompt &quot;What stayed with you?&quot;.</p>
+<p class="prose"><strong>Session:</strong> a note saved with time, using the existing &quot;Log time&quot; sheet. A session's time is the time entered with it.</p>
+<p class="prose"><strong>Up Next:</strong> the person's ordered queue of up to 5 games to play soon.</p>
+<p class="prose"><strong>Home question:</strong> the existing &quot;Continue [title]?&quot; question at the top of Home. When several games are Playing, it asks about the one with the most recent activity.</p>
+<p class="prose"><strong>Evening:</strong> the person's usual evening of play. It is 1.75 hours unless they set another length with the existing evening-length setting in Settings. To turn hours into evenings, divide the hours by the evening length and round to the nearest whole number, with halves rounding up. The result reads as follows:</p>
+<p class="prose"><strong>Hours</strong> follow the app's usual format: whole hours or one decimal (&quot;6 h&quot;, &quot;4.5 h&quot;).</p>
+<p class="prose"><strong>Cover tint:</strong> a soft background color in the main hue of a game's cover art, as already used on Home and the game page.</p>
+<p class="prose"><strong>Steam sync:</strong> the existing action in which the person brings in their Steam games. It runs only when the person starts it.</p>
+<p class="prose"><strong>Steam game details:</strong> a Steam privacy setting. When it is private, Steam does not tell other apps what the person played.</p>
+<p class="prose"><strong>Release:</strong> the day this feature becomes available in Continue?.</p>
+<p class="prose"><strong>Recap year:</strong> one calendar year, January 1 to December 31. Days start and end at midnight in the time zone of the device the person is using at the time.</p>
+<p class="prose"><strong>Year in review (recap):</strong> the page this specification defines. A person has one for each recap year from 2026 on in which their account existed on December 1. A recap exists even when the year had no activity (2.4 describes that case).</p>
+<p class="prose"><strong>Activity:</strong> any of these events for a game during a recap year:</p>
+<p class="prose">Each event has a date. A play that simply continues does not create activity by itself.</p>
+<p class="prose"><strong>Played in a year:</strong> a game counts as played in a recap year when at least one of these is true:</p>
+<p class="prose">A game that went straight from Want to Done without a session is done in the year (below) but not played in it.</p>
+<p class="prose"><strong>Done in a year:</strong> the game was marked Done during the recap year and was still Done when the recap was last updated. It counts once even if marked Done more than once that year. Its ending is the one it carried when the recap was last updated. Its <strong>Done month</strong> is the month in which it was last marked Done.</p>
+<p class="prose"><strong>Open recap:</strong> the current year's recap from December 1 to December 31. It updates as the person plays.</p>
+<p class="prose"><strong>Closed recap:</strong> a past year's recap. It no longer changes (2.10).</p>
+  
+</section>
+<section class="req" id="r21">
+  <h3><span>2.1 When a year in review is available</span><span class="provrow"><span class="src interview">Interview</span></span></h3>
+  <p class="oneliner">Each year's recap opens December 1, updates through December 31, and then stays available.</p>
+  <p class="prose">A recap year's year in review becomes available on December 1 of that year and stays available from then on. The first recap year is 2026.</p>
+<p class="prose">From December 1 to December 31 the recap is <strong>open</strong>. It reflects everything up to the moment the person opens it.</p>
+<p class="prose">From January 1 of the next year the recap is <strong>closed</strong> (2.10).</p>
+<p class="prose">Before December 1, the current year has no recap. Neither do future years or years before 2026. Opening the page address of any of those shows the app's usual &quot;Page not found&quot; screen.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 6 (0 verified)</summary><ul>
+<li class=""><b>Opens from Home on Dec 1</b>Given today is December 1, 2026, when the person opens Home, then they can open their 2026 year in review from the year in review card.</li>
+<li class=""><b>No current-year recap before Dec 1</b>Given today is November 30, 2027, when the person opens their Profile's Year in review link, then the 2026 recap opens and its year switcher shows no 2027.</li>
+<li class=""><b>Years before 2026 not found</b>Given the person has the 2026 recap open, when they change the year in the browser's page address to 2025, then they see the app's usual &quot;Page not found&quot; screen.</li>
+<li class=""><b>Future/early current year not found</b>Given today is November 30, 2027, when the person changes the year in a recap's page address to 2027, then they see the app's usual &quot;Page not found&quot; screen.</li>
+<li class=""><b>Late-night session lands in that year</b>Given the person's device is set to their local time zone, when they write a session at 23:30 on December 31, 2026 and open the 2026 recap, then that session's time is included in 2026.</li>
+<li class=""><b>Open recap updates live</b>Given the recap is open, when the person logs 2 hours for a game and then reopens the year in review, then the 2 hours are included in the year's time played.</li>
+</ul></details>
+</section>
+<section class="req" id="r22">
+  <h3><span>2.2 Where the person finds it</span><span class="provrow"><span class="src interview">Interview</span></span></h3>
+  <p class="oneliner">A Home card until the first open, then a Home link and a Profile link; Home entries end Dec 31.</p>
+  <p class="prose"><strong>The Home card.</strong></p>
+<p class="prose"><strong>After the first open.</strong> Continue? remembers that the person has opened this year's recap. From then on, Home shows a smaller one-line link, &quot;Your [year] in review&quot;, in place of the card.</p>
+<p class="prose"><strong>When the year ends.</strong> The Home card and the Home link both disappear at the end of December 31, whether or not the recap was opened.</p>
+<p class="prose"><strong>The Profile link.</strong></p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 8 (0 verified)</summary><ul>
+<li class=""><b>Card above the Home question</b>Given it is December 1 and the person has not opened this year's recap, when they open Home, then they see the year in review card above the Home question.</li>
+<li class=""><b>Open goes to the page</b>Given the year in review card is showing, when the person taps <strong>Open</strong>, then the year in review page opens.</li>
+<li class=""><b>Card becomes a link after first open</b>Given the person has opened this year's recap once, when they return to Home, then the card is replaced by a one-line &quot;Your [year] in review&quot; link.</li>
+<li class=""><b>No Profile link before first open</b>Given it is December 2026 and the person has not opened their 2026 recap, when they open their own Profile, then no Year in review link is shown.</li>
+<li class=""><b>Profile link after first open</b>Given it is December 2026 and the person has opened their 2026 recap once, when they tap the Year in review link on their own Profile, then the 2026 recap opens.</li>
+<li class=""><b>Home entry gone in January</b>Given it is January 2, 2027 and the person never opened their 2026 recap, when they open Home, then no year in review card or link is shown.</li>
+<li class=""><b>Unopened recap still on Profile in January</b>Given it is January 2, 2027 and the person never opened their 2026 recap, when they tap the Year in review link on their own Profile, then the 2026 recap opens.</li>
+<li class=""><b>Year switcher offers past years</b>Given it is December 2027 and the person has opened their 2027 recap, when they tap the Year in review link on their Profile, then the 2027 recap opens and its year switcher offers 2026.</li>
+</ul></details>
+</section>
+<section class="req" id="r23">
+  <h3><span>2.3 Only the owner can see it</span><span class="provrow"><span class="src interview">Interview</span> <span class="src code">Codebase</span></span></h3>
+  <p class="oneliner">Only the owner can ever see their recap.</p>
+  <p class="prose">The year in review is private to its owner, even when their Profile is public.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 5 (0 verified)</summary><ul>
+<li class=""><b>Nothing on others' Profiles</b>Given Person B has a public Profile and has opened their recap, when Person A views Person B's Profile, then Person A sees no year in review link or card for Person B.</li>
+<li class=""><b>Another person gets Page not found</b>Given Person A has copied the page address of their own recap, when Person B, signed in as themselves, opens that address, then Person B sees the app's usual &quot;Page not found&quot; screen.</li>
+<li class=""><b>Signed-out visitor must sign in</b>Given Person A has copied the page address of their own recap, when Person A signs out and opens that address, then they are asked to sign in.</li>
+<li class=""><b>Owner sees own recap after sign-in</b>Given a signed-out visitor was asked to sign in at Person A's recap address, when they sign in as Person A, then Person A's recap opens.</li>
+<li class=""><b>Other account gets Page not found</b>Given a signed-out visitor was asked to sign in at Person A's recap address, when they sign in as Person B, then they see the app's usual &quot;Page not found&quot; screen.</li>
+</ul></details>
+</section>
+<section class="req" id="r24">
+  <h3><span>2.4 The page</span><span class="provrow"><span class="src interview">Interview</span> <span class="src web">Web</span></span></h3>
+  <p class="oneliner">One scrolling page, no auto-advance, with a year switcher and a gentle empty state.</p>
+  <p class="prose">The year in review is one scrolling page. It has no slides, no auto-advance and no autoplaying motion. It works in both layouts (phone and desktop) and in Light and Dark. All text meets the standard accessibility contrast level, WCAG AA.</p>
+<p class="prose">From top to bottom:</p>
+<p class="prose">1. <strong>Opening:</strong> the year in large type (&quot;2026&quot;) with the line &quot;Your year in review&quot;. The opening takes the cover tint of the Most evenings game (2.7). When no game has time, it uses the plain page surface. 2. <strong>Year switcher:</strong> a short row of the person's listed recap years. Choosing one shows that year's recap. It appears only when more than one year is listed. 3. <strong>The year in numbers</strong> (2.5) 4. <strong>The year, month by month</strong> (2.6) 5. <strong>Highlights</strong> (2.7), led by the game of the year (2.12) 6. <strong>Continue into [next year]?</strong> (2.8) 7. <strong>The note on what's counted</strong> (2.11)</p>
+<p class="prose">Every section, and every item inside it, appears only when there is material for it. Nothing is ever shown as zero.</p>
+<p class="prose"><strong>A year with no activity.</strong> When the year had no activity (2.0) and no game was played in it, the page shows:</p>
+<p class="prose">the opening;</p>
+<p class="prose">the year switcher, when more than one year is listed;</p>
+<p class="prose">the message &quot;Nothing here yet for [year]. Your year in review fills in as you play.&quot; when the recap is open, or &quot;Nothing was recorded for [year].&quot; when it is closed;</p>
+<p class="prose">the closing section (2.8), when it has material.</p>
+<p class="prose">Nothing else is shown.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 7 (0 verified)</summary><ul>
+<li class=""><b>Order and no auto-advance</b>When the person opens their year in review on a phone, then the sections that have material appear in the order listed above in one vertical scroll, and nothing moves or advances unless the person scrolls or taps.</li>
+<li class=""><b>Respects reduced motion</b>Given the person's device asks for reduced motion, when the page opens, then no animation plays.</li>
+<li class=""><b>Year switcher changes year</b>Given the 2027 recap is open on screen and 2026 is also listed, when the person chooses 2026 in the year switcher, then the 2026 recap is shown.</li>
+<li class=""><b>No switcher with one year</b>Given only the 2026 recap is listed, when the person opens it, then no year switcher is shown.</li>
+<li class=""><b>Empty open year message</b>Given the recap is open, the year had no activity, nothing is Playing and Up Next is empty, when the person opens it, then they see only the opening and the message &quot;Nothing here yet for [year]. Your year in review fills in as you play.&quot;</li>
+<li class=""><b>Empty closed year message</b>Given a closed recap year had no activity, when the person opens it, then they see the opening, the message &quot;Nothing was recorded for [year].&quot;, and no numbers, months, highlights or note on what's counted.</li>
+<li class=""><b>Done-only year is not empty</b>Given the only activity in the year was marking one game Done straight from Want, when the person opens the recap, then they see the year in numbers with &quot;1 done&quot; and no empty-year message.</li>
+</ul></details>
+</section>
+<section class="req" id="r25">
+  <h3><span>2.5 The year in numbers</span><span class="provrow"><span class="src interview">Interview</span> <span class="src code">Codebase</span> <span class="src web">Web</span></span></h3>
+  <p class="oneliner">Full stats for the year, never compared with other players and never counting endings.</p>
+  <p class="prose">A short set of figures for the recap year, each with a one-line label. A figure appears only when it is above zero.</p>
+<div class="tablewrap"><table class="md"><thead><tr><th>Figure</th><th>What it counts</th><th>Example label</th></tr></thead><tbody>
+<tr><td><strong>Games played</strong></td><td>Games played in the year (2.0), including Steam games outside the library (2.9)</td><td>&quot;14 games played&quot;</td></tr>
+<tr><td><strong>Time played</strong></td><td>Session time from sessions written that year, plus Steam hours counted for that year (2.9), in hours and evenings</td><td>&quot;62 h · About 35 evenings&quot;</td></tr>
+<tr><td><strong>Games started</strong></td><td>Games that entered Playing during the year</td><td>&quot;9 started&quot;</td></tr>
+<tr><td><strong>Games done</strong></td><td>Games done in the year, whatever their ending</td><td>&quot;7 done&quot;</td></tr>
+<tr><td><strong>Notes written</strong></td><td>Notes written that year, with or without time</td><td>&quot;23 notes&quot;</td></tr>
+<tr><td><strong>Achievements</strong></td><td>Steam achievements unlocked that year (2.9)</td><td>&quot;41 achievements on Steam&quot;</td></tr>
+<tr><td><strong>Busiest month</strong></td><td>The month with the most time played, counting session time and Steam hours. When months tie, the earlier one wins.</td><td>&quot;Busiest month: March&quot;</td></tr>
+</tbody></table></div>
+<p class="prose">The Finished and Let go endings are never counted or totalled, here or anywhere, which keeps spec 026's promise. A game's own ending appears only on its row in the month-by-month section (2.6), and only to its owner.</p>
+<p class="prose">No figure is compared with other players, friends or the community. There are no medians, no shares of players and no rankings.</p>
+<p class="prose">Games added to the library are not counted, because a Steam sync can add a whole library in one day.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 11 (0 verified)</summary><ul>
+<li class=""><b>Time in hours and evenings</b>Given in 2026 the person wrote 3 sessions of 1 h, 2 h and 30 min and Steam counted no hours, when they open the 2026 recap, then the time played reads &quot;3.5 h · About 2 evenings&quot;.</li>
+<li class=""><b>Uses the person's evening length</b>Given the person's evening length is 3 hours and they logged 9 hours in the year, when they open the recap, then the time played reads &quot;9 h · About 3 evenings&quot;.</li>
+<li class=""><b>Less than an evening</b>Given the evening length is 1.75 hours and the person logged 30 minutes in the year, when they open the recap, then the time played reads &quot;0.5 h · Less than an evening&quot;.</li>
+<li class=""><b>Done total only</b>Given the person marked 4 games Done in the year (2 Finished, 1 Let go, 1 without an ending), when they open the recap, then the games done figure reads &quot;4 done&quot;.</li>
+<li class=""><b>No finished/let-go numbers anywhere</b>Given the person marked games Done with Finished and Let go endings in the year, when they read the whole recap, then no number of finished or let-go games appears anywhere on the page.</li>
+<li class=""><b>Undone games don't count</b>Given a game was marked Done in March, moved back to Playing in May, and stayed Playing until the recap was opened, when the person opens the recap, then that game is not counted in games done.</li>
+<li class=""><b>Done twice counts once</b>Given a game was marked Done (Let go) in March, moved back to Playing in May, and marked Done (Finished) in June, when the person opens the recap, then it counts once in games done and shows &quot;Done — Finished&quot; under June only.</li>
+<li class=""><b>No done figure when none</b>Given no game was marked Done during the year, when the person opens the recap, then no games done figure is shown.</li>
+<li class=""><b>Busiest month tie</b>Given March and April each had 10 hours of time played and no month had more, when the person opens the recap, then the busiest month reads &quot;Busiest month: March&quot;.</li>
+<li class=""><b>No comparisons</b>When the person reads the year in numbers, then no figure mentions other players, a median, a share of players or a rank.</li>
+<li class=""><b>No games-added figure</b>Given the person added 20 games to their library during the year, when they read the year in numbers, then no figure counts games added.</li>
+</ul></details>
+</section>
+<section class="req" id="r26">
+  <h3><span>2.6 The year, month by month</span><span class="provrow"><span class="src interview">Interview</span> <span class="src web">Web</span></span></h3>
+  <p class="oneliner">The year as a journey, month by month, with notes and carried-over games.</p>
+  <p class="prose">The year as a journey: one block per month that had activity, January first. Months without activity are left out.</p>
+<p class="prose"><strong>Each game row.</strong> Inside a month, each game with activity that month is a row on its cover tint. The row shows the cover, the title, and one line of what happened that month. The line is built from these parts, in this order, separated by &quot; · &quot;:</p>
+<p class="prose"><strong>Games carried over.</strong> A game whose play began in an earlier year and was still going on January 1 also appears in January, with the line &quot;Still playing from [previous year]&quot;. This is added to any January activity it had.</p>
+<p class="prose"><strong>Notes.</strong> Below the line, the row shows the notes written for that game that month, newest first. Each note shows its date and its first 3 lines. <strong>Read more</strong> opens the full note in place.</p>
+<p class="prose"><strong>Repeats.</strong> A game appears in every month it had activity.</p>
+<p class="prose"><strong>Links.</strong> Tapping the cover or title opens the game's page. Steam games outside the library carry the label &quot;on Steam&quot; and have no link (2.9).</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 6 (0 verified)</summary><ul>
+<li class=""><b>Started and Done in their months</b>Given the person started a game on March 3 and marked it Done (Finished) on April 20, when they open the recap, then the game appears under March with &quot;Started&quot; and under April with &quot;Done — Finished&quot;.</li>
+<li class=""><b>Carried-over game in January</b>Given a game was Playing since November 2025 and the person wrote one session for it in February 2026, when they open the 2026 recap, then it appears under January with &quot;Still playing from 2025&quot; and under February with &quot;1 session · [its time]&quot;.</li>
+<li class=""><b>Empty months left out</b>Given no activity happened in July, when the person opens the recap, then no July block is shown.</li>
+<li class=""><b>Notes newest first</b>Given the person wrote two notes for a game in May, when they open the recap, then both notes appear under that game in May, newest first, each with its date.</li>
+<li class=""><b>Read more</b>Given a note is longer than 3 lines, when the person taps <strong>Read more</strong>, then the full note is shown in place.</li>
+<li class=""><b>Title opens game page</b>Given a library game appears under a month, when the person taps its title, then its game page opens.</li>
+</ul></details>
+</section>
+<section class="req" id="r27">
+  <h3><span>2.7 Highlights</span><span class="provrow"><span class="src interview">Interview</span> <span class="src web">Web</span></span></h3>
+  <p class="oneliner">Highlights: first and last game, most evenings, what stayed with you.</p>
+  <p class="prose">A few highlight cards, each on the cover tint of its game. A card appears only when it has material.</p>
+<p class="prose"><strong>First game of the year:</strong> the game with the earliest-dated activity in the year. A carried-over play does not count; only an activity event does. It reads &quot;Your year began with [title]&quot;.</p>
+<p class="prose"><strong>Last game of the year:</strong> the game with the latest-dated activity in the year. It reads &quot;And ended with [title]&quot; in a closed recap, and &quot;Most recently: [title]&quot; in an open one.</p>
+<p class="prose"><strong>Most evenings:</strong> the game with the most time played in the year (session time plus Steam hours). It reads &quot;[title] — About N evenings&quot;. When games tie, the one with the earlier first activity wins.</p>
+<p class="prose"><strong>What stayed with you:</strong> up to 3 &quot;what stayed with you&quot; notes written in the year, newest first. Each shows its game's cover and the first 3 lines of the note.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 4 (0 verified)</summary><ul>
+<li class=""><b>First game of the year</b>Given the person's earliest activity in 2026 was a session for Game A on January 4, when they open the 2026 recap, then the first highlight reads &quot;Your year began with Game A&quot;.</li>
+<li class=""><b>Carry-over doesn't count as first</b>Given Game B was Playing from 2025 into 2026 and Game A had a session on January 4, 2026 as the earliest activity, when the person opens the 2026 recap, then the first highlight still names Game A.</li>
+<li class=""><b>Most evenings tie</b>Given Game A (first activity in February) and Game B (first activity in May) share the most time played, when the person opens the recap, then the Most evenings card shows Game A.</li>
+<li class=""><b>Three newest 'what stayed' notes</b>Given the person wrote 5 &quot;what stayed with you&quot; notes in the year, when they open the recap, then the 3 newest are shown.</li>
+</ul></details>
+</section>
+<section class="req" id="r28">
+  <h3><span>2.8 Continue into next year?</span><span class="provrow"><span class="src interview">Interview</span> <span class="src code">Codebase</span></span></h3>
+  <p class="oneliner">Closes with 'Continue [game] in [next year]?', or 'Carried into' once closed.</p>
+  <p class="prose">The closing section bridges the recap back into choosing, in the &quot;Continue …?&quot; voice.</p>
+<p class="prose"><strong>In an open recap:</strong></p>
+<p class="prose"><strong>In a closed recap:</strong> the section shows what was Playing and in Up Next at the end of December 31, in the same order. Its title is &quot;Carried into [next year]&quot;, with no question.</p>
+<p class="prose">When nothing is Playing and Up Next is empty, the section is left out.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 4 (0 verified)</summary><ul>
+<li class=""><b>Question names the Playing game</b>Given it is December 2026, the person has one game Playing (Game P), and Up Next holds Game Q and Game R, when they open the recap, then the closing section reads &quot;Continue Game P in 2027?&quot; and shows Game Q and Game R below it.</li>
+<li class=""><b>Falls back to first Up Next</b>Given nothing is Playing and Up Next holds Game Q then Game R, when the person opens the recap, then the question reads &quot;Continue Game Q in 2027?&quot; and only Game R is shown below it.</li>
+<li class=""><b>Closed recap: Carried into</b>Given it is March 2027 and Game P was Playing at the end of December 31, 2026, when the person opens the 2026 recap, then the closing section is titled &quot;Carried into 2027&quot; and lists Game P, with no question.</li>
+<li class=""><b>Hidden when nothing to carry</b>Given nothing is Playing and Up Next is empty, when the person opens the recap, then the closing section is not shown.</li>
+</ul></details>
+</section>
+<section class="req" id="r29">
+  <h3><span>2.9 Steam</span><span class="provrow"><span class="src interview">Interview</span> <span class="src web">Web</span> <span class="src code">Codebase</span></span></h3>
+  <p class="oneliner">Steam play, hours and achievements, from per-sync records kept from release onward.</p>
+  <p class="prose">When the person has connected Steam, the recap also counts what Steam can tell about the year. Steam information reaches Continue? only through Steam syncs.</p>
+<p class="prose"><strong>What each sync records.</strong> From release onward, every Steam sync records, for every Steam game:</p>
+<p class="prose">Achievements are recorded only when game details are public.</p>
+<p class="prose"><strong>Played on Steam.</strong></p>
+<p class="prose"><strong>Steam hours.</strong></p>
+<p class="prose"><strong>Achievements.</strong></p>
+<p class="prose"><strong>Activity dated in a closed year.</strong> A last-played date or an achievement dated in a year whose recap is already closed is not added to that recap. It is not counted in any other year either. The note on what's counted suggests syncing Steam before the year ends.</p>
+<p class="prose"><strong>Logged time and Steam hours.</strong> Session time and Steam hours are added together. Continue? does not try to match a session to Steam play. The note on what's counted says so.</p>
+<p class="prose"><strong>Steam games outside the library.</strong> Steam games played in the year that are not in the library still count in games played, time played and achievements. They appear in the month-by-month section labelled &quot;on Steam&quot;, with no link, and are not added to the library.</p>
+<p class="prose"><strong>Disconnecting Steam.</strong> When the person disconnects Steam, Steam figures disappear from the open recap. Closed recaps keep them.</p>
+<p class="prose">Steam's own Replay figures are not used.</p>
+<p class="prose">When Steam is not connected, no Steam figures, labels or notes appear.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 9 (0 verified)</summary><ul>
+<li class=""><b>Played on Steam in its month</b>Given a library Steam game's last-played date is October 12, 2026, nothing else happened with it, and a sync ran after October 12 and before December 31, when the person opens the 2026 recap, then the game appears under October with &quot;Played on Steam&quot; and counts in games played.</li>
+<li class=""><b>Hours = increase between syncs</b>Given a sync on November 1, 2026 recorded 100 hours for a game and a sync on December 10, 2026 recorded 112 hours, when the person opens the 2026 recap, then the game shows &quot;12 h on Steam&quot; under December and those 12 hours count toward 2026's time played.</li>
+<li class=""><b>New game starts from zero</b>Given a game was missing at a sync on November 1 and showed 5 hours at a sync on December 10, when the person opens the 2026 recap, then 5 hours count toward December 2026.</li>
+<li class=""><b>Earlier year survives later play</b>Given a sync on November 20, 2026 recorded a game as last played on November 18, 2026, and the game was played again on February 3, 2027 and synced, when the person opens the 2026 recap, then the game still appears as played on Steam in November 2026.</li>
+<li class=""><b>Achievements by month</b>Given the person's Steam game details are public, they unlocked 5 achievements in a game on June 10, 2026, and a sync ran before December 31, 2026, when they open the 2026 recap, then June shows &quot;5 achievements&quot; for that game.</li>
+<li class=""><b>Private game details note</b>Given the person's Steam game details were private at their latest 2026 sync, when they open the 2026 recap, then no achievements figure appears and the note on what's counted says achievements aren't shown because Steam game details are private.</li>
+<li class=""><b>Off-library game 'on Steam'</b>Given a Steam game that is not in the library was last played on September 5, 2026 and a sync ran before December 31, when the person opens the 2026 recap, then it appears under September labelled &quot;on Steam&quot; with no link, and it counts in games played.</li>
+<li class=""><b>No Steam, no Steam bits</b>Given the person has never connected Steam, when they open the recap, then no Steam figure, label or note appears.</li>
+<li class=""><b>Disconnect keeps closed figures</b>Given the 2026 recap was closed with Steam figures in it, when the person disconnects Steam in 2027 and opens the 2026 recap, then the Steam figures are still shown.</li>
+</ul></details>
+</section>
+<section class="req" id="r210">
+  <h3><span>2.10 A closed recap does not change</span><span class="provrow"><span class="src interview">Interview</span> <span class="src code">Codebase</span></span></h3>
+  <p class="oneliner">A closed recap never changes.</p>
+  <p class="prose">At the end of December 31, the year's recap is closed and its content is kept exactly as it was at that moment. The game of the year pick (2.12) is the only exception. After that, changes to games, statuses, endings, notes, the library or Steam do not alter it.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 4 (0 verified)</summary><ul>
+<li class=""><b>Status change doesn't rewrite</b>Given a game was done in 2026 and appeared in the 2026 recap, when the person moves it back to Playing in February 2027 and opens the 2026 recap, then the game still counts as done in 2026.</li>
+<li class=""><b>Note edit doesn't rewrite</b>Given a 2026 note appears in the 2026 recap, when the person edits that note in 2027 and opens the 2026 recap, then the recap still shows the note as it was at the end of 2026.</li>
+<li class=""><b>Removed game stays</b>Given a game appears in the 2026 recap, when the person removes it from their library in 2027 and opens the 2026 recap, then the game still appears in the 2026 recap.</li>
+<li class=""><b>Late-synced achievement left out</b>Given a Steam achievement was unlocked on December 30, 2026 and first synced on January 3, 2027, when the person opens the 2026 recap, then that achievement is not counted.</li>
+</ul></details>
+</section>
+<section class="req" id="r211">
+  <h3><span>2.11 The note on what's counted</span><span class="provrow"><span class="src interview">Interview</span> <span class="src code">Codebase</span></span></h3>
+  <p class="oneliner">A plain note explaining what the figures count, with a 2026 caveat.</p>
+  <p class="prose">At the end of the page, a short plain note explains the figures. It shows when the year had any activity.</p>
+<p class="prose">&quot;Games played&quot; covers games you had Playing, wrote a session for, or played on Steam.</p>
+<p class="prose">&quot;Time played&quot; is the time you logged plus Steam hours recorded at your syncs, added together.</p>
+<p class="prose">When Steam is connected:</p>
+<p class="prose">When game details were private at the latest sync: the achievements line from 2.9.</p>
+<p class="prose">For 2026 only: &quot;Continue? began recording play dates and endings automatically in November 2026, so parts of your 2026 may be missing.&quot;</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 3 (0 verified)</summary><ul>
+<li class=""><b>2026 caveat shown</b>Given the 2026 recap has activity, when the person scrolls to the end of it, then they see the note on what's counted, including the line about November 2026.</li>
+<li class=""><b>No caveat in 2027</b>Given the 2027 recap has activity, when the person scrolls to the end of it, then the note on what's counted does not mention November 2026.</li>
+<li class=""><b>Sync-before-year-end reminder</b>Given the person has connected Steam and the year has activity, when they scroll to the end of the recap, then the note includes &quot;Sync Steam before the year ends to include December.&quot;</li>
+</ul></details>
+</section>
+<section class="req" id="r212">
+  <h3><span>2.12 Your game of the year</span><span class="provrow"><span class="src interview">Interview</span> <span class="src web">Web</span></span></h3>
+  <p class="oneliner">The person can pick, change or remove their own game of the year.</p>
+  <p class="prose">The person can pick one game as their game of the year. It is their own choice, shown first in the Highlights section.</p>
+<p class="prose"><strong>Who can be picked.</strong> Any game that appears in that year's month-by-month section (2.6), including Steam games outside the library.</p>
+<p class="prose"><strong>Before a pick.</strong> When the year has at least one such game, Highlights opens with a card &quot;Pick your game of the year&quot; and a <strong>Pick</strong> button. Tapping <strong>Pick</strong> opens a list of those games, in the order of their first activity in the year, each with cover and title. Choosing one saves the pick.</p>
+<p class="prose"><strong>After a pick.</strong> The card shows the game on its cover tint with the line &quot;Your game of the year: [title]&quot; and two actions, <strong>Change</strong> and <strong>Remove</strong>.</p>
+<p class="prose"><strong>When it can be made.</strong> The pick can be made, changed or removed at any time while the recap is open, and also after it has closed. [NEEDS CLARIFICATION: assumed the pick stays editable after the year closes (the one exception to 2.10), since it is the person's own choice and Letterboxd and Backloggd allow picking in January; confirm, or lock it with the rest of the recap at the end of December 31.]</p>
+<p class="prose"><strong>Privacy.</strong> Like the rest of the recap, the pick is private to its owner.</p>
+<p class="prose"><strong>No candidates.</strong> When the year has no games in its month-by-month section, no game of the year card is shown.</p>
+<p class="prose"><strong>Acceptance Criteria:</strong></p>
+  <details class="ac"><summary>Acceptance criteria — 7 (0 verified)</summary><ul>
+<li class=""><b>Pick prompt</b>Given the 2026 recap has games in its month-by-month section and no pick, when the person opens it, then Highlights starts with &quot;Pick your game of the year&quot; and a <strong>Pick</strong> button.</li>
+<li class=""><b>Picking shows the game</b>Given the pick list is open, when the person chooses Game A, then the card reads &quot;Your game of the year: Game A&quot; on Game A's cover tint, with <strong>Change</strong> and <strong>Remove</strong>.</li>
+<li class=""><b>Change</b>Given Game A is the pick, when the person taps <strong>Change</strong> and chooses Game B, then the card reads &quot;Your game of the year: Game B&quot;.</li>
+<li class=""><b>Remove</b>Given Game A is the pick, when the person taps <strong>Remove</strong>, then the card returns to &quot;Pick your game of the year&quot;.</li>
+<li class=""><b>Only that year's games</b>Given the pick list is open, when the person reads it, then it contains only games that appear in that year's month-by-month section.</li>
+<li class=""><b>Pick after the year closed</b>Given it is January 10, 2027 and the 2026 recap is closed with no pick, when the person picks Game A in the 2026 recap, then the 2026 recap shows &quot;Your game of the year: Game A&quot; from then on.</li>
+<li class=""><b>No card without games</b>Given the year has no games in its month-by-month section, when the person opens the recap, then no game of the year card is shown.</li>
+</ul></details>
+</section>
+<h2 id="scope">3. Scope and Boundaries</h2>
+<div class="cols"><div><h4>In-Scope</h4><ul><li>A year in review page for each recap year from 2026 on, private to its owner. It opens on December 1, updates until December 31, and is then kept unchanged.</li>
+<li>The page's sections: the year in numbers (full stats), the year month by month, highlights, &quot;Continue into next year?&quot;, and the note on what's counted.</li>
+<li>Picking a game of the year (2.12).</li>
+<li>The Home card before the first open, the Home link after it, and the Profile's Year in review link.</li>
+<li>Steam: from release onward, each sync records last-played dates, all-time hours and achievements (when game details are public). Steam hours and achievements are counted per year and month from those records.</li>
+<li>Continue?'s look: cover tints, evenings, Light and Dark, phone and desktop.</li>
+<li><strong>Product documents.</strong></li></ul></div>
+<div><h4>Out-of-Scope</h4><ul><li>Sharing: share images, public recap pages, posting to friends or social networks.</li>
+<li>Seeing anyone else's year in review, and recaps of friends.</li>
+<li>Comparisons with other players, friends or the community: medians, shares of players, rankings.</li>
+<li>Slides, auto-advancing stories, music or video.</li>
+<li>Recaps for years before 2026, and custom date ranges.</li>
+<li>Steam's own Replay figures, and data from other stores (PlayStation, Xbox, Nintendo).</li>
+<li>Reminders or messages outside the app (email, push notifications) when the recap opens.</li>
+<li>Editing or curating a recap by hand, apart from picking a game of the year (2.12).</li>
+<li>Changes to the evening-length setting, which already exists.</li>
+<li>Genres and themes of the year. Continue? does not yet keep genres for library games; they can follow once the suggestions spec (032) adds them.</li></ul></div></div>
+<h2>Change Log</h2>
+<p><em>Dated amendments made after the spec was first written — typically by <code>/awos:spec</code> in Update Mode when a bug fix changed documented behavior. Each entry records the date, the source reference (bug id or fix description), and what behavior changed and why. Leave empty until the first amendment.</em></p>
+<footer>
+  This page is a <strong>review lens</strong> — the canonical, normative contract is <code>functional-spec.md</code> in this directory; approvals bind to it, and the technical detail behind the findings lives in <code>research-notes.md</code>.<br>
+  Generated 2026-12-07 from functional-spec.md (13a52347b942), status <em>Draft</em> — 74 criteria, 0 verified. Rendered by AWOS (/awos:spec).
+</footer>
+</main>
+<script>
+  function tab(i, el) {
+    document.querySelectorAll('.tabbar button').forEach(function (b, j) { b.classList.toggle('active', j === i); });
+    document.querySelectorAll('.tabpanel').forEach(function (p, j) { p.classList.toggle('active', j === i); });
+  }
+</script>
+</body>
+</html>
