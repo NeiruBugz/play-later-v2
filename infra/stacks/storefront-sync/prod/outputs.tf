@@ -23,6 +23,21 @@ output "year_review_close_queue_arn" {
   value       = module.pipeline.year_review_close_queue_arn
 }
 
+output "year_review_sweep_schedule_name" {
+  description = "EventBridge Scheduler schedule that sends the yearly sweep message (cron(0 14 1-3 1 ? *) UTC)"
+  value       = aws_scheduler_schedule.year_review_sweep.name
+}
+
+output "year_review_sweep_schedule_arn" {
+  description = "ARN of the year-review sweep schedule"
+  value       = aws_scheduler_schedule.year_review_sweep.arn
+}
+
+output "year_review_sweep_schedule_dlq_url" {
+  description = "DLQ URL for sweep invocations the Scheduler could not deliver to the close queue; check it is empty after Jan 1"
+  value       = module.year_review_sweep_schedule_dlq.queue_url
+}
+
 output "vercel_sqs_role_arn" {
   description = "Vercel env AWS_SYNC_ROLE_ARN"
   value       = aws_iam_role.vercel_sqs_send.arn

@@ -23,6 +23,7 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 - [Step 9: roll back](#step-9-roll-back)
 - [Adding the achievements worker (spec 033, slice 10)](#adding-the-achievements-worker-spec-033-slice-10)
 - [Adding the year-review close worker (spec 033, slice 8)](#adding-the-year-review-close-worker-spec-033-slice-8)
+- [Adding the year-review sweep schedule (spec 033, slice 8)](#adding-the-year-review-sweep-schedule-spec-033-slice-8)
 - [Secret rotation checklist](#secret-rotation-checklist)
 - [Troubleshooting](#troubleshooting)
 
@@ -45,6 +46,9 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 | Gather, enrich, achievements and year-review-close queues plus DLQs | SQS, `prod/` | `savepoint-prod-storefront-gather`, `savepoint-prod-storefront-enrich`, `savepoint-prod-storefront-achievements`, `savepoint-prod-storefront-year-review-close` (+ `-dlq`) |
 | Gather, enrich, achievements and year-review-close Lambdas | Lambda, `prod/` | `savepoint-prod-storefront-gather`, `savepoint-prod-storefront-enrich`, `savepoint-prod-storefront-achievements`, `savepoint-prod-storefront-year-review-close` (stub code until `deploy-lambdas` ships real code) |
 | Lambda secrets | SSM SecureString, `prod/` | `/savepoint/prod/storefront-sync/{POSTGRES_PRISMA_URL,IGDB_CLIENT_ID,IGDB_CLIENT_SECRET,STEAM_API_KEY}` |
+| Year-review sweep schedule | EventBridge Scheduler, `prod/` | `savepoint-prod-year-review-sweep` (`cron(0 14 1-3 1 ? *)` UTC, default schedule group) |
+| Sweep schedule DLQ | SQS, `prod/` | `savepoint-prod-storefront-year-review-sweep-schedule-dlq` |
+| Scheduler execution role | IAM, `prod/` | `savepoint-prod-year-review-sweep-scheduler` (`sqs:SendMessage` on the close queue and the schedule DLQ only) |
 | Vercel runtime role | IAM, `prod/` | `savepoint-prod-vercel-sqs-send` (`sqs:SendMessage` on the gather queue only) |
 | GitHub deploy role | IAM, `prod/` | `savepoint-prod-github-lambda-deploy` (`lambda:UpdateFunctionCode`, `GetFunction`, `GetFunctionConfiguration` on the four functions only) |
 
@@ -601,7 +605,7 @@ Rollback for just this worker: disable its event source mapping (Level 2 above, 
 
 ## Adding the year-review close worker (spec 033, slice 8)
 
-For a stack that is already applied (steps 1-8 done). The `prod/` root gains `savepoint-prod-storefront-year-review-close` (queue + DLQ with the same settings as the gather queue, Lambda with a 120 s timeout and 512 MB, 7-day log group, execution role, event source mapping with batch size 1, `maximum_concurrency = 2` and `ReportBatchItemFailures`). The Lambda sends to its own queue (one `close` message per eligible user, then the next `sweep` page), so its role has `sqs:SendMessage` on that queue and it gets the env var `YEAR_REVIEW_CLOSE_QUEUE_URL` set to the queue's own URL. It reuses the four existing SSM secrets (it reads `POSTGRES_PRISMA_URL`); no new parameter is created and the Vercel env does not change. Nothing triggers the queue yet: the EventBridge Scheduler that sends the yearly `sweep` message is a separate change.
+For a stack that is already applied (steps 1-8 done). The `prod/` root gains `savepoint-prod-storefront-year-review-close` (queue + DLQ with the same settings as the gather queue, Lambda with a 120 s timeout and 512 MB, 7-day log group, execution role, event source mapping with batch size 1, `maximum_concurrency = 2` and `ReportBatchItemFailures`). The Lambda sends to its own queue (one `close` message per eligible user, then the next `sweep` page), so its role has `sqs:SendMessage` on that queue and it gets the env var `YEAR_REVIEW_CLOSE_QUEUE_URL` set to the queue's own URL. It reuses the four existing SSM secrets (it reads `POSTGRES_PRISMA_URL`); no new parameter is created and the Vercel env does not change. Nothing triggers the queue until the EventBridge Scheduler schedule from the next section is applied.
 
 Order matters: apply, set the GitHub variable, only then merge the PR that carries the `deploy.yml` change. `deploy-lambdas` calls `update-function-code` on `vars.YEAR_REVIEW_CLOSE_FUNCTION`; unset, that call fails after the other three functions were already updated. The sweep must be live before 2027-01-01 14:00 UTC; close-on-read covers any gap.
 
@@ -651,6 +655,87 @@ aws sqs get-queue-attributes --queue-url "$(terraform output -json dead_letter_q
 Expect `Successful` with a `CodeSize` above the stub's and the DLQ at 0. A message in the DLQ is a `close` or `sweep` that failed three times: inspect it, fix, and re-drive; close-on-read still serves the recap meanwhile.
 
 Rollback for just this worker: disable its event source mapping (Level 2 above, stage `year-review-close`). Recaps are then closed on first read only.
+
+## Adding the year-review sweep schedule (spec 033, slice 8)
+
+For a stack that already has the year-review close worker applied (previous section). The `prod/` root gains:
+
+- `savepoint-prod-year-review-sweep`: an EventBridge Scheduler schedule in the `default` group, `cron(0 14 1-3 1 ? *)` in UTC, flexible time window off, retry policy of 5 attempts within 1 hour. It sends the static body `{"v":1,"kind":"sweep"}` to the close queue `savepoint-prod-storefront-year-review-close`. The Lambda derives the year as the current UTC year minus 1, so the Jan 1 14:00 UTC run closes the year that just ended and the Jan 2 and Jan 3 runs are idempotent catch-ups (close-on-read still covers any gap).
+- `savepoint-prod-storefront-year-review-sweep-schedule-dlq`: SQS standard queue (SSE-SQS, 14-day retention) that receives an event when Scheduler cannot deliver to the close queue after its retries.
+- `savepoint-prod-year-review-sweep-scheduler`: the execution role. Trust: `scheduler.amazonaws.com` with `aws:SourceAccount` = this account and `aws:SourceArn` = the `default` schedule group of this region. Permission: `sqs:SendMessage` on the close queue and on the schedule DLQ, nothing else. Scheduler writes to its DLQ with this same role, so the DLQ ARN is in the policy.
+
+No Lambda, queue or secret changes, no Vercel or GitHub changes. Apply this before 2027-01-01 14:00 UTC.
+
+1. Plan and read it:
+
+```bash
+cd infra/stacks/storefront-sync/prod
+terraform init -backend-config=backend.hcl
+terraform plan -out=plan.tfplan
+terraform show plan.tfplan | less
+```
+
+Expect only creates: the schedule, the DLQ queue, the execution role and its inline policy. Stop if anything is changed, destroyed or replaced.
+
+2. Apply the saved plan and check:
+
+```bash
+terraform apply plan.tfplan
+terraform output -raw year_review_sweep_schedule_name   # savepoint-prod-year-review-sweep
+terraform output -raw year_review_sweep_schedule_arn
+aws scheduler get-schedule --name "$(terraform output -raw year_review_sweep_schedule_name)" \
+  --query '{state:State,expr:ScheduleExpression,tz:ScheduleExpressionTimezone,window:FlexibleTimeWindow.Mode,input:Target.Input,target:Target.Arn,dlq:Target.DeadLetterConfig.Arn}' --output json
+```
+
+Expect `state` `ENABLED`, `expr` `cron(0 14 1-3 1 ? *)`, `tz` `UTC`, `window` `OFF`, `input` `{"v":1,"kind":"sweep"}`, `target` the close queue ARN, and `dlq` the schedule DLQ ARN.
+
+3. Test the queue and Lambda path with one manual sweep message (needs the close Lambda to be live with real code, see the previous section, step 4). This is the same body the schedule sends:
+
+```bash
+aws sqs send-message \
+  --queue-url "$(terraform output -raw year_review_close_queue_url)" \
+  --message-body '{"v":1,"kind":"sweep"}'
+```
+
+Before 2027-01-01 the sweep year is the current UTC year minus 1, that is 2025, which is before the first recap year, so the Lambda should enqueue no `close` messages. Check the Lambda ran and the queues are quiet:
+
+```bash
+aws logs tail "/aws/lambda/$(terraform output -raw year_review_close_function_name)" --since 10m
+for url in "$(terraform output -json dead_letter_queue_urls | jq -r '."year-review-close"')" "$(terraform output -raw year_review_sweep_schedule_dlq_url)"; do
+  aws sqs get-queue-attributes --queue-url "$url" \
+    --attribute-names ApproximateNumberOfMessages --query 'Attributes.ApproximateNumberOfMessages' --output text
+done
+```
+
+Expect a "Sweep page enqueued" log line with `enqueued: 0` and `0` in both DLQs. This test exercises the queue, the Lambda and its database access; it does not exercise the Scheduler role. The role is exercised only when the schedule fires, so step 4 is worth doing once.
+
+4. Optional: prove Scheduler can assume the role and deliver, without waiting for January. Create a one-time schedule that reuses the same role, target and DLQ (it deletes itself after it runs). Pick a time a few minutes ahead, in UTC:
+
+```bash
+RUN_AT=$(date -u -v+5M +%Y-%m-%dT%H:%M:%S)   # macOS; on Linux: date -u -d '+5 min' +%Y-%m-%dT%H:%M:%S
+aws scheduler create-schedule --name savepoint-prod-year-review-sweep-test \
+  --schedule-expression "at(${RUN_AT})" --schedule-expression-timezone UTC \
+  --flexible-time-window Mode=OFF --action-after-completion DELETE \
+  --target "$(jq -nc \
+    --arg arn "$(terraform output -raw year_review_close_queue_arn)" \
+    --arg role "$(aws iam get-role --role-name savepoint-prod-year-review-sweep-scheduler --query Role.Arn --output text)" \
+    --arg dlq "$(aws sqs get-queue-attributes --queue-url "$(terraform output -raw year_review_sweep_schedule_dlq_url)" --attribute-names QueueArn --query Attributes.QueueArn --output text)" \
+    '{Arn:$arn,RoleArn:$role,Input:"{\"v\":1,\"kind\":\"sweep\"}",DeadLetterConfig:{Arn:$dlq}}')"
+```
+
+After the time passes, repeat the log and DLQ check from step 3: a new "Sweep page enqueued" line means the role works; a message in the schedule DLQ carries `ERROR_CODE` and `ERROR_MESSAGE` that say why not. The test schedule is outside Terraform and removes itself; if it is still listed (`aws scheduler list-schedules`), delete it with `aws scheduler delete-schedule --name savepoint-prod-year-review-sweep-test`.
+
+5. After the real run (2027-01-01 14:00 UTC), confirm it fired and nothing is stuck:
+
+```bash
+aws logs tail "/aws/lambda/$(terraform output -raw year_review_close_function_name)" --since 2h | grep -E "Sweep page enqueued|Close"
+aws sqs get-queue-attributes --queue-url "$(terraform output -raw year_review_sweep_schedule_dlq_url)" \
+  --attribute-names ApproximateNumberOfMessages --query 'Attributes.ApproximateNumberOfMessages' --output text
+```
+
+Expect `enqueued` above 0 for the sweep (one `close` per eligible user) and `0` in the schedule DLQ. A message in the schedule DLQ means a sweep never reached the close queue; the Jan 2 and Jan 3 runs retry, and you can send the manual message from step 3 at any time (it is idempotent).
+
+Rollback for just this schedule: add `state = "DISABLED"` to `aws_scheduler_schedule.year_review_sweep` and apply (or revert the commit that added it and apply, which deletes the schedule, DLQ and role). Recaps are then closed on first read only. A disabled schedule must be set back to `ENABLED` before 2027-01-01 14:00 UTC.
 
 ## Secret rotation checklist
 

@@ -377,7 +377,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - Add the function to the `deploy-lambdas` job in `.github/workflows/deploy.yml`.
     - Run `fmt`, `init -backend=false` and `validate`; no apply.
     **[Agent: aws-infra]**
-  - [ ] Terraform for the EventBridge Scheduler in the same stack. The design is pre-approved by tech §2.6, so implement it and don't redesign the stack layout. Put any layout or alternative suggestions under "Needs a decision" only.
+  - [x] Terraform for the EventBridge Scheduler in the same stack. The design is pre-approved by tech §2.6, so implement it and don't redesign the stack layout. Put any layout or alternative suggestions under "Needs a decision" only.
     - `aws_scheduler_schedule` with `cron(0 14 1-3 1 ? *)`, timezone UTC, `flexible_time_window { mode = "OFF" }`, a retry policy and a DLQ.
     - Target: the `year-review-close-q` ARN with static input `{"v":1,"kind":"sweep"}`.
     - A dedicated execution role trusted by `scheduler.amazonaws.com` with an `aws:SourceAccount` condition, allowed only `sqs:SendMessage` on that queue.
