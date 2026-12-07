@@ -20,6 +20,23 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `model/recap-handle` - `recapHandle`, the address segment for a person.
 - `model/local-day` - `Intl` helpers that read a local calendar day in an IANA
   zone. No date library.
+- `api/load-year-facts.server` - `loadYearFacts({ userId, year, timeZone }, db = prisma)`
+  returns `YearFacts` (plays overlapping the year, Done items, notes and
+  sessions). Three raw queries in `Promise.all`; `db` may be a transaction
+  client so the close can read a consistent snapshot. Steam facts are not here.
+- `api/get-year-review.server` - `getYearReview({ viewerId, handle, year, timeZone, now? })`,
+  the owner gate. Returns `{ kind: "canonical", handle }` or
+  `{ kind: "ready", state, viewer, row }`; `row` never carries `content`.
+
+## Owner gate
+
+- The viewer is loaded by id; the handle is matched only against the viewer's
+  own `usernameNormalized` (case-insensitive) or `generatedHandle`. Another
+  person is never looked up by handle, so a foreign username, a foreign
+  generated handle, a made-up value and an UNAVAILABLE year are all one
+  `NotFoundError`.
+- The viewer's own generated handle while they have a username answers
+  `canonical` with the username.
 
 ## Invariants
 

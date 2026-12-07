@@ -60,7 +60,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - a Dec 15 signup (available); a Jan 1 signup (no recap for the year before);
       - Jan 1 in UTC−12 and UTC+14.
     **[Agent: tanstack-fullstack]**
-  - [ ] Create the entity reads (tech §2.3, §2.8):
+  - [x] Create the entity reads (tech §2.3, §2.8):
     - `api/load-year-facts.server.ts`, library and notes predicates only:
       - plays overlapping the year;
       - started;
