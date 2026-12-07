@@ -126,6 +126,7 @@ describe("spec 027 design reset", () => {
         "src/widgets/game-detail/ui/game-header/game-header.tsx",
         "src/widgets/landing-hero/ui/landing-hero/landing-hero.tsx",
         "src/widgets/up-next-shelf/ui/up-next-shelf/up-next-shelf.tsx",
+        "src/widgets/year-review-page/ui/continue-into-next-year/continue-into-next-year.tsx",
         "src/widgets/year-review-page/ui/highlights-section/highlights-section.tsx",
         "src/widgets/year-review-page/ui/month-by-month/month-by-month.tsx",
         "src/widgets/year-review-page/ui/month-section/month-section.tsx",

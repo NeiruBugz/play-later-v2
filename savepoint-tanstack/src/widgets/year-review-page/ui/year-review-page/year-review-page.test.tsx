@@ -85,6 +85,20 @@ const journeyYear = buildContent({
   },
 });
 
+const continuingYear = buildContent({
+  ...journeyYear,
+  games: {
+    ...journeyYear.games,
+    "lib:9": {
+      kind: "library",
+      title: "Death Stranding 2",
+      slug: "death-stranding-2",
+      tint: { hue: 230, chroma: 0.04 },
+    },
+  },
+  carried: { lead: "lib:9", playing: [], upNext: ["lib:1"] },
+});
+
 const OPEN_MESSAGE =
   "Nothing here yet for 2026. Your year in review fills in as you play.";
 
@@ -170,6 +184,48 @@ describe("YearReviewPage", () => {
     });
   });
 
+  describe("given a year with something carried into the next one", () => {
+    it("shows the closing section after the highlights and before the note on what's counted", () => {
+      render(<YearReviewPage content={continuingYear} isOpen />);
+      expect(elements.getH2s().map((h2) => h2.textContent)).toEqual([
+        "The year in numbers",
+        "The year, month by month",
+        "Highlights",
+        "Continue Death Stranding 2 in 2027?",
+        "What's counted",
+      ]);
+    });
+
+    it("asks the question while the recap is open", () => {
+      render(<YearReviewPage content={continuingYear} isOpen />);
+      expect(
+        screen.getByRole("link", {
+          name: "Continue Death Stranding 2 in 2027?",
+        })
+      ).toHaveAttribute("href", "/games/death-stranding-2");
+    });
+
+    it("says Carried into, with no question, once the recap is closed", () => {
+      render(<YearReviewPage content={continuingYear} isOpen={false} />);
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Carried into 2027" })
+      ).toBeVisible();
+      expect(screen.queryByText(/Continue Death Stranding 2/)).toBeNull();
+    });
+  });
+
+  describe("given nothing Playing and Up Next empty", () => {
+    it("leaves the closing section out", () => {
+      render(<YearReviewPage content={journeyYear} isOpen />);
+      expect(
+        screen.queryByRole("heading", { name: /^Continue .* in 2027\?$/ })
+      ).toBeNull();
+      expect(
+        screen.queryByRole("heading", { name: /^Carried into/ })
+      ).toBeNull();
+    });
+  });
+
   describe("given a year with no game that has time", () => {
     it("leaves the opening on the plain surface", () => {
       render(<YearReviewPage content={activeYear} isOpen />);
@@ -204,6 +260,28 @@ describe("YearReviewPage", () => {
       expect(elements.getH1()).toBeVisible();
       expect(elements.queryOpenMessage()).toBeVisible();
       expect(elements.queryNumbers()).toBeNull();
+      expect(elements.queryCounted()).toBeNull();
+    });
+  });
+
+  describe("given an open recap with no activity but a game Playing", () => {
+    it("shows the opening, the message and the closing section, and no note", () => {
+      render(
+        <YearReviewPage
+          content={buildContent({
+            games: continuingYear.games,
+            carried: { lead: "lib:9", playing: [], upNext: [] },
+          })}
+          isOpen
+        />
+      );
+      expect(elements.queryOpenMessage()).toBeVisible();
+      expect(
+        screen.getByRole("heading", {
+          level: 2,
+          name: "Continue Death Stranding 2 in 2027?",
+        })
+      ).toBeVisible();
       expect(elements.queryCounted()).toBeNull();
     });
   });

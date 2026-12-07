@@ -1,5 +1,6 @@
 import type { YearReviewContentV1 } from "@/entities/year-review";
 
+import { ContinueIntoNextYear } from "../continue-into-next-year";
 import { CountedNote } from "../counted-note";
 import { EmptyYear } from "../empty-year";
 import { HighlightsSection } from "../highlights-section";
@@ -18,13 +19,15 @@ function mostEveningsTint({ highlights, games }: YearReviewContentV1) {
 }
 
 export function YearReviewPage({ content, isOpen }: YearReviewPageProps) {
-  const { year, numbers, eveningMinutes, months, games, highlights } = content;
+  const { year, numbers, eveningMinutes, months, games, highlights, carried } =
+    content;
+  const showsYear = hasActivity(content);
 
   return (
     <div>
       <RecapOpening year={year} tint={mostEveningsTint(content)} />
       <div className="mx-auto flex max-w-[1080px] flex-col gap-12 px-5 pt-9 pb-12 md:gap-[4.5rem] md:px-8 md:pt-14 md:pb-[4.5rem]">
-        {hasActivity(content) ? (
+        {showsYear ? (
           <>
             <NumbersGrid numbers={numbers} eveningMinutes={eveningMinutes} />
             <MonthByMonth months={months} games={games} />
@@ -34,11 +37,17 @@ export function YearReviewPage({ content, isOpen }: YearReviewPageProps) {
               eveningMinutes={eveningMinutes}
               isOpen={isOpen}
             />
-            <CountedNote year={year} />
           </>
         ) : (
           <EmptyYear year={year} isOpen={isOpen} />
         )}
+        <ContinueIntoNextYear
+          carried={carried}
+          games={games}
+          year={year}
+          isOpen={isOpen}
+        />
+        {showsYear ? <CountedNote year={year} /> : null}
       </div>
     </div>
   );

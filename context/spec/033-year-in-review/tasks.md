@@ -200,7 +200,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - nothing Playing → Q leads and R follows;
       - both empty → omitted.
     **[Agent: tanstack-fullstack]**
-  - [ ] Build `ContinueIntoNextYear` (artboards `Main.dc.html` and `Desktop.dc.html`):
+  - [x] Build `ContinueIntoNextYear` (artboards `Main.dc.html` and `Desktop.dc.html`):
     - Open mode: the question panel on the lead's tint, linking to its game page.
     - Small cover links with "Playing" / "Up Next" captions, each with a hit box of at least 44 px.
     - A wide band on desktop.
