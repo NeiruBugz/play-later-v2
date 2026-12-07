@@ -493,7 +493,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     **[Agent: tanstack-fullstack]**
 
 - [ ] **Slice 12: Contrast and owner design review against the handoff**
-  - [ ] Extend `src/shared/ui/contrast.test.ts`:
+  - [x] Extend `src/shared/ui/contrast.test.ts`:
     - `foreground`, `muted-foreground` and `--tint-ink` on `--tint-wash` and `--tint-deep`;
     - at the chroma cap, across a hue sweep, in Light and Dark.
     - Any pair below AA moves that text onto `--tint-wash` or `foreground`; the test stays green.

@@ -229,47 +229,75 @@ describe.each(modes)("contrast in %s", (mode) => {
   );
 });
 
-const TINT_LIGHTNESS = {
-  light: { wash: 0.915, ink: 0.44 },
-  dark: { wash: 0.255, ink: 0.8 },
-} as const;
+const coverTintRule = css.slice(css.indexOf("@utility cover-tint"));
+const coverTintDarkRule = coverTintRule.slice(
+  coverTintRule.indexOf("&:is(.dark *)")
+);
+
+type TintSurface = "wash" | "deep";
+type TintText = "foreground" | "muted-foreground" | "ink";
+
+function tintLightness(mode: Mode, name: TintSurface | "ink") {
+  const rule = mode === "dark" ? coverTintDarkRule : coverTintRule;
+  const match = rule.match(new RegExp(`--tint-${name}:\\s*oklch\\(([\\d.]+)`));
+  if (!match) throw new Error(`--tint-${name} not found in ${mode}`);
+  return Number(match[1]);
+}
+
+const AA_TEXT_ON_TINT: [TintText, TintSurface][] = [
+  ["foreground", "wash"],
+  ["foreground", "deep"],
+  ["muted-foreground", "wash"],
+  ["ink", "wash"],
+  ["ink", "deep"],
+];
+const AA_LARGE_TEXT_ONLY_ON_TINT: [TintText, TintSurface][] = [
+  ["muted-foreground", "deep"],
+];
 const TITLE_CONTRAST_MAX_SPREAD = 0.5;
 const HUES = Array.from({ length: 360 }, (_, hue) => hue);
 
 describe.each(modes)("cover tint contrast in %s", (mode) => {
-  const lightness = TINT_LIGHTNESS[mode];
   const atCap = (level: number, hue: number) =>
     oklchToLinearRgb(`oklch(${level} ${COVER_TINT_CHROMA_CAP} ${hue})`);
   const worstAcrossHues = (measure: (hue: number) => number) =>
     Math.min(...HUES.map(measure));
-
-  it("body text holds 4.5:1 on the wash at every hue", () => {
-    expect(
-      worstAcrossHues((hue) =>
-        contrast(token(mode, "foreground"), atCap(lightness.wash, hue))
+  const worstContrast = (text: TintText, surface: TintSurface) =>
+    worstAcrossHues((hue) =>
+      contrast(
+        text === "ink"
+          ? atCap(tintLightness(mode, "ink"), hue)
+          : token(mode, text),
+        atCap(tintLightness(mode, surface), hue)
       )
-    ).toBeGreaterThanOrEqual(TEXT);
-  });
+    );
+  const wash = tintLightness(mode, "wash");
 
-  it("tint ink holds 4.5:1 on the wash at every hue", () => {
-    expect(
-      worstAcrossHues((hue) =>
-        contrast(atCap(lightness.ink, hue), atCap(lightness.wash, hue))
-      )
-    ).toBeGreaterThanOrEqual(TEXT);
-  });
+  it.each(AA_TEXT_ON_TINT)(
+    "%s text holds 4.5:1 on the %s at every hue",
+    (text, surface) => {
+      expect(worstContrast(text, surface)).toBeGreaterThanOrEqual(TEXT);
+    }
+  );
+
+  it.each(AA_LARGE_TEXT_ONLY_ON_TINT)(
+    "%s text holds 3:1 (large text only) on the %s at every hue",
+    (text, surface) => {
+      expect(worstContrast(text, surface)).toBeGreaterThanOrEqual(GRAPHIC);
+    }
+  );
 
   it("the primary button holds 4.5:1 against the wash at every hue", () => {
     expect(
       worstAcrossHues((hue) =>
-        contrast(token(mode, "primary"), atCap(lightness.wash, hue))
+        contrast(token(mode, "primary"), atCap(wash, hue))
       )
     ).toBeGreaterThanOrEqual(TEXT);
   });
 
   it("title contrast differs by at most 0.5 between any two hues", () => {
     const titleContrasts = HUES.map((hue) =>
-      contrast(token(mode, "foreground"), atCap(lightness.wash, hue))
+      contrast(token(mode, "foreground"), atCap(wash, hue))
     );
     expect(
       Math.max(...titleContrasts) - Math.min(...titleContrasts)
