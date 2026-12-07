@@ -16,13 +16,15 @@ export type ActivityEvent =
   | (ActivityEventBase & { kind: "done"; done: DoneFact })
   | (ActivityEventBase & { kind: "note"; note: NoteFact })
   | (ActivityEventBase & { kind: "steamPlayed" })
-  | (ActivityEventBase & { kind: "steamMinutes"; minutes: number });
+  | (ActivityEventBase & { kind: "steamMinutes"; minutes: number })
+  | (ActivityEventBase & { kind: "steamAchievements"; count: number });
 
 const KIND_RANK = {
   started: 0,
   note: 1,
   steamPlayed: 1,
   steamMinutes: 1,
+  steamAchievements: 1,
   done: 2,
 } as const;
 
@@ -98,7 +100,23 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
       minutes: counted.minutes,
     })
   );
-  return [...started, ...noted, ...steamPlayed, ...steamMinutes, ...done].sort(
+  const steamAchievements = facts.steam.achievements.map(
+    (unlocked): ActivityEvent => ({
+      kind: "steamAchievements",
+      gameKey: steamGameKey(unlocked),
+      localDay: unlocked.localDay,
+      localMonth: unlocked.localMonth,
+      count: unlocked.count,
+    })
+  );
+  return [
+    ...started,
+    ...noted,
+    ...steamPlayed,
+    ...steamMinutes,
+    ...steamAchievements,
+    ...done,
+  ].sort(
     (a, b) =>
       a.localDay.localeCompare(b.localDay) ||
       KIND_RANK[a.kind] - KIND_RANK[b.kind]

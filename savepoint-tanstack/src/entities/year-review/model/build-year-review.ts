@@ -61,6 +61,13 @@ function findBusiestMonth(
   return busiestMonth;
 }
 
+function countAchievements(facts: YearFacts): number {
+  return facts.steam.achievements.reduce(
+    (total, { count }) => total + count,
+    0
+  );
+}
+
 function buildNumbers(facts: YearFacts): YearReviewNumbers {
   const minutesByLocalMonth = minutesByMonth(facts);
   const minutesPlayed = [...minutesByLocalMonth.values()].reduce(
@@ -89,6 +96,7 @@ function buildNumbers(facts: YearFacts): YearReviewNumbers {
       facts.doneItems.map(({ libraryItemId }) => libraryItemId)
     ),
     notes: facts.notes.length,
+    achievements: countAchievements(facts),
     busiestMonth: findBusiestMonth(minutesByLocalMonth) ?? 0,
   };
   return Object.fromEntries(
@@ -100,7 +108,7 @@ function buildOffLibrarySteamGames(
   facts: YearFacts
 ): Record<string, YearReviewGame> {
   return Object.fromEntries(
-    [...facts.steam.played, ...facts.steam.minutes]
+    [...facts.steam.played, ...facts.steam.minutes, ...facts.steam.achievements]
       .filter(({ gameId }) => gameId === null)
       .map(({ appId }) => [
         steamGameKey({ appId, gameId: null }),
@@ -149,7 +157,7 @@ export function buildYearReview(
     eveningMinutes,
     isOpen: localYearOf(asOf, timeZone) === year,
     steamConnected: facts.steam.connected,
-    achievementsPrivate: false,
+    achievementsPrivate: facts.steam.achievementsPrivate,
     games: buildGames(facts),
     numbers: buildNumbers(facts),
     months: buildMonths(facts.plays, events, year),

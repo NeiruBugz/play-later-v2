@@ -14,6 +14,7 @@ type RowDraft = {
   sessionMinutes: number;
   steamMinutes: number;
   steamPlayed: boolean;
+  achievements: number;
   doneEnding: { ending: "FINISHED" | "LET_GO" | null } | undefined;
   notes: YearReviewMonthRow["notes"];
 };
@@ -26,6 +27,7 @@ function emptyDraft(): RowDraft {
     sessionMinutes: 0,
     steamMinutes: 0,
     steamPlayed: false,
+    achievements: 0,
     doneEnding: undefined,
     notes: [],
   };
@@ -50,6 +52,9 @@ function partsOf(draft: RowDraft, year: number): YearReviewRowPart[] {
       ? [{ type: "steamMinutes", minutes: draft.steamMinutes } as const]
       : []),
     ...(draft.steamPlayed ? [{ type: "steamPlayed" } as const] : []),
+    ...(draft.achievements > 0
+      ? [{ type: "achievements", count: draft.achievements } as const]
+      : []),
     ...(draft.doneEnding
       ? [{ type: "done", ending: draft.doneEnding.ending } as const]
       : []),
@@ -83,6 +88,8 @@ export function buildMonths(
       draft.steamPlayed = true;
     } else if (event.kind === "steamMinutes") {
       draft.steamMinutes += event.minutes;
+    } else if (event.kind === "steamAchievements") {
+      draft.achievements += event.count;
     } else {
       const { id, localDay, text, playedMinutes } = event.note;
       draft.notes.unshift({ id, localDay, text });

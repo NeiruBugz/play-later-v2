@@ -7,6 +7,7 @@ import type {
   GameFact,
   NoteFact,
   PlayFact,
+  SteamAchievementsFact,
   SteamFacts,
   SteamMinutesFact,
   SteamPlayedFact,
@@ -38,6 +39,8 @@ function steamFacts(partial: Partial<SteamFacts> = {}): SteamFacts {
     connected: false,
     played: [],
     minutes: [],
+    achievements: [],
+    achievementsPrivate: false,
     offLibraryTitles: {},
     ...partial,
   };
@@ -69,6 +72,22 @@ function steamMinutes(
     localMonth: month,
     localDay: monthDay(month)!,
     minutes,
+    ...overrides,
+  };
+}
+
+function steamAchievements(
+  appId: string,
+  month: number,
+  count: number,
+  overrides: Partial<SteamAchievementsFact> = {}
+): SteamAchievementsFact {
+  return {
+    appId,
+    gameId: null,
+    localMonth: month,
+    localDay: monthDay(month)!,
+    count,
     ...overrides,
   };
 }
@@ -1250,7 +1269,7 @@ describe("buildYearReview: Steam", () => {
 
     it("carries no Steam part and no Steam game", () => {
       expect(JSON.stringify(content)).not.toMatch(
-        /steamMinutes|steamPlayed|"kind":"steam"/
+        /steamMinutes|steamPlayed|"type":"achievements"|"achievements":|"kind":"steam"/
       );
     });
   });
@@ -1267,5 +1286,189 @@ describe("buildYearReview: Steam", () => {
     );
 
     expect(yearReviewContentSchema.parse(content)).toEqual(content);
+  });
+});
+
+describe("buildYearReview: Steam achievements", () => {
+  const connected = (partial: Partial<SteamFacts>) =>
+    steamFacts({ connected: true, ...partial });
+
+  describe("given 5 achievements unlocked in a library game on June 10", () => {
+    const content = build(
+      facts({
+        steam: connected({
+          achievements: [
+            steamAchievements("730", 6, 5, {
+              gameId: "g-1",
+              localDay: "2026-06-10",
+            }),
+          ],
+        }),
+        games: { "g-1": gameFact("Library Shooter") },
+      })
+    );
+
+    it('shows "5 achievements" under June on the library row', () => {
+      expect(rowOf(content, 6, "lib:g-1")?.parts).toEqual([
+        { type: "achievements", count: 5 },
+      ]);
+    });
+
+    it("counts them in the numbers", () => {
+      expect(content.numbers.achievements).toBe(5);
+    });
+
+    it("reads the label as the spec's figure", () => {
+      const labels = buildNumberLabels(content);
+
+      expect(labels.achievements).toEqual({
+        value: "5",
+        label: "achievements on Steam",
+      });
+    });
+
+    it("does not count the game as played or add time", () => {
+      expect(content.numbers.gamesPlayed).toBeUndefined();
+      expect(content.numbers.minutesPlayed).toBeUndefined();
+    });
+
+    it("is not private", () => {
+      expect(content.achievementsPrivate).toBe(false);
+    });
+  });
+
+  describe("given achievements on several days and games", () => {
+    it("adds the days of one month on one row and every game to the figure", () => {
+      const content = build(
+        facts({
+          steam: connected({
+            achievements: [
+              steamAchievements("730", 6, 2, { localDay: "2026-06-02" }),
+              steamAchievements("730", 6, 3, { localDay: "2026-06-20" }),
+              steamAchievements("440", 7, 4),
+            ],
+            offLibraryTitles: { "730": "Shooter", "440": "Hats" },
+          }),
+        })
+      );
+
+      expect(rowOf(content, 6, "steam:730")?.parts).toEqual([
+        { type: "achievements", count: 5 },
+      ]);
+      expect(content.numbers.achievements).toBe(9);
+    });
+  });
+
+  describe("given one achievement", () => {
+    it('reads "1" over "achievement on Steam"', () => {
+      const content = build(
+        facts({
+          steam: connected({
+            achievements: [steamAchievements("730", 6, 1)],
+            offLibraryTitles: { "730": "Shooter" },
+          }),
+        })
+      );
+
+      expect(buildNumberLabels(content).achievements).toEqual({
+        value: "1",
+        label: "achievement on Steam",
+      });
+    });
+  });
+
+  describe("given a game with Steam hours, play and achievements in one month", () => {
+    it("lists the parts in spec order, achievements before done", () => {
+      const content = build(
+        facts({
+          doneItems: [done("li-1", { gameId: "g-1", localMonth: 3 })],
+          plays: [play("li-1", { gameId: "g-1", startedLocalMonth: 3 })],
+          notes: [session("n1", 60, 3, "g-1")],
+          steam: connected({
+            played: [steamPlayed("730", 3, { gameId: "g-1" })],
+            minutes: [steamMinutes("730", 3, 120, { gameId: "g-1" })],
+            achievements: [steamAchievements("730", 3, 2, { gameId: "g-1" })],
+          }),
+          games: { "g-1": gameFact("A") },
+        })
+      );
+
+      expect(rowOf(content, 3, "lib:g-1")?.parts).toEqual([
+        { type: "started" },
+        { type: "sessions", count: 1, minutes: 60 },
+        { type: "steamMinutes", minutes: 120 },
+        { type: "steamPlayed" },
+        { type: "achievements", count: 2 },
+        { type: "done", ending: null },
+      ]);
+    });
+  });
+
+  describe("given an off-library game with only achievements", () => {
+    const content = build(
+      facts({
+        steam: connected({
+          achievements: [steamAchievements("999", 9, 2)],
+          offLibraryTitles: { "999": "Off Library Game" },
+        }),
+      })
+    );
+
+    it('lists it under September as an "on Steam" game with its Steam name', () => {
+      expect(content.games["steam:999"]).toEqual({
+        kind: "steam",
+        title: "Off Library Game",
+        tint: null,
+      });
+      expect(rowOf(content, 9, "steam:999")?.parts).toEqual([
+        { type: "achievements", count: 2 },
+      ]);
+    });
+
+    it("counts the figure but not games played", () => {
+      expect(content.numbers.achievements).toBe(2);
+      expect(content.numbers.gamesPlayed).toBeUndefined();
+    });
+
+    it("produces content the schema accepts", () => {
+      expect(yearReviewContentSchema.parse(content)).toEqual(content);
+    });
+  });
+
+  describe("given an achievement is the earliest and the latest activity", () => {
+    it("names those games as first and last (an achievement is activity)", () => {
+      const content = build(
+        facts({
+          notes: [session("n1", 60, 6, "g-1")],
+          steam: connected({
+            achievements: [
+              steamAchievements("1", 1, 1, { localDay: "2026-01-02" }),
+              steamAchievements("2", 11, 1, { localDay: "2026-11-18" }),
+            ],
+            offLibraryTitles: { "1": "First", "2": "Last" },
+          }),
+          games: { "g-1": gameFact("A") },
+        })
+      );
+
+      expect(content.highlights).toMatchObject({
+        first: "steam:1",
+        last: "steam:2",
+      });
+    });
+  });
+
+  describe("given achievements were private at the latest sync of the year", () => {
+    const content = build(
+      facts({
+        steam: connected({ achievementsPrivate: true }),
+      })
+    );
+
+    it("flags it and carries no achievements figure", () => {
+      expect(content.achievementsPrivate).toBe(true);
+      expect(content.numbers.achievements).toBeUndefined();
+      expect(buildNumberLabels(content).achievements).toBeUndefined();
+    });
   });
 });

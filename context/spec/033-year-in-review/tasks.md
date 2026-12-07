@@ -459,7 +459,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - unit tests for the response schema and chunk selection;
       - worker integration tests with `GetPlayerAchievements` stubs: ok, no-stats, private, 429; idempotent re-run; ImportJob completion unaffected.
     **[Agent: aws-lambda-backend]**
-  - [ ] Add the achievement facts and builder parts:
+  - [x] Add the achievement facts and builder parts:
     - Unlocks with `unlockedAt` in the year and `createdAt < Ye`.
     - "N achievements" per month.
     - The numbers figure "N achievements on Steam".

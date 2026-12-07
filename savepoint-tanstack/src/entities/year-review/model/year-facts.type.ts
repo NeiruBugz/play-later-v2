@@ -62,10 +62,18 @@ export type SteamMinutesFact = SteamGameRef & {
   minutes: number;
 };
 
+export type SteamAchievementsFact = SteamGameRef & {
+  localMonth: number;
+  localDay: string;
+  count: number;
+};
+
 export type SteamFacts = {
   connected: boolean;
   played: SteamPlayedFact[];
   minutes: SteamMinutesFact[];
+  achievements: SteamAchievementsFact[];
+  achievementsPrivate: boolean;
   offLibraryTitles: Record<string, string>;
 };
 

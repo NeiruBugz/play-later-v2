@@ -20,6 +20,7 @@ describe("buildNumberLabels", () => {
         started: 9,
         done: 7,
         notes: 23,
+        achievements: 41,
         busiestMonth: 3,
       },
     });
@@ -31,6 +32,7 @@ describe("buildNumberLabels", () => {
         started: { value: "9", label: "started" },
         done: { value: "7", label: "done" },
         notes: { value: "23", label: "notes" },
+        achievements: { value: "41", label: "achievements on Steam" },
         busiestMonth: { value: "March", label: "Busiest month" },
       });
     });
@@ -40,6 +42,9 @@ describe("buildNumberLabels", () => {
       expect(readAsSpecLabel(labels.started!)).toBe("9 started");
       expect(readAsSpecLabel(labels.done!)).toBe("7 done");
       expect(readAsSpecLabel(labels.notes!)).toBe("23 notes");
+      expect(readAsSpecLabel(labels.achievements!)).toBe(
+        "41 achievements on Steam"
+      );
       expect(readAsSpecLabel(labels.timePlayed!, " · ")).toBe(
         "62 h · About 35 evenings"
       );
@@ -54,6 +59,17 @@ describe("buildNumberLabels", () => {
           numbers: { gamesPlayed: 0, minutesPlayed: 0, done: 1 },
         })
       ).toEqual({ done: { value: "1", label: "done" } });
+    });
+  });
+
+  describe("given one achievement", () => {
+    it("reads the singular", () => {
+      expect(
+        buildNumberLabels({
+          eveningMinutes: EVENING_MINUTES,
+          numbers: { achievements: 1 },
+        }).achievements
+      ).toEqual({ value: "1", label: "achievement on Steam" });
     });
   });
 });

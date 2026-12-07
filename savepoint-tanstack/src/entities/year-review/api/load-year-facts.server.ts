@@ -10,6 +10,7 @@ import type {
   GameFact,
   NoteFact,
   PlayFact,
+  SteamAchievementsFact,
   SteamFacts,
   SteamMinutesFact,
   SteamPlayedFact,
@@ -59,6 +60,7 @@ function collectGameIds(
     ...upNext,
     ...steam.played,
     ...steam.minutes,
+    ...steam.achievements,
   ]) {
     if (gameId !== null) ids.add(gameId);
   }
@@ -245,6 +247,7 @@ function loadNotes(
 
 type SteamPlayedRow = Omit<SteamPlayedFact, "gameId">;
 type SteamMinutesRow = Omit<SteamMinutesFact, "gameId">;
+type SteamAchievementsRow = Omit<SteamAchievementsFact, "gameId">;
 
 type SteamGameRow = {
   appId: string;
@@ -268,16 +271,26 @@ async function loadSteam(
       connected: false,
       played: [],
       minutes: [],
+      achievements: [],
+      achievementsPrivate: false,
       offLibraryTitles: {},
     };
   }
 
-  const [playedRows, minutesRows] = await Promise.all([
-    loadSteamPlayed(db, userId, year, zone),
-    loadSteamMinutes(db, userId, year, zone),
-  ]);
+  const [playedRows, minutesRows, unlockRows, achievementsPrivate] =
+    await Promise.all([
+      loadSteamPlayed(db, userId, year, zone),
+      loadSteamMinutes(db, userId, year, zone),
+      loadSteamAchievements(db, userId, year, zone),
+      loadAchievementsPrivate(db, userId, year, zone),
+    ]);
+  const achievementsRows = achievementsPrivate ? [] : unlockRows;
   const appIds = [
-    ...new Set([...playedRows, ...minutesRows].map(({ appId }) => appId)),
+    ...new Set(
+      [...playedRows, ...minutesRows, ...achievementsRows].map(
+        ({ appId }) => appId
+      )
+    ),
   ];
   const gamesByAppId = await loadSteamGames(db, userId, appIds);
   const withLibraryGame = <Row extends { appId: string }>(row: Row) => ({
@@ -293,6 +306,8 @@ async function loadSteam(
     connected: true,
     played: playedRows.map(withLibraryGame),
     minutes: minutesRows.map(withLibraryGame),
+    achievements: achievementsRows.map(withLibraryGame),
+    achievementsPrivate,
     offLibraryTitles,
   };
 }
@@ -348,6 +363,59 @@ function loadSteamMinutes(
     GROUP BY "appId", "localMonth", "localDay"
     ORDER BY "localDay", "appId"
   `;
+}
+
+function loadSteamAchievements(
+  db: YearFactsDb,
+  userId: string,
+  year: number,
+  zone: string
+): Promise<SteamAchievementsRow[]> {
+  return db.$queryRaw<SteamAchievementsRow[]>`
+    WITH bounds AS (
+      SELECT
+        make_timestamptz(${year}::int, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_start,
+        make_timestamptz(${year}::int + 1, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_end
+    )
+    SELECT
+      u."storefrontGameId" AS "appId",
+      EXTRACT(MONTH FROM (u."unlockedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text)::int AS "localMonth",
+      to_char((u."unlockedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${zone}::text, 'YYYY-MM-DD') AS "localDay",
+      COUNT(*)::int AS "count"
+    FROM "SteamAchievementUnlock" u
+    CROSS JOIN bounds
+    WHERE u."userId" = ${userId}
+      AND u."unlockedAt" >= bounds.year_start
+      AND u."unlockedAt" < bounds.year_end
+      AND u."createdAt" < bounds.year_end
+    GROUP BY "appId", "localMonth", "localDay"
+    ORDER BY "localDay", "appId"
+  `;
+}
+
+async function loadAchievementsPrivate(
+  db: YearFactsDb,
+  userId: string,
+  year: number,
+  zone: string
+): Promise<boolean> {
+  const [latestJob] = await db.$queryRaw<{ readable: boolean | null }[]>`
+    WITH bounds AS (
+      SELECT
+        make_timestamptz(${year}::int, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_start,
+        make_timestamptz(${year}::int + 1, 1, 1, 0, 0, 0, ${zone}::text) AT TIME ZONE 'UTC' AS year_end
+    )
+    SELECT j."achievementsReadable" AS "readable"
+    FROM "ImportJob" j
+    CROSS JOIN bounds
+    WHERE j."userId" = ${userId}
+      AND j."storefront" = 'STEAM'::"Storefront"
+      AND j."createdAt" >= bounds.year_start
+      AND j."createdAt" < bounds.year_end
+    ORDER BY j."createdAt" DESC, j."id" DESC
+    LIMIT 1
+  `;
+  return latestJob?.readable === false;
 }
 
 async function loadSteamGames(

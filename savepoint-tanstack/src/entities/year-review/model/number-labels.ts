@@ -32,6 +32,7 @@ export type YearReviewNumberLabels = {
   started?: NumberLabel;
   done?: NumberLabel;
   notes?: NumberLabel;
+  achievements?: NumberLabel;
   busiestMonth?: NumberLabel;
 };
 
@@ -42,8 +43,15 @@ export function buildNumberLabels({
   YearReviewContentV1,
   "numbers" | "eveningMinutes"
 >): YearReviewNumberLabels {
-  const { gamesPlayed, minutesPlayed, started, done, notes, busiestMonth } =
-    numbers;
+  const {
+    gamesPlayed,
+    minutesPlayed,
+    started,
+    done,
+    notes,
+    achievements,
+    busiestMonth,
+  } = numbers;
   return {
     ...(gamesPlayed && {
       gamesPlayed: {
@@ -61,6 +69,12 @@ export function buildNumberLabels({
     ...(done && { done: { value: `${done}`, label: "done" } }),
     ...(notes && {
       notes: { value: `${notes}`, label: pluralize(notes, "note") },
+    }),
+    ...(achievements && {
+      achievements: {
+        value: `${achievements}`,
+        label: `${pluralize(achievements, "achievement")} on Steam`,
+      },
     }),
     ...(busiestMonth && {
       busiestMonth: {

@@ -20,18 +20,19 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `model/build-year-review` - `buildYearReview(facts, options)`, pure. Copies
   `facts.games` into content `games` under `lib:<gameId>` (a null cover becomes
   an absent `coverImageId`; a full IGDB URL passes through unchanged).
-- `YearFacts.steam = { connected, played, minutes, offLibraryTitles }`.
+- `YearFacts.steam = { connected, played, minutes, achievements, achievementsPrivate, offLibraryTitles }`.
   Library-merged rows key as `lib:<gameId>`, off-library rows as `steam:<appid>`
   (`kind: "steam"`, no slug, no cover, null tint). Steam events are activity
   events: they feed first/last, month rows, Most evenings, busiest month, time
-  played and games played.
+  played and games played. Achievements are activity events (first/last, month
+  rows) but not games played, time played or Most evenings minutes.
 - `model/activity-events` - `collectActivityEvents(facts)`: started (play begun
   in the year), note (with a game), done (latest per library item), sorted by
   `localDay`, then started < note < done, then input order. Carry-over is NOT an
   event. Source of `first`/`last` and of month row order.
 - `model/build-months` - `buildMonths(plays, events, year)`: parts in order
   carriedFrom(year-1, January only), started, sessions (notes with
-  `playedMinutes > 0`), done(ending) in the Done month only. Notes newest first.
+  `playedMinutes > 0`), steamMinutes, steamPlayed, achievements, done(ending) in the Done month only. Notes newest first.
   Months with no activity are absent.
 - `model/build-highlights` - first/last from the event order; `mostEvenings` via
   `rankMostEvenings`; `stayedNotes` = newest 3 `STAYED` notes with a game.
@@ -56,7 +57,7 @@ facts into one content shape, shared by the live (open) view and the frozen
   chroma is null) for every distinct game id in those facts, keyed by `gameId`.
   Four raw queries (plays, Done, notes, Continue) in `Promise.all`, then one `id = ANY(...)` games query (none
   when there are no ids); `db` may be a transaction client so the close can read
-  a consistent snapshot. Steam: `loadSteam` reads `user.steamId64` (connected flag; disconnected means empty facts), `SteamLastPlayed` (`playedAt` in the year AND `createdAt < Ye`, distinct appid + day) and `SteamPlaytimeDelta` (`recordedAt` in the year, summed per appid + local day), merged through live `ImportedGame` (appid → library `gameId` when a `LibraryItem` exists, else `offLibraryTitles[appId]` = `ImportedGame.name`).
+  a consistent snapshot. Steam: `loadSteam` reads `user.steamId64` (connected flag; disconnected means empty facts), `SteamLastPlayed` (`playedAt` in the year AND `createdAt < Ye`, distinct appid + day) and `SteamPlaytimeDelta` (`recordedAt` in the year, summed per appid + local day), merged through live `ImportedGame` (appid → library `gameId` when a `LibraryItem` exists, else `offLibraryTitles[appId]` = `ImportedGame.name`). `SteamAchievementUnlock` (`unlockedAt` in the year AND `createdAt < Ye`, summed per appid + local day). `achievementsPrivate` is true iff the user's latest STEAM `ImportJob` created in the local year has `achievementsReadable = false`; when true, `achievements` is `[]`.
 - `api/get-year-review.server` - `getYearReview({ viewerId, handle, year, timeZone, now? })`,
   the owner gate. Returns `{ kind: "canonical", handle }` or
   `{ kind: "ready", state, viewer, row }`; `row` never carries `content`.
@@ -107,7 +108,7 @@ facts into one content shape, shared by the live (open) view and the frozen
 - Games added to the library are never counted.
 - Busiest month ties go to the earlier month.
 - Steam shows only while `steamId64` is set (open recap); a closed recap keeps
-  the frozen content. A last-played date recorded after `Ye` is in no year.
+  the frozen content. A last-played date or an achievement unlock recorded after `Ye` is in no year.
 - Nothing but the single close CAS statement writes `status`, `closedAt` and
   `content` (FOOT-GUNS #13).
 - Playing and Up Next order comes from the shared `orderContinueGames`

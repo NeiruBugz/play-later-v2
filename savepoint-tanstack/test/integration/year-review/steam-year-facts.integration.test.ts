@@ -19,7 +19,9 @@ import { buildYearReview } from "@/entities/year-review/model/build-year-review"
 import {
   createGame,
   createImportedGame,
+  createImportJob,
   createLibraryItem,
+  createSteamAchievementUnlock,
   createSteamLastPlayed,
   createSteamPlaytimeDelta,
   createUser,
@@ -442,6 +444,8 @@ describe("Steam facts: connected only", () => {
       connected: false,
       played: [],
       minutes: [],
+      achievements: [],
+      achievementsPrivate: false,
       offLibraryTitles: {},
     });
     expect(content.steamConnected).toBe(false);
@@ -458,6 +462,285 @@ describe("Steam facts: connected only", () => {
     const facts = await loadFacts(user.id);
 
     expect(facts.steam.connected).toBe(false);
+  });
+});
+
+describe("Steam facts: achievements", () => {
+  const SYNC_AT = new Date("2026-11-01T10:00:00.000Z");
+
+  async function unlock(
+    userId: string,
+    appId: string,
+    unlockedAt: string,
+    createdAt = "2026-11-01T10:00:00.000Z"
+  ) {
+    await createSteamAchievementUnlock(db.prisma, {
+      userId,
+      storefrontGameId: appId,
+      unlockedAt: new Date(unlockedAt),
+      createdAt: new Date(createdAt),
+    });
+  }
+
+  it("shows 5 achievements unlocked on June 10 under June on the library game, and in the numbers", async () => {
+    const user = await createConnectedUser();
+    const game = await createLibrarySteamGame(user.id, "6001");
+    for (const hour of ["09", "10", "11", "12", "13"]) {
+      await unlock(user.id, "6001", `2026-06-10T${hour}:00:00.000Z`);
+    }
+    await createImportJob(db.prisma, {
+      userId: user.id,
+      status: "FINISHED",
+      createdAt: SYNC_AT,
+      achievementsReadable: null,
+    });
+
+    const facts = await loadFacts(user.id);
+    const content = buildAsOpen(facts);
+
+    expect(facts.steam.achievements).toEqual([
+      {
+        appId: "6001",
+        gameId: game.id,
+        localMonth: 6,
+        localDay: "2026-06-10",
+        count: 5,
+      },
+    ]);
+    expect(facts.steam.achievementsPrivate).toBe(false);
+    expect(content.months.find(({ month }) => month === 6)?.rows).toEqual([
+      {
+        gameKey: `lib:${game.id}`,
+        parts: [{ type: "achievements", count: 5 }],
+        notes: [],
+      },
+    ]);
+    expect(content.numbers.achievements).toBe(5);
+    expect(content.achievementsPrivate).toBe(false);
+  });
+
+  it("lists an off-library game with achievements as an on-Steam game with its Steam name", async () => {
+    const user = await createConnectedUser();
+    await createImportedGame(db.prisma, {
+      userId: user.id,
+      storefrontGameId: "6002",
+      name: "Off Library Achiever",
+    });
+    await unlock(user.id, "6002", "2026-09-05T12:00:00.000Z");
+
+    const content = buildAsOpen(await loadFacts(user.id));
+
+    expect(content.games["steam:6002"]).toEqual({
+      kind: "steam",
+      title: "Off Library Achiever",
+      tint: null,
+    });
+    expect(content.months.find(({ month }) => month === 9)?.rows).toEqual([
+      {
+        gameKey: "steam:6002",
+        parts: [{ type: "achievements", count: 1 }],
+        notes: [],
+      },
+    ]);
+  });
+
+  it("buckets by local day and leaves out other years and other people", async () => {
+    const user = await createConnectedUser();
+    const stranger = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6003");
+    await unlock(user.id, "6003", "2026-04-01T03:30:00.000Z");
+    await unlock(user.id, "6003", "2027-01-03T10:00:00.000Z");
+    await unlock(user.id, "6003", "2025-12-31T10:00:00.000Z");
+    await unlock(stranger.id, "6003", "2026-04-01T03:30:00.000Z");
+
+    const facts = await loadFacts(user.id, "America/New_York");
+
+    expect(facts.steam.achievements).toEqual([
+      expect.objectContaining({
+        localMonth: 3,
+        localDay: "2026-03-31",
+        count: 1,
+      }),
+    ]);
+  });
+
+  it("drops the figure and sets the private flag when game details were private at the latest sync of the year", async () => {
+    const user = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6004");
+    await unlock(user.id, "6004", "2026-06-10T12:00:00.000Z");
+    await createImportJob(db.prisma, {
+      userId: user.id,
+      status: "FINISHED",
+      createdAt: SYNC_AT,
+      achievementsReadable: false,
+    });
+
+    const facts = await loadFacts(user.id);
+    const content = buildAsOpen(facts);
+
+    expect(facts.steam.achievementsPrivate).toBe(true);
+    expect(content.achievementsPrivate).toBe(true);
+    expect(content.numbers.achievements).toBeUndefined();
+    expect(content.months).toEqual([]);
+  });
+
+  it("is no longer private when a later sync of the year was readable", async () => {
+    const user = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6005");
+    await unlock(user.id, "6005", "2026-06-10T12:00:00.000Z");
+    await createImportJob(db.prisma, {
+      userId: user.id,
+      status: "FINISHED",
+      createdAt: SYNC_AT,
+      achievementsReadable: false,
+    });
+    await createImportJob(db.prisma, {
+      userId: user.id,
+      status: "FINISHED",
+      createdAt: new Date("2026-12-01T10:00:00.000Z"),
+      achievementsReadable: null,
+    });
+
+    const facts = await loadFacts(user.id);
+
+    expect(facts.steam.achievementsPrivate).toBe(false);
+    expect(facts.steam.achievements).toHaveLength(1);
+  });
+
+  it("ignores a private sync of another year, another storefront or another person", async () => {
+    const user = await createConnectedUser();
+    const stranger = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6006");
+    await unlock(user.id, "6006", "2026-06-10T12:00:00.000Z");
+    await createImportJob(db.prisma, {
+      userId: user.id,
+      status: "FINISHED",
+      createdAt: new Date("2027-01-04T10:00:00.000Z"),
+      achievementsReadable: false,
+    });
+    await createImportJob(db.prisma, {
+      userId: user.id,
+      status: "FINISHED",
+      storefront: "XBOX",
+      createdAt: SYNC_AT,
+      achievementsReadable: false,
+    });
+    await createImportJob(db.prisma, {
+      userId: stranger.id,
+      status: "FINISHED",
+      createdAt: SYNC_AT,
+      achievementsReadable: false,
+    });
+
+    const facts = await loadFacts(user.id);
+
+    expect(facts.steam.achievementsPrivate).toBe(false);
+    expect(facts.steam.achievements).toHaveLength(1);
+  });
+
+  it("leaves out an unlock recorded only after the year ended, in this year and every other", async () => {
+    const user = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6007");
+    await unlock(
+      user.id,
+      "6007",
+      "2026-12-30T19:00:00.000Z",
+      "2027-01-03T10:00:00.000Z"
+    );
+
+    const facts2026 = await loadFacts(user.id);
+    const facts2027 = await loadFacts(user.id, "UTC", 2027);
+
+    expect(facts2026.steam.achievements).toEqual([]);
+    expect(facts2027.steam.achievements).toEqual([]);
+  });
+
+  it("keeps a December 30 unlock recorded before year end and leaves out one first synced on January 3 from the closed 2026 recap", async () => {
+    const user = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6008");
+    await unlock(
+      user.id,
+      "6008",
+      "2026-12-30T19:00:00.000Z",
+      "2027-01-03T10:00:00.000Z"
+    );
+    await unlock(
+      user.id,
+      "6008",
+      "2026-06-10T19:00:00.000Z",
+      "2026-11-01T10:00:00.000Z"
+    );
+
+    await closeYearReview({
+      userId: user.id,
+      year: YEAR,
+      source: "SCHEDULED",
+      now: JANUARY_10_2027,
+    });
+    const closed = await readClosedYearReview(user.id, YEAR);
+
+    expect(closed?.content.numbers.achievements).toBe(1);
+    expect(
+      closed?.content.months.find(({ month }) => month === 12)
+    ).toBeUndefined();
+  });
+
+  it("keeps the frozen achievements after Steam is disconnected", async () => {
+    const user = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6009");
+    await unlock(user.id, "6009", "2026-06-10T12:00:00.000Z");
+    await closeYearReview({
+      userId: user.id,
+      year: YEAR,
+      source: "SCHEDULED",
+      now: JANUARY_10_2027,
+    });
+
+    await db.prisma.user.update({
+      where: { id: user.id },
+      data: { steamId64: null },
+    });
+    const closed = await readClosedYearReview(user.id, YEAR);
+
+    expect(closed?.content.numbers.achievements).toBe(1);
+  });
+
+  it("shows no achievements once Steam is disconnected in the open recap", async () => {
+    const user = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6010");
+    await unlock(user.id, "6010", "2026-06-10T12:00:00.000Z");
+    await db.prisma.user.update({
+      where: { id: user.id },
+      data: { steamId64: null },
+    });
+
+    const content = buildAsOpen(await loadFacts(user.id));
+
+    expect(content.numbers.achievements).toBeUndefined();
+    expect(content.achievementsPrivate).toBe(false);
+  });
+
+  it("closes a private year with the flag frozen and no figure", async () => {
+    const user = await createConnectedUser();
+    await createLibrarySteamGame(user.id, "6011");
+    await unlock(user.id, "6011", "2026-06-10T12:00:00.000Z");
+    await createImportJob(db.prisma, {
+      userId: user.id,
+      status: "FINISHED",
+      createdAt: SYNC_AT,
+      achievementsReadable: false,
+    });
+    await closeYearReview({
+      userId: user.id,
+      year: YEAR,
+      source: "SCHEDULED",
+      now: JANUARY_10_2027,
+    });
+
+    const closed = await readClosedYearReview(user.id, YEAR);
+
+    expect(closed?.content.achievementsPrivate).toBe(true);
+    expect(closed?.content.numbers.achievements).toBeUndefined();
   });
 });
 
