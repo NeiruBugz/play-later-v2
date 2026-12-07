@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { LibraryStats } from "@/entities/library-item/api/get-library-stats.server";
 import type { Profile } from "@/entities/profile/model/types";
+import type { YearReviewProfileEntry } from "@/entities/year-review";
 
 export type ProfileOverviewProps = {
   profile: Profile;
@@ -51,4 +52,9 @@ export type ProfileOverviewProps = {
    * tab on public profiles.
    */
   hideActivityTab?: boolean;
+  /**
+   * The owner's listed recap years and recap handle. Only rendered together
+   * with `isOwnProfile`; the route passes it for the owner and nothing else.
+   */
+  yearReview?: YearReviewProfileEntry | null;
 };

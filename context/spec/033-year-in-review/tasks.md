@@ -233,7 +233,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - "Jan 2, 2027, never opened" still lists 2026 (pinned `now`);
       - Profile and Activity reads never load `content`.
     **[Agent: tanstack-fullstack]**
-  - [ ] Build the entry UI (artboard `Entry.dc.html`):
+  - [x] Build the entry UI (artboard `Entry.dc.html`):
     - `src/features/view-year-review/ui/year-review-home-entry`:
       - the card: "Your 2026 in review", plum **Open**, Most-evenings tint or the plain card;
       - the one-line tinted link;

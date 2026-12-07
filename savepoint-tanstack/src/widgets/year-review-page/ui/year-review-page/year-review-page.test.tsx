@@ -1,5 +1,5 @@
 /* eslint-disable testing-library/no-node-access -- the tint is exposed only as data attributes and custom properties on a role-less wrapper */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -294,6 +294,71 @@ describe("YearReviewPage", () => {
       expect(elements.queryOpenMessage()).toBeNull();
       expect(elements.queryNumbers()).toBeNull();
       expect(elements.queryCounted()).toBeNull();
+    });
+  });
+
+  describe("given more than one listed year", () => {
+    it("shows the switcher between the opening and the numbers, with the shown year current", () => {
+      render(
+        <YearReviewPage
+          content={activeYear}
+          isOpen
+          years={[2026, 2027]}
+          handle="ada"
+        />
+      );
+      const switcher = screen.getByRole("navigation", { name: "Years" });
+      expect(
+        within(switcher).getByRole("link", { name: "2026" })
+      ).toHaveAttribute("aria-current", "page");
+      expect(
+        within(switcher).getByRole("link", { name: "2027" })
+      ).not.toHaveAttribute("aria-current");
+      const inPageOrder = [
+        elements.getH1(),
+        switcher,
+        elements.queryNumbers()!,
+      ];
+      expect(
+        [...inPageOrder].sort((a, b) =>
+          a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+            ? -1
+            : 1
+        )
+      ).toEqual(inPageOrder);
+    });
+
+    it("keeps the switcher in a year with no activity", () => {
+      render(
+        <YearReviewPage
+          content={buildContent()}
+          isOpen={false}
+          years={[2026, 2027]}
+          handle="ada"
+        />
+      );
+      expect(screen.getByRole("navigation", { name: "Years" })).toBeVisible();
+    });
+  });
+
+  describe("given a single listed year", () => {
+    it("shows no switcher", () => {
+      render(
+        <YearReviewPage
+          content={activeYear}
+          isOpen
+          years={[2026]}
+          handle="ada"
+        />
+      );
+      expect(screen.queryByRole("navigation", { name: "Years" })).toBeNull();
+    });
+  });
+
+  describe("given the route passes no years", () => {
+    it("shows no switcher", () => {
+      render(<YearReviewPage content={activeYear} isOpen />);
+      expect(screen.queryByRole("navigation", { name: "Years" })).toBeNull();
     });
   });
 });

@@ -3,7 +3,7 @@
 Presentational page for the year in review (spec 033): takes the parsed `YearReviewContentV1` plus `isOpen`, never raw JSON, no Zod. Not wired to a route here; the route owns data and availability.
 
 - `isOpen` is a prop, not `content.isOpen`: a frozen snapshot is closed whatever its content says.
-- Section order follows spec section 2.4: numbers, `MonthByMonth`, `HighlightsSection`, `ContinueIntoNextYear`, `CountedNote`. Sections owned by later slices (year switcher) slot around them; until then they render nothing. The game-of-the-year card (slice 6) is the first child of the `HighlightsSection` grid, full width (`md:col-span-full`), and the section must then also render when only the card exists.
+- Section order follows spec section 2.4: numbers, `MonthByMonth`, `HighlightsSection`, `ContinueIntoNextYear`, `CountedNote`. `YearSwitcher` sits between the opening and the numbers. The game-of-the-year card (slice 6) is the first child of the `HighlightsSection` grid, full width (`md:col-span-full`), and the section must then also render when only the card exists.
 - "Had activity" is read from the content (`numbers` has a figure or `months` is non-empty). Without activity the page is the opening plus `EmptyYear`: no numbers and no `CountedNote`.
 - `NumbersGrid` renders the `{ value, label }` pairs from `buildNumberLabels`. Busiest month is label over value. The achievements figure has no label yet (spec slice 10).
 - `RecapOpening` takes an optional `tint`; `null` renders the plain surface. `YearReviewPage` passes the Most-evenings game's tint (`highlights.mostEvenings.gameKey` into `games[key].tint`).
@@ -19,3 +19,4 @@ Presentational page for the year in review (spec 033): takes the parsed `YearRev
   - Closed (or open without a resolvable lead): the h2 is "Carried into {year + 1}", no question; the lead comes first as a cover. `carried` does not say which list the lead came from, so its caption is "Playing" only when `playing` is non-empty (then it must have been Playing) and is left out otherwise.
   - Keys without a `games` record are skipped; a game without a `slug` (Steam-only) is shown but not linked.
   - Each cover link has `min-h-11 min-w-11` and a trailing `{" "}` between title and caption so the accessible name reads "Title Caption". The band goes wide from `md` (question left, covers right).
+- `YearSwitcher` (spec 2.4): `<nav aria-label="Years">` of pill `<Link>`s to `/u/$username/year-in-review/$year`, oldest first, `aria-current="page"` on the shown year (`content.year`), `min-h-11`. Renders nothing with fewer than 2 years. `YearReviewPage` takes optional `years` and `handle` and renders it only when `handle` is given; it also shows in a year with no activity. Switcher links keep the router's default preload.
