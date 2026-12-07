@@ -43,7 +43,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - `formatEveningsPlayed`: 0, 52 and 53 min at 105; 210 min at 105 → "About 2 evenings"; 540 min at 180 → "About 3 evenings"; 30 min at 105 → "Less than an evening";
       - `formatCount`.
     **[Agent: tanstack-fullstack]**
-  - [ ] Create `src/entities/year-review/` model layer (tech §2.2, §2.3, §2.8):
+  - [x] Create `src/entities/year-review/` model layer (tech §2.2, §2.3, §2.8):
     - `model/year-review-content.ts`: the full V1 Zod schema as a `discriminatedUnion("v")`, plus inferred types. Define every block now, even the ones later slices fill.
     - `model/availability.ts`: `resolveYearReviewAvailability`. Eligibility is "the account existed before the year ended".
     - `model/recap-handle.ts`: `recapHandle`.
