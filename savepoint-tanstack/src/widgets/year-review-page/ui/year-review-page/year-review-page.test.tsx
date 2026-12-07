@@ -231,6 +231,22 @@ describe("YearReviewPage", () => {
     });
   });
 
+  describe("given a game of the year slot", () => {
+    it("shows it under Highlights", () => {
+      render(
+        <YearReviewPage
+          content={journeyYear}
+          isOpen
+          gameOfTheYear={<p>Pick your game of the year</p>}
+        />
+      );
+      const highlights = screen.getByRole("region", { name: "Highlights" });
+      expect(
+        within(highlights).getByText("Pick your game of the year")
+      ).toBeVisible();
+    });
+  });
+
   describe("given a Steam-only game with the most evenings", () => {
     const steamYear = buildContent({
       numbers: { gamesPlayed: 1, minutesPlayed: 600 },

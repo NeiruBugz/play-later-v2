@@ -24,6 +24,7 @@ export function YearReviewPage({
   isOpen,
   years = [],
   handle,
+  gameOfTheYear,
 }: YearReviewPageProps) {
   const { year, numbers, eveningMinutes, months, games, highlights, carried } =
     content;
@@ -45,6 +46,7 @@ export function YearReviewPage({
               games={games}
               eveningMinutes={eveningMinutes}
               isOpen={isOpen}
+              gameOfTheYear={gameOfTheYear}
             />
           </>
         ) : (

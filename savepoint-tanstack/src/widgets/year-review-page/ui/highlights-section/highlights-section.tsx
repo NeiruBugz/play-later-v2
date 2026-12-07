@@ -15,6 +15,7 @@ export function HighlightsSection({
   games,
   eveningMinutes,
   isOpen,
+  gameOfTheYear,
 }: HighlightsSectionProps) {
   const headingId = useId();
   const first = highlights.first ? games[highlights.first] : undefined;
@@ -27,7 +28,8 @@ export function HighlightsSection({
     : undefined;
   const hasStayedNotes = highlights.stayedNotes.length > 0;
 
-  if (!(first || last || mostEvenings?.game || hasStayedNotes)) return null;
+  if (!(gameOfTheYear || first || last || mostEvenings?.game || hasStayedNotes))
+    return null;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -38,6 +40,9 @@ export function HighlightsSection({
         Highlights
       </h2>
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(18.75rem,1fr))] md:gap-3">
+        {gameOfTheYear ? (
+          <div className="col-span-2 md:col-span-full">{gameOfTheYear}</div>
+        ) : null}
         {first ? (
           <HighlightCard game={first} className="md:order-1">
             Your year began with <Title>{first.title}</Title>

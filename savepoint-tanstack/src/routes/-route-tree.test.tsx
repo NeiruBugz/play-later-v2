@@ -145,7 +145,7 @@ vi.mock("@/features/view-year-review/api/get-year-review-page-data", () => ({
     kind: "ready",
     state: "OPEN",
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    content: { v: 1, year: 2026 },
+    content: { v: 1, year: 2026, games: {}, gotyCandidates: [] },
     gotyKey: null,
     listedYears: [2026],
     handle: "other",

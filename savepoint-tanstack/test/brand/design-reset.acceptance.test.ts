@@ -119,6 +119,7 @@ describe("spec 027 design reset", () => {
 
     it("is applied only by the title surfaces", () => {
       expect(filesMatching(/\bfont-display\b/)).toEqual([
+        "src/features/set-game-of-the-year/ui/game-of-the-year-card/game-of-the-year-card.tsx",
         "src/features/view-year-review/ui/year-review-home-entry/year-review-home-entry.tsx",
         "src/shared/ui/dialog.tsx",
         "src/shared/ui/logo.tsx",

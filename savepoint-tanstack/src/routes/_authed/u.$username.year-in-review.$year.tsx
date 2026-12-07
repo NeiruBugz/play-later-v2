@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { GameOfTheYearCard } from "@/features/set-game-of-the-year";
 import {
   getYearReviewPageDataFn,
   markYearReviewOpenedFn,
@@ -81,6 +82,15 @@ function YearInReviewRoute() {
         isOpen={pageData.state === "OPEN"}
         years={pageData.listedYears}
         handle={pageData.handle}
+        gameOfTheYear={
+          pageData.content.gotyCandidates.length > 0 ? (
+            <GameOfTheYearCard
+              handle={pageData.handle}
+              content={pageData.content}
+              gotyKey={pageData.gotyKey}
+            />
+          ) : undefined
+        }
       />
     </>
   );

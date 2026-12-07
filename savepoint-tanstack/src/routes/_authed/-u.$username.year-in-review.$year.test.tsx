@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { YearReviewPageData } from "@/features/view-year-review";
@@ -187,19 +188,39 @@ vi.mock("@/features/view-year-review/api/mark-year-review-opened", () => ({
   markYearReviewOpenedFn: markYearReviewOpenedFnMock,
 }));
 
+vi.mock("@/features/set-game-of-the-year", () => ({
+  GameOfTheYearCard: ({
+    handle,
+    gotyKey,
+  }: {
+    handle: string;
+    gotyKey: string | null;
+  }) => (
+    <div
+      data-testid="goty-card"
+      data-handle={handle}
+      data-goty-key={String(gotyKey)}
+    />
+  ),
+}));
+
 vi.mock("@/widgets/year-review-page", () => ({
   YearReviewPage: ({
     content,
     isOpen,
+    gameOfTheYear,
   }: {
     content: { year: number };
     isOpen: boolean;
+    gameOfTheYear?: ReactNode;
   }) => (
     <div
       data-testid="year-review-page"
       data-year={String(content.year)}
       data-open={String(isOpen)}
-    />
+    >
+      {gameOfTheYear}
+    </div>
   ),
 }));
 
@@ -218,6 +239,7 @@ const elements = {
   findSignInHeading: () =>
     screen.findByRole("heading", { name: "Sign in required" }),
   getSignInLink: () => screen.getByRole("link", { name: "Sign in" }),
+  queryGameOfTheYearCard: () => screen.queryByTestId("goty-card"),
   getLoadingStatus: () =>
     screen.getByRole("status", { name: "Loading your year in review" }),
 };
@@ -229,7 +251,7 @@ function readyPageData(
     kind: "ready",
     state: "OPEN",
     timeZone: DEVICE_TIME_ZONE,
-    content: { v: 1, year: 2026 } as never,
+    content: { v: 1, year: 2026, games: {}, gotyCandidates: [] } as never,
     gotyKey: null,
     listedYears: [2026],
     handle: "alice",
@@ -268,6 +290,31 @@ describe("/u/$username/year-in-review/$year", () => {
     vi.restoreAllMocks();
   });
 
+  describe("given a recap with game of the year candidates", () => {
+    beforeEach(async () => {
+      document.cookie = `tz=${DEVICE_TIME_ZONE}; Path=/`;
+      getYearReviewPageDataFnMock.mockResolvedValue(
+        readyPageData({
+          content: {
+            v: 1,
+            year: 2026,
+            games: {},
+            gotyCandidates: ["lib:1"],
+          } as never,
+          gotyKey: "lib:1",
+        })
+      );
+      await renderAt("/u/alice/year-in-review/2026");
+    });
+
+    it("hands the page the card for the address's handle and the saved pick", async () => {
+      await elements.findRecap();
+      const card = await screen.findByTestId("goty-card");
+      expect(card.dataset.handle).toBe("alice");
+      expect(card.dataset.gotyKey).toBe("lib:1");
+    });
+  });
+
   describe("given the recap is ready", () => {
     beforeEach(async () => {
       document.cookie = `tz=${DEVICE_TIME_ZONE}; Path=/`;
@@ -291,6 +338,10 @@ describe("/u/$username/year-in-review/$year", () => {
 
     it("loads the page data once when the time zone matches the device", () => {
       expect(getYearReviewPageDataFnMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers no game of the year card without candidates", () => {
+      expect(elements.queryGameOfTheYearCard()).toBeNull();
     });
 
     it("marks the open year's recap opened once, from the browser", () => {

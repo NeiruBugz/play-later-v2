@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { YearReviewContentV1 } from "@/entities/year-review";
 
 export type YearReviewPageProps = {
@@ -5,4 +7,5 @@ export type YearReviewPageProps = {
   isOpen: boolean;
   years?: number[];
   handle?: string;
+  gameOfTheYear?: ReactNode;
 };

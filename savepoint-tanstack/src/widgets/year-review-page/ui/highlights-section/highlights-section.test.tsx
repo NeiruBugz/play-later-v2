@@ -49,6 +49,7 @@ const fullProps = {
 const elements = {
   getHeading: () =>
     screen.getByRole("heading", { level: 2, name: "Highlights" }),
+  getGrid: () => elements.getHeading().nextElementSibling as HTMLElement,
   queryHeading: () => screen.queryByRole("heading", { level: 2 }),
   getSentence: (opening: RegExp) => screen.getByText(opening).textContent,
   getCardTint: (opening: RegExp) =>
@@ -100,6 +101,35 @@ describe("HighlightsSection", () => {
         "Newest stayed note",
         "Older stayed note",
       ]);
+    });
+  });
+
+  describe("given a game of the year slot", () => {
+    const slot = <p data-testid="goty-slot">Pick your game of the year</p>;
+
+    it("leads the highlights with it", () => {
+      render(<HighlightsSection {...fullProps} isOpen gameOfTheYear={slot} />);
+      const [firstChild] = elements.getGrid().children;
+      expect(firstChild).toContainElement(screen.getByTestId("goty-slot"));
+    });
+
+    it("spans the full width of the grid", () => {
+      render(<HighlightsSection {...fullProps} isOpen gameOfTheYear={slot} />);
+      const [firstChild] = elements.getGrid().children;
+      expect(firstChild).toHaveClass("col-span-2", "md:col-span-full");
+    });
+
+    it("shows the section when it is the only card", () => {
+      render(
+        <HighlightsSection
+          {...fullProps}
+          highlights={{ stayedNotes: [] }}
+          isOpen
+          gameOfTheYear={slot}
+        />
+      );
+      expect(elements.getHeading()).toBeVisible();
+      expect(screen.getByTestId("goty-slot")).toBeVisible();
     });
   });
 

@@ -294,7 +294,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - unit: candidates in first-activity order, only month-by-month games;
       - integration: set, change, clear; a non-candidate key → ValidationError; another user cannot set.
     **[Agent: tanstack-fullstack]**
-  - [ ] Build `features/set-game-of-the-year/ui/` (artboard `States.dc.html`):
+  - [x] Build `features/set-game-of-the-year/ui/` (artboard `States.dc.html`):
     - `GameOfTheYearCard` with the Pick / picked states.
     - The picker in `ResponsiveModal`: button rows with cover and title, "on Steam" tag for off-library games, `aria-pressed` on the current pick, tap saves.
     - Pass it into the widget as a slot prop, so Highlights leads with it.
