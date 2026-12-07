@@ -17,9 +17,6 @@ import { ImportedGamesPage } from "./imported-games-page";
 vi.mock("@/features/steam-import/api/dismiss-imported-game", () => ({
   dismissImportedGameFn: vi.fn(),
 }));
-vi.mock("@/features/steam-import/api/import-steam-library", () => ({
-  importSteamLibraryFn: vi.fn(),
-}));
 vi.mock("@/features/steam-import/api/fetch-steam-games", () => ({
   fetchSteamGamesFn: vi.fn(),
 }));

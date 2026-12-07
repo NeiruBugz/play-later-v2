@@ -1,8 +1,4 @@
-export {
-  importSteamLibraryFn,
-  fetchSteamGamesFn,
-  dismissImportedGameFn,
-} from "./api";
+export { fetchSteamGamesFn, dismissImportedGameFn } from "./api";
 export {
   ImportedGameCard,
   IgdbManualSearch,
