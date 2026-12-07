@@ -350,7 +350,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     **[Agent: react-frontend]**
   - [ ] Verify the slice: run the full gate plus the slice's integration tests with a pinned `now`. Report the frozen-content assertions. No browser run (see "Clock and dates"). Delete any temporary scripts. **[Agent: testing]**
 
-- [ ] **Slice 8: The scheduled year-end sweep closes every recap**
+- [x] **Slice 8: The scheduled year-end sweep closes every recap**
   > On Jan 1–3 at 14:00 UTC, EventBridge Scheduler sends a sweep message. A new Lambda pages every eligible user and closes each recap, including people who never opened theirs. Close-on-read remains the fallback.
   - [x] Add the sweep query to the entity:
     - `api/list-users-to-close.server.ts`: keyset over `user.id` (limit 200) for users created before Jan 1 of year+1 at 14:00 UTC, with no CLOSED row for the year, refined per user by `resolveYearReviewAvailability`.
@@ -385,7 +385,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - Run `fmt`, `validate`, `trivy` and `checkov` (report any that aren't installed); write the plan outside the repo only if backend credentials exist.
     - Add the owner steps to `infra/docs/storefront-sync-runbook.md`: apply, then send one manual `sweep` message to test it.
     **[Agent: terraform-aws]**
-  - [ ] Verify the slice:
+  - [x] Verify the slice:
     1. Run the full gate plus `typecheck:lambdas`, `build:lambdas`, `smoke:lambdas` and `terraform validate`.
     2. Run the handler locally against the dev DB with the `inline` queue transport and a pinned clock of Jan 1, 2027 14:00 UTC. Confirm every seeded eligible user gets a CLOSED 2026 row, and that a second sweep changes nothing.
     3. Report the owner's apply steps.
