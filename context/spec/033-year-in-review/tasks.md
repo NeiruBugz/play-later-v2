@@ -262,7 +262,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 5: Signing in returns to the recap address**
   > A signed-out visitor at a recap address is sent to sign in and then returned to that address. Signing in as the owner opens the recap; signing in as someone else shows "Page not found". The return-to works for every guarded page.
-  - [ ] Add the return-to (tech §2.8):
+  - [x] Add the return-to (tech §2.8):
     - `src/shared/lib/safe-redirect.ts` with `toSafeRedirect`.
     - `_authed.tsx` redirects to `/login?redirect=<location.href>`.
     - `login.tsx` gets `validateSearch` and sanitises on read. Its signed-in branch redirects to the safe target, else `/dashboard`.
