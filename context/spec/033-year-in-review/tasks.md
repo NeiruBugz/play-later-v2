@@ -32,7 +32,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - existing users receive distinct `generatedHandle` values;
       - deleting a user cascades to every new table.
     **[Agent: prisma-database]**
-  - [ ] Add the shared primitives (tech §2.3, §2.7):
+  - [x] Add the shared primitives (tech §2.3, §2.7):
     - `src/shared/lib/time-zone.ts`: a pure validate and parse of an IANA name, with UTC fallback.
     - `src/shared/api/get-request-time-zone.ts`: reads the `tz` cookie through `getRequest()`. Not `.server.ts`, the same pattern as `require-user-id.ts`.
     - A `TimeZoneCookie` effect mounted in `RootShell`.

@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { currentUserQueryOptions } from "../api/current-user-query";
+import { DEFAULT_EVENING_MINUTES } from "@/shared/lib/evenings";
 
-const DEFAULT_EVENING_MINUTES = 105;
+import { currentUserQueryOptions } from "../api/current-user-query";
 
 export function useEveningMinutes(): number {
   const { data } = useQuery(currentUserQueryOptions);

@@ -233,6 +233,20 @@ describe("__root route shell", () => {
     });
   });
 
+  describe("given the browser has no tz cookie", () => {
+    beforeEach(() => {
+      document.cookie = "tz=; Path=/; Max-Age=0";
+      useRouteContextMock.mockReturnValue({ user: null });
+      render(<RootShell />);
+    });
+
+    it("writes the device time zone to the tz cookie", () => {
+      expect(document.cookie).toBe(
+        `tz=${Intl.DateTimeFormat().resolvedOptions().timeZone}`
+      );
+    });
+  });
+
   describe("given an authenticated user with nothing pending", () => {
     beforeEach(() => {
       useRouteContextMock.mockReturnValue({
