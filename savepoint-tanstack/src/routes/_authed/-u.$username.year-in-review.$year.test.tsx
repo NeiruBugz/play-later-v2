@@ -24,6 +24,7 @@ const {
   signedInUser,
   getUpcomingReleasesFnMock,
   getYearReviewPageDataFnMock,
+  markYearReviewOpenedFnMock,
 } = vi.hoisted(() => ({
   counts: { currentUser: 0, connections: 0, profilePage: 0 },
   resolves:
@@ -39,6 +40,7 @@ const {
   },
   getUpcomingReleasesFnMock: vi.fn(),
   getYearReviewPageDataFnMock: vi.fn(),
+  markYearReviewOpenedFnMock: vi.fn(),
 }));
 
 vi.mock("@env", () => ({
@@ -181,6 +183,10 @@ vi.mock("@/features/view-year-review/api/get-year-review-page-data", () => ({
   getYearReviewPageDataFn: getYearReviewPageDataFnMock,
 }));
 
+vi.mock("@/features/view-year-review/api/mark-year-review-opened", () => ({
+  markYearReviewOpenedFn: markYearReviewOpenedFnMock,
+}));
+
 vi.mock("@/widgets/year-review-page", () => ({
   YearReviewPage: ({
     content,
@@ -250,6 +256,8 @@ describe("/u/$username/year-in-review/$year", () => {
   beforeEach(() => {
     session.signedIn = true;
     getYearReviewPageDataFnMock.mockReset();
+    markYearReviewOpenedFnMock.mockReset();
+    markYearReviewOpenedFnMock.mockResolvedValue(undefined);
     document.cookie = "tz=; Path=/; Max-Age=0";
     vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
       timeZone: DEVICE_TIME_ZONE,
@@ -284,6 +292,13 @@ describe("/u/$username/year-in-review/$year", () => {
     it("loads the page data once when the time zone matches the device", () => {
       expect(getYearReviewPageDataFnMock).toHaveBeenCalledTimes(1);
     });
+
+    it("marks the open year's recap opened once, from the browser", () => {
+      expect(markYearReviewOpenedFnMock).toHaveBeenCalledTimes(1);
+      expect(markYearReviewOpenedFnMock).toHaveBeenCalledWith({
+        data: { year: 2026 },
+      });
+    });
   });
 
   describe("given the recap is closed", () => {
@@ -296,6 +311,11 @@ describe("/u/$username/year-in-review/$year", () => {
 
     it("marks the recap as no longer open", async () => {
       expect((await elements.findRecap()).dataset.open).toBe("false");
+    });
+
+    it("does not mark it opened", async () => {
+      await elements.findRecap();
+      expect(markYearReviewOpenedFnMock).not.toHaveBeenCalled();
     });
   });
 

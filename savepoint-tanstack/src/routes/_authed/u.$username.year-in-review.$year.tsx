@@ -5,9 +5,11 @@ import {
   redirect,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import {
   getYearReviewPageDataFn,
+  markYearReviewOpenedFn,
   YearReviewTimeZoneSync,
 } from "@/features/view-year-review";
 import { AppError, NotFoundError } from "@/shared/lib/errors";
@@ -45,6 +47,15 @@ export const Route = createFileRoute(
 
 function YearInReviewRoute() {
   const pageData = Route.useLoaderData();
+  const { year } = Route.useParams();
+  const isOpenRecap = pageData.kind === "ready" && pageData.state === "OPEN";
+
+  useEffect(() => {
+    if (!isOpenRecap) return;
+    markYearReviewOpenedFn({ data: { year: Number(year) } }).catch(
+      () => undefined
+    );
+  }, [isOpenRecap, year]);
 
   if (pageData.kind !== "ready") {
     return (
@@ -68,6 +79,8 @@ function YearInReviewRoute() {
       <YearReviewPage
         content={pageData.content}
         isOpen={pageData.state === "OPEN"}
+        years={pageData.listedYears}
+        handle={pageData.handle}
       />
     </>
   );

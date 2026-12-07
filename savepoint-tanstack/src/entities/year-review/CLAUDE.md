@@ -85,6 +85,20 @@ facts into one content shape, shared by the live (open) view and the frozen
   `nextCursor` is the last SCANNED id when the page was full, else null, so a
   thinned page still advances; an empty `userIds` with a cursor is normal.
   Lambda-safe imports only.
+- `api/list-year-review-years.server` - `listYearReviewYears({ userId, accountCreatedAt, timeZone, now? })`,
+  the one listing rule: CLOSED eligible years since 2026 (no row needed) plus
+  the current OPEN year once its row has `firstOpenedAt`; newest first. Used by
+  the Profile entry and the page fn (which also adds the year on screen).
+- `api/get-year-review-home-entry.server` - `getYearReviewHomeEntry({ userId, timeZone, now? })`
+  returns `YearReviewHomeEntry | null`, non-null only when OPEN. Loads facts for
+  the tint (`buildYearReview` highlights → `games[key].tint`) only while
+  unopened. A null zone falls back to `user.timeZone`, else null.
+- `api/get-year-review-profile-entry.server` - `getYearReviewProfileEntry({ ownerId, timeZone, now? })`
+  returns `YearReviewProfileEntry | null` (null when no year is listed). The
+  caller gates on ownership.
+- `api/mark-year-review-opened.server` - `markYearReviewOpened({ userId, year, timeZone, now? })`.
+  OPEN: `createMany(skipDuplicates)` with `firstOpenedAt`, then `updateMany`
+  where `firstOpenedAt` is null. CLOSED: no-op. UNAVAILABLE: `NotFoundError`.
 
 ## Owner gate
 

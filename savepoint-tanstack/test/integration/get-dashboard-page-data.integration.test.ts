@@ -1,7 +1,7 @@
 /**
  * Integration tests for getDashboardPageDataWorker.
  *
- * Home payload: { playing, upNextQueue, upNextTotal, counts, comingSoonCandidates }.
+ * Home payload: { playing, upNextQueue, upNextTotal, counts, comingSoonCandidates, yearReview }.
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -109,6 +109,7 @@ describe("getDashboardPageDataWorker", () => {
         "playing",
         "upNextQueue",
         "upNextTotal",
+        "yearReview",
       ]);
       expect(data.counts).toEqual({ WANT: 0, PLAYING: 0, DONE: 0 });
       expect(data.playing).toEqual([]);

@@ -7,6 +7,7 @@ import {
 } from "@/entities/year-review";
 import { closeYearReview } from "@/entities/year-review/api/close-year-review.server";
 import { getYearReview } from "@/entities/year-review/api/get-year-review.server";
+import { listYearReviewYears } from "@/entities/year-review/api/list-year-review-years.server";
 import { loadYearFacts } from "@/entities/year-review/api/load-year-facts.server";
 import { persistUserTimeZone } from "@/entities/year-review/api/persist-user-time-zone.server";
 import { NotFoundError, UnauthorizedError } from "@/shared/lib/errors";
@@ -83,6 +84,12 @@ async function resolveContent({
   };
 }
 
+function includingShownYear(listedYears: number[], shownYear: number) {
+  return listedYears.includes(shownYear)
+    ? listedYears
+    : [...listedYears, shownYear].sort((a, b) => b - a);
+}
+
 export async function getYearReviewPageDataWorker(
   userId: string | undefined,
   data: unknown,
@@ -114,22 +121,30 @@ export async function getYearReviewPageDataWorker(
     return review;
   }
 
-  const { content, gotyKey } = await resolveContent({
-    userId,
-    year,
-    timeZone,
-    eveningMinutes: review.viewer.eveningMinutes,
-    state: review.state,
-    openGotyKey: review.row?.gotyKey ?? null,
-    now,
-  });
+  const [{ content, gotyKey }, listedYears] = await Promise.all([
+    resolveContent({
+      userId,
+      year,
+      timeZone,
+      eveningMinutes: review.viewer.eveningMinutes,
+      state: review.state,
+      openGotyKey: review.row?.gotyKey ?? null,
+      now,
+    }),
+    listYearReviewYears({
+      userId,
+      accountCreatedAt: review.viewer.createdAt,
+      timeZone,
+      now,
+    }),
+  ]);
   return {
     kind: "ready",
     state: review.state,
     timeZone,
     content,
     gotyKey,
-    listedYears: [year],
+    listedYears: includingShownYear(listedYears, year),
     handle: recapHandle(review.viewer),
   };
 }

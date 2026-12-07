@@ -221,7 +221,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 4: Finding it — the Home card and link, the Profile link, and the year switcher**
   > From Dec 1, Home shows the "Your 2026 in review" card with **Open** on the Most-evenings tint until the first open, then a one-line link. The owner's Profile shows a **Year in review** row once a recap is listed. The page's year switcher appears when more than one year is listed. Nobody else sees any of it.
-  - [ ] Add the entry data (tech §2.8):
+  - [x] Add the entry data (tech §2.8):
     - `markYearReviewOpenedFn`: POST, upserts the row, sets `firstOpenedAt` only if it is null. Called from a client mount effect on the recap page, never the loader.
     - Dashboard worker `yearReview` slice `{ year, handle, opened, tint } | null`. The tint comes from `rankMostEvenings` over live facts, only while unopened; the slice reads the tz cookie. It is non-null only when availability is OPEN.
     - Profile worker `yearReviewYears` and `yearReviewHandle`, owner-only, `null` for any other viewer. The listing rule: closed eligible years since 2026 (no row needed), plus the current year once opened.
