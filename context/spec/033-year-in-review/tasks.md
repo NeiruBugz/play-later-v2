@@ -319,7 +319,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     4. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 7: A past year's recap is frozen (close-on-read)**
+- [x] **Slice 7: A past year's recap is frozen (close-on-read)**
   > Opening a past year closes it once. The snapshot is written and served unchanged from then on. A closed recap reads "And ended with…" and "Carried into [year]", keeps Steam figures after a disconnect, and still allows the game of the year pick.
   - [x] Add `src/entities/year-review/api/close-year-review.server.ts` (tech §2.6):
     - Refuse before `Ye(tz)`.
@@ -348,7 +348,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - `EmptyYear` closed: "Nothing was recorded for [year]." with no numbers, months, highlights or counted note.
     - Component tests for each.
     **[Agent: react-frontend]**
-  - [ ] Verify the slice: run the full gate plus the slice's integration tests with a pinned `now`. Report the frozen-content assertions. No browser run (see "Clock and dates"). Delete any temporary scripts. **[Agent: testing]**
+  - [x] Verify the slice: run the full gate plus the slice's integration tests with a pinned `now`. Report the frozen-content assertions. No browser run (see "Clock and dates"). Delete any temporary scripts. **[Agent: testing]**
 
 - [x] **Slice 8: The scheduled year-end sweep closes every recap**
   > On Jan 1–3 at 14:00 UTC, EventBridge Scheduler sends a sweep message. A new Lambda pages every eligible user and closes each recap, including people who never opened theirs. Close-on-read remains the fallback.
@@ -507,8 +507,8 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - Once the owner has reviewed, delete the screenshots and stop the server and browser by PID.
     **[Agent: testing]**
 
-- [ ] **Slice 13: Feature Testing & Regression**
+- [x] **Slice 13: Feature Testing & Regression**
 
   > Verifies the whole feature end-to-end against functional-spec.md, run after all implementation slices are complete.
-  - [ ] Read functional-spec.md acceptance criteria in full. Generate acceptance-level tests that verify the entire feature as a whole — not individual slices. Cover applicable layers (unit for pure logic, integration for service interactions, e2e for user flows) based on the project's testing stack. Write tests with RED validation (must fail before implementation is confirmed done). Annotate each test with `@spec: 033-year-in-review` and `@regression` if suitable for long-term regression. **[Agent: testing]**
-  - [ ] Run all generated tests. All must pass. Fix any failures before proceeding. **[Agent: testing]**
+  - [x] Read functional-spec.md acceptance criteria in full. Generate acceptance-level tests that verify the entire feature as a whole — not individual slices. Cover applicable layers (unit for pure logic, integration for service interactions, e2e for user flows) based on the project's testing stack. Write tests with RED validation (must fail before implementation is confirmed done). Annotate each test with `@spec: 033-year-in-review` and `@regression` if suitable for long-term regression. **[Agent: testing]**
+  - [x] Run all generated tests. All must pass. Fix any failures before proceeding. **[Agent: testing]**
