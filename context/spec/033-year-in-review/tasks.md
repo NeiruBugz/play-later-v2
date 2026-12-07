@@ -17,7 +17,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 ---
 
-- [ ] **Slice 1: The open 2026 recap shows the opening and the year in numbers**
+- [x] **Slice 1: The open 2026 recap shows the opening and the year in numbers**
   > Smallest user-visible value. Signed in during December, the person opens `/u/<handle>/year-in-review/2026` and sees the opening and the year in numbers from library and note data: games played, time played (hours · evenings), started, done ("N done", endings never counted), notes and busiest month. Anyone else at that address, or any unavailable year, gets "Page not found". No Steam, months, highlights or entry points yet.
   - [x] Add one additive migration with every schema change in tech §2.1, using `prisma:migrate`:
     - The `YearReview`, `SteamPlaytimeDelta`, `SteamLastPlayed`, `SteamAchievementUnlock` and `SteamAchievementProbe` tables, and the enums `YearReviewStatus` and `YearReviewCloseSource`.
@@ -109,7 +109,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - the empty open year shows only the opening and "Nothing here yet for 2026. Your year in review fills in as you play.";
       - the November line appears in 2026 and not in 2027.
     **[Agent: react-frontend]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate.
     2. Start the dev server in the background and record its PID.
     3. Seed user A (with a username) and user B. For A in 2026, seed:
@@ -125,7 +125,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     5. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 2: The year month by month and the highlights**
+- [x] **Slice 2: The year month by month and the highlights**
   > Months with activity, each game on its cover tint with its line of parts, notes with **Read more** / **Show less**, and the carried-over January rows. The highlights are first game, last game ("Most recently"), Most evenings and up to 3 "what stayed with you" notes. The opening takes the Most-evenings tint.
   - [x] Extend `load-year-facts.server.ts` with `Game` metadata: title, slug, cover image id, `coverHue`, `coverChroma`, in one `id IN (...)` query. Integration test: the metadata is returned for every game key in the facts. **[Agent: prisma-database]**
   - [x] Extend `buildYearReview` (tech §2.2, §2.3):
@@ -170,7 +170,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - a short note has no button;
       - "Most recently: X" for an open recap.
     **[Agent: react-frontend]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate.
     2. Start the dev server in the background and record its PID.
     3. Seed the slice 1 data, plus:
@@ -188,7 +188,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     5. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 3: "Continue [title] in 2027?" closes the open recap**
+- [x] **Slice 3: "Continue [title] in 2027?" closes the open recap**
   > The closing section names the game the Home question would ask about (or the first Up Next game), on its tint, and links to its game page. The remaining Playing games and Up Next follow as small covers.
   - [x] Lift the Home ordering (`getLibrary` + `getLatestSessionDates` + `orderContinueGames`, `features/dashboard/api/get-dashboard-page-data.worker.ts:40-63`) to an entity or shared model, so Home and the recap share one implementation.
     - Home keeps its behaviour, with its existing tests still green.
@@ -207,7 +207,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - Closed mode ("Carried into [year]", no question) is built now and fed by slice 7.
     - Component tests for both modes and the omitted case.
     **[Agent: react-frontend]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate.
     2. Start the dev server in the background and record its PID.
     3. Seed one Playing game P and Up Next Q, R.
@@ -219,7 +219,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     5. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 4: Finding it — the Home card and link, the Profile link, and the year switcher**
+- [x] **Slice 4: Finding it — the Home card and link, the Profile link, and the year switcher**
   > From Dec 1, Home shows the "Your 2026 in review" card with **Open** on the Most-evenings tint until the first open, then a one-line link. The owner's Profile shows a **Year in review** row once a recap is listed. The page's year switcher appears when more than one year is listed. Nobody else sees any of it.
   - [x] Add the entry data (tech §2.8):
     - `markYearReviewOpenedFn`: POST, upserts the row, sets `firstOpenedAt` only if it is null. Called from a client mount effect on the recap page, never the loader.
@@ -246,7 +246,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - the Profile row only for the owner with a listed year;
       - the switcher hidden for one year, with `aria-current` on the shown year.
     **[Agent: react-frontend]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate.
     2. Start the dev server in the background and record its PID.
     3. Seed user A with activity and user B.
@@ -261,7 +261,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     5. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 5: Signing in returns to the recap address**
+- [x] **Slice 5: Signing in returns to the recap address**
   > A signed-out visitor at a recap address is sent to sign in and then returned to that address. Signing in as the owner opens the recap; signing in as someone else shows "Page not found". The return-to works for every guarded page.
   - [x] Add the return-to (tech §2.8):
     - `src/shared/lib/safe-redirect.ts` with `toSafeRedirect`.
@@ -273,7 +273,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - an `_authed` redirect test;
       - a login signed-in-branch test.
     **[Agent: tanstack-fullstack]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate.
     2. Start the dev server in the background and record its PID.
     3. With the Playwright MCP, signed out:
@@ -284,7 +284,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     4. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 6: Pick your game of the year**
+- [x] **Slice 6: Pick your game of the year**
   > Highlights opens with "Pick your game of the year". **Pick** opens a sheet on phone (a dialog on desktop) listing the month-by-month games in first-activity order. Choosing saves; the card then shows the game on its tint with **Change** and **Remove**.
   - [x] Add `src/features/set-game-of-the-year/api/`:
     - `setGameOfTheYearFn` and `clearGameOfTheYearFn`, plus workers.
@@ -307,7 +307,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - Sheet vs Dialog via mocked `useIsDesktop`;
       - no card without candidates.
     **[Agent: react-frontend]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate.
     2. Start the dev server in the background and record its PID.
     3. Drive the browser with the Playwright MCP at 390×844 (sheet) and at 1440×900 (dialog), using the slice 2 seed:
@@ -392,7 +392,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     4. Delete temporary scripts and seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 9: Steam play history — "Played on Steam", Steam hours, and off-library games**
+- [x] **Slice 9: Steam play history — "Played on Steam", Steam hours, and off-library games**
   > Every sync now records Steam deltas and last-played dates. The recap shows "Played on Steam" and "X h on Steam" per month, counts Steam time in time played, and lists Steam games outside the library as "on Steam" with no link. Disconnecting Steam hides Steam figures in the open recap only.
   - [x] Add `src/entities/imported-game/api/record-steam-sync.server.ts` (tech §2.4):
     - One `$transaction` (timeout 60 s) with the advisory lock.
@@ -428,7 +428,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - Steam lines in `CountedNote`.
     - Component tests: an off-library row has no link and has the label; there is no Steam text when not connected.
     **[Agent: react-frontend]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate plus `typecheck:lambdas`, `build:lambdas` and `smoke:lambdas`.
     2. Run two stubbed syncs through the `inline` transport: Nov 1 at 100 h, Dec 10 at 112 h, plus a new game at 5 h and an off-library game last played Sep 5.
     3. Start the dev server in the background and record its PID.
@@ -440,7 +440,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     5. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 10: Steam achievements**
+- [x] **Slice 10: Steam achievements**
   > After a sync, a best-effort stage reads unlock dates for recently played games. The recap shows "N achievements" per month and "N achievements on Steam" in the numbers. When game details are private, the figure is left out and the note explains why.
   - [x] Add the achievements runtime (tech §2.5):
     - The leaf `src/shared/api/steam/achievements-fetch.ts` with a Zod response schema.
@@ -470,7 +470,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - a Dec 30, 2026 unlock recorded Jan 3, 2027 is excluded from the closed 2026 recap.
     **[Agent: prisma-database]**
   - [x] Terraform: `steam-achievements-q` and its DLQ, the `steam-achievements` Lambda (stub, 7-day log group, event source mapping with batch size 1, `maximum_concurrency` 1, `ReportBatchItemFailures`), and SSM wiring for the Steam key. Grant gather `sqs:SendMessage` on the new queue. Add the function to `deploy.yml`. Run `fmt` and `validate`. Update the runbook with the owner's apply steps. **[Agent: aws-infra]**
-  - [ ] Verify the slice end-to-end:
+  - [x] Verify the slice end-to-end:
     1. Run the full gate plus `typecheck:lambdas`, `build:lambdas`, `smoke:lambdas` and `terraform validate`.
     2. Run a stubbed sync through the `inline` transport with 5 achievements unlocked June 10, 2026.
     3. Start the dev server in the background and record its PID.
@@ -480,7 +480,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     5. Clean up: delete every screenshot and seed script, stop the dev server and browser by their PIDs, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 11: Product and architecture documents**
+- [x] **Slice 11: Product and architecture documents**
   - [x] Update the docs (tech §2.10):
     - `context/product/product-definition.md`: amend the anti-metric line and the "year-in-review counters" non-goal with "except in the person's own, private year in review".
     - `context/product/roadmap.md`: tick the archived "Year-in-Review / Wrapped" entry with a note pointing to spec 033 (ticked, never deleted).
