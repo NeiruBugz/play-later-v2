@@ -190,7 +190,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
 
 - [ ] **Slice 3: "Continue [title] in 2027?" closes the open recap**
   > The closing section names the game the Home question would ask about (or the first Up Next game), on its tint, and links to its game page. The remaining Playing games and Up Next follow as small covers.
-  - [ ] Lift the Home ordering (`getLibrary` + `getLatestSessionDates` + `orderContinueGames`, `features/dashboard/api/get-dashboard-page-data.worker.ts:40-63`) to an entity or shared model, so Home and the recap share one implementation.
+  - [x] Lift the Home ordering (`getLibrary` + `getLatestSessionDates` + `orderContinueGames`, `features/dashboard/api/get-dashboard-page-data.worker.ts:40-63`) to an entity or shared model, so Home and the recap share one implementation.
     - Home keeps its behaviour, with its existing tests still green.
     - Add the Playing + Up Next fact to `load-year-facts`.
     **[Agent: tanstack-fullstack]**

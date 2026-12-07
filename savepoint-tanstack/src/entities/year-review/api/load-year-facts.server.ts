@@ -1,8 +1,11 @@
 import { prisma } from "@/shared/lib/db.server";
+import { orderContinueGames } from "@/shared/lib/order-continue-games";
 import { parseTimeZone } from "@/shared/lib/time-zone";
 
 import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import type {
+  ContinueFact,
+  ContinueFacts,
   DoneFact,
   GameFact,
   NoteFact,
@@ -23,25 +26,81 @@ export async function loadYearFacts(
   db: YearFactsDb = prisma
 ): Promise<YearFacts> {
   const zone = parseTimeZone(timeZone);
-  const [plays, doneItems, notes] = await Promise.all([
+  const [plays, doneItems, notes, continueFacts] = await Promise.all([
     loadPlays(db, userId, year, zone),
     loadDoneItems(db, userId, year, zone),
     loadNotes(db, userId, year, zone),
+    loadContinue(db, userId),
   ]);
-  const games = await loadGames(db, collectGameIds(plays, doneItems, notes));
-  return { plays, doneItems, notes, games };
+  const games = await loadGames(
+    db,
+    collectGameIds(plays, doneItems, notes, continueFacts)
+  );
+  return { plays, doneItems, notes, continue: continueFacts, games };
 }
 
 function collectGameIds(
   plays: PlayFact[],
   doneItems: DoneFact[],
-  notes: NoteFact[]
+  notes: NoteFact[],
+  { playing, upNext }: ContinueFacts
 ): string[] {
   const ids = new Set<string>();
-  for (const { gameId } of [...plays, ...doneItems, ...notes]) {
+  for (const { gameId } of [
+    ...plays,
+    ...doneItems,
+    ...notes,
+    ...playing,
+    ...upNext,
+  ]) {
     if (gameId !== null) ids.add(gameId);
   }
   return [...ids];
+}
+
+type PlayingRow = ContinueFact & {
+  title: string;
+  lastSessionAt: Date | null;
+  becamePlayingAt: Date | null;
+};
+
+async function loadContinue(
+  db: YearFactsDb,
+  userId: string
+): Promise<ContinueFacts> {
+  const [playingRows, upNext] = await Promise.all([
+    db.$queryRaw<PlayingRow[]>`
+      SELECT
+        li."id"::text AS "libraryItemId",
+        li."gameId" AS "gameId",
+        g."title" AS "title",
+        li."statusChangedAt" AS "becamePlayingAt",
+        (
+          SELECT MAX(j."createdAt")
+          FROM "JournalEntry" j
+          WHERE j."userId" = li."userId"
+            AND j."gameId" = li."gameId"
+            AND j."playedMinutes" > 0
+        ) AS "lastSessionAt"
+      FROM "LibraryItem" li
+      JOIN "Game" g ON g."id" = li."gameId"
+      WHERE li."userId" = ${userId}
+        AND li."status" = 'PLAYING'
+    `,
+    db.$queryRaw<ContinueFact[]>`
+      SELECT
+        li."id"::text AS "libraryItemId",
+        li."gameId" AS "gameId"
+      FROM "LibraryItem" li
+      WHERE li."userId" = ${userId}
+        AND li."upNextPosition" IS NOT NULL
+      ORDER BY li."upNextPosition"
+    `,
+  ]);
+  const playing = orderContinueGames(
+    playingRows.map((row) => ({ ...row, game: { title: row.title } }))
+  ).map(({ libraryItemId, gameId }) => ({ libraryItemId, gameId }));
+  return { playing, upNext };
 }
 
 type GameRow = {

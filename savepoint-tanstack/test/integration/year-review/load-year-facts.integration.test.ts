@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { loadYearFacts } from "@/entities/year-review/api/load-year-facts.server";
+import { getDashboardPageDataWorker } from "@/features/dashboard/api/get-dashboard-page-data.worker";
 
 import {
   createGame,
@@ -572,5 +573,217 @@ describe("loadYearFacts: transaction client", () => {
     );
 
     expect(facts.notes.map(({ id }) => id)).toEqual([note.id]);
+  });
+});
+
+describe("loadYearFacts: Playing and Up Next now", () => {
+  async function seedContinueQueue() {
+    const user = await createUser(db.prisma);
+    const gameIds = {
+      sessionNewest: (await createGame(db.prisma, { title: "Session Newest" }))
+        .id,
+      becamePlayingLater: (
+        await createGame(db.prisma, { title: "Became Playing Later" })
+      ).id,
+      sessionOldest: (await createGame(db.prisma, { title: "Session Oldest" }))
+        .id,
+      noSession: (await createGame(db.prisma, { title: "No Session" })).id,
+      queuedSecond: (await createGame(db.prisma, { title: "Queued Second" }))
+        .id,
+      queuedFirst: (
+        await createGame(db.prisma, {
+          title: "Queued First",
+          coverImage: "co9xyz",
+          coverHue: 40,
+          coverChroma: 0.1,
+        })
+      ).id,
+      queuedDone: (await createGame(db.prisma, { title: "Queued Done" })).id,
+    };
+    const items = {
+      sessionNewest: await createLibraryItem(db.prisma, {
+        userId: user.id,
+        gameId: gameIds.sessionNewest,
+        status: "PLAYING",
+        statusChangedAt: new Date("2025-01-01T00:00:00.000Z"),
+      }),
+      becamePlayingLater: await createLibraryItem(db.prisma, {
+        userId: user.id,
+        gameId: gameIds.becamePlayingLater,
+        status: "PLAYING",
+        statusChangedAt: new Date("2026-03-05T00:00:00.000Z"),
+      }),
+      sessionOldest: await createLibraryItem(db.prisma, {
+        userId: user.id,
+        gameId: gameIds.sessionOldest,
+        status: "PLAYING",
+        statusChangedAt: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+      noSession: await createLibraryItem(db.prisma, {
+        userId: user.id,
+        gameId: gameIds.noSession,
+        status: "PLAYING",
+        statusChangedAt: new Date("2026-02-20T00:00:00.000Z"),
+      }),
+      queuedSecond: await createLibraryItem(db.prisma, {
+        userId: user.id,
+        gameId: gameIds.queuedSecond,
+        status: "WANT",
+        upNextPosition: 2,
+      }),
+      queuedFirst: await createLibraryItem(db.prisma, {
+        userId: user.id,
+        gameId: gameIds.queuedFirst,
+        status: "WANT",
+        upNextPosition: 1,
+      }),
+      queuedDone: await createLibraryItem(db.prisma, {
+        userId: user.id,
+        gameId: gameIds.queuedDone,
+        status: "DONE",
+        upNextPosition: 3,
+      }),
+    };
+    await createNote(db.prisma, {
+      userId: user.id,
+      gameId: gameIds.sessionNewest,
+      playedMinutes: 60,
+      createdAt: new Date("2026-05-01T00:00:00.000Z"),
+    });
+    await createNote(db.prisma, {
+      userId: user.id,
+      gameId: gameIds.sessionOldest,
+      playedMinutes: 30,
+      createdAt: new Date("2026-01-10T00:00:00.000Z"),
+    });
+    await createNote(db.prisma, {
+      userId: user.id,
+      gameId: gameIds.noSession,
+      playedMinutes: null,
+      createdAt: new Date("2026-06-01T00:00:00.000Z"),
+    });
+    return { user, gameIds, items };
+  }
+
+  it("returns the Playing games in Home's Continue order, most recently played first and falling back to when they became Playing", async () => {
+    const { user, gameIds, items } = await seedContinueQueue();
+
+    const facts = await loadYearFacts({
+      userId: user.id,
+      year: 2026,
+      timeZone: "UTC",
+    });
+
+    expect(facts.continue.playing).toEqual([
+      {
+        libraryItemId: String(items.sessionNewest.id),
+        gameId: gameIds.sessionNewest,
+      },
+      {
+        libraryItemId: String(items.becamePlayingLater.id),
+        gameId: gameIds.becamePlayingLater,
+      },
+      {
+        libraryItemId: String(items.noSession.id),
+        gameId: gameIds.noSession,
+      },
+      {
+        libraryItemId: String(items.sessionOldest.id),
+        gameId: gameIds.sessionOldest,
+      },
+    ]);
+  });
+
+  it("agrees with what Home lists, in the same order", async () => {
+    const { user } = await seedContinueQueue();
+
+    const facts = await loadYearFacts({
+      userId: user.id,
+      year: 2026,
+      timeZone: "UTC",
+    });
+    const home = await getDashboardPageDataWorker(user.id);
+
+    expect(facts.continue.playing.map(({ gameId }) => gameId)).toEqual(
+      home.playing.map((item) => item.gameId)
+    );
+    expect(facts.continue.upNext.map(({ gameId }) => gameId)).toEqual(
+      home.upNextQueue.map((item) => item.gameId)
+    );
+  });
+
+  it("returns the Up Next queue in queue order, a queued Done game included", async () => {
+    const { user, gameIds, items } = await seedContinueQueue();
+
+    const facts = await loadYearFacts({
+      userId: user.id,
+      year: 2026,
+      timeZone: "UTC",
+    });
+
+    expect(facts.continue.upNext).toEqual([
+      {
+        libraryItemId: String(items.queuedFirst.id),
+        gameId: gameIds.queuedFirst,
+      },
+      {
+        libraryItemId: String(items.queuedSecond.id),
+        gameId: gameIds.queuedSecond,
+      },
+      {
+        libraryItemId: String(items.queuedDone.id),
+        gameId: gameIds.queuedDone,
+      },
+    ]);
+  });
+
+  it("gives metadata to a game that appears only in Up Next", async () => {
+    const { user, gameIds } = await seedContinueQueue();
+
+    const facts = await loadYearFacts({
+      userId: user.id,
+      year: 2026,
+      timeZone: "UTC",
+    });
+
+    expect(facts.games[gameIds.queuedFirst]).toEqual({
+      title: "Queued First",
+      slug: expect.any(String),
+      coverImageId: "co9xyz",
+      tint: { hue: 40, chroma: 0.1 },
+    });
+  });
+
+  it("is the state now: it does not depend on the year and leaves out other people's games", async () => {
+    const { user, gameIds } = await seedContinueQueue();
+    const other = await createUser(db.prisma);
+    const otherGame = await createGame(db.prisma);
+    await createLibraryItem(db.prisma, {
+      userId: other.id,
+      gameId: otherGame.id,
+      status: "PLAYING",
+    });
+
+    const facts = await loadYearFacts({
+      userId: user.id,
+      year: 2024,
+      timeZone: "UTC",
+    });
+
+    expect(facts.continue.playing).toHaveLength(4);
+    expect(facts.continue.playing.map(({ gameId }) => gameId)).not.toContain(
+      otherGame.id
+    );
+    expect(facts.games[gameIds.sessionNewest]).toBeDefined();
+  });
+
+  it("runs on a transaction client passed in", async () => {
+    const { user, gameIds } = await seedContinueQueue();
+
+    const facts = await db.prisma.$transaction((tx) =>
+      loadYearFacts({ userId: user.id, year: 2026, timeZone: "UTC" }, tx)
+    );
+
+    expect(facts.continue.playing[0]?.gameId).toBe(gameIds.sessionNewest);
   });
 });

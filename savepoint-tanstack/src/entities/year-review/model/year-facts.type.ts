@@ -36,9 +36,20 @@ export type GameFact = {
   tint: { hue: number; chroma: number } | null;
 };
 
+export type ContinueFact = {
+  libraryItemId: string;
+  gameId: string;
+};
+
+export type ContinueFacts = {
+  playing: ContinueFact[];
+  upNext: ContinueFact[];
+};
+
 export type YearFacts = {
   plays: PlayFact[];
   doneItems: DoneFact[];
   notes: NoteFact[];
+  continue: ContinueFacts;
   games: Record<string, GameFact>;
 };

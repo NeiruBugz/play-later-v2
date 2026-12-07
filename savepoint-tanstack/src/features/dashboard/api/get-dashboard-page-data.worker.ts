@@ -8,8 +8,7 @@ import {
 } from "@/entities/library-item/api/get-library.server";
 import { toUtcCalendarDay } from "@/shared/lib/date";
 import { UnauthorizedError } from "@/shared/lib/errors";
-
-import { orderContinueGames } from "../model/order-continue-games";
+import { orderContinueGames } from "@/shared/lib/order-continue-games";
 
 export type DashboardStatusCounts = {
   WANT: number;

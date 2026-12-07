@@ -9,7 +9,10 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `model/year-facts.type` - `YearFacts`, the builder's INPUT. Rows arrive with
   `localMonth` (1-12) and `localDay` (`YYYY-MM-DD`) already computed;
   `PlayFact.startedLocalDay` and `DoneFact.localDay` let the builder order
-  events by day without time-zone math.
+  events by day without time-zone math. `continue: { playing, upNext }`
+  (`ContinueFact = { libraryItemId, gameId }`) is the CURRENT state at load
+  time, not the year's history: Playing in Home's Continue order, Up Next in
+  queue order.
 - `model/year-review-content` - the V1 Zod schema (`discriminatedUnion("v")`)
   and inferred types. Every block is defined up front; later slices fill them.
   Numbers are raw counts and minutes, never formatted strings. A figure at zero
@@ -41,7 +44,7 @@ facts into one content shape, shared by the live (open) view and the frozen
   returns `YearFacts` (plays overlapping the year, Done items, notes and
   sessions) plus `games`: title, slug, cover image id and tint (null when hue or
   chroma is null) for every distinct game id in those facts, keyed by `gameId`.
-  Three raw queries in `Promise.all`, then one `id = ANY(...)` games query (none
+  Four raw queries (plays, Done, notes, Continue) in `Promise.all`, then one `id = ANY(...)` games query (none
   when there are no ids); `db` may be a transaction client so the close can read
   a consistent snapshot. Steam facts are not here.
 - `api/get-year-review.server` - `getYearReview({ viewerId, handle, year, timeZone, now? })`,
@@ -72,6 +75,10 @@ facts into one content shape, shared by the live (open) view and the frozen
   `statusChangedAt` in the year, so a game moved back to Playing is absent.
 - Games added to the library are never counted.
 - Busiest month ties go to the earlier month.
+- Playing and Up Next order comes from the shared `orderContinueGames`
+  (`@/shared/lib/order-continue-games`), the same function Home uses; an
+  integration test compares the loader with `getDashboardPageDataWorker`.
+  Continue game ids are included in `games`.
 
 ## Facts and content contract
 
