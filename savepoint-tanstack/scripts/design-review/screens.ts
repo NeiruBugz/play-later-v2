@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import type { Locator, Page } from "@playwright/test";
 
 export type ReviewContext = {
@@ -63,6 +64,67 @@ const gotoGameLinkedFrom = async (
   const slug = pick(slugs);
   if (!slug) throw new ScreenSkipped(`no matching game link on ${listingPath}`);
   await page.goto(`/games/${slug}`);
+};
+
+const RECAP_YEAR = new Date().getFullYear();
+const EMPTY_ACCOUNT_RECAP_HANDLE = "review-033-empty";
+
+const recapPath = (handle: string) =>
+  `/u/${handle}/year-in-review/${RECAP_YEAR}`;
+
+const markOwnRecapUnopened = () => {
+  const result = spawnSync(
+    "docker",
+    [
+      "exec",
+      "-i",
+      process.env.REVIEW_DB_CONTAINER ?? "savepoint-postgres",
+      "psql",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-v",
+      `email=${process.env.REVIEW_EMAIL ?? ""}`,
+      "-U",
+      "postgres",
+      "-d",
+      "savepoint-db",
+    ],
+    {
+      input: `UPDATE "YearReview" SET "firstOpenedAt" = NULL WHERE year = ${RECAP_YEAR} AND "userId" = (SELECT id FROM "user" WHERE email = :'email');`,
+      encoding: "utf8",
+    }
+  );
+  if (result.error || result.status !== 0) {
+    throw new Error(
+      `could not reset the recap to unopened: ${result.error?.message ?? result.stderr}`
+    );
+  }
+};
+
+const signInAsEmptyAccount = async (page: Page) => {
+  const email = process.env.REVIEW_EMPTY_EMAIL;
+  const password = process.env.REVIEW_EMPTY_PASSWORD;
+  if (!email || !password) {
+    throw new ScreenSkipped(
+      "set REVIEW_EMPTY_EMAIL and REVIEW_EMPTY_PASSWORD (the seeded audit_empty account)"
+    );
+  }
+  const response = await page
+    .context()
+    .request.post("/api/auth/sign-in/email", {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { email, password },
+    });
+  if (!response.ok()) {
+    throw new Error(`audit_empty sign-in failed (${response.status()})`);
+  }
+};
+
+const openGameOfTheYearPicker = async (page: Page, ctx: ReviewContext) => {
+  await page.goto(recapPath(ctx.username));
+  const change = page.getByRole("button", { name: "Change", exact: true });
+  await change.waitFor({ state: "visible" });
+  await repeatUntilVisible(() => change.click(), page.getByRole("dialog"));
 };
 
 const FIXTURE_GAME_SLUGS = {
@@ -210,6 +272,34 @@ export const SCREENS: Screen[] = [
       await page.goto(`/u/${ctx.username}/following`);
     },
   },
+  {
+    id: "home-year-card",
+    auth: true,
+    open: async (page) => {
+      markOwnRecapUnopened();
+      await page.goto("/dashboard");
+    },
+  },
+  {
+    id: "year-in-review",
+    auth: true,
+    open: async (page, ctx) => {
+      await page.goto(recapPath(ctx.username));
+    },
+  },
+  {
+    id: "year-in-review-picker",
+    auth: true,
+    open: openGameOfTheYearPicker,
+  },
+  {
+    id: "profile-year-link",
+    auth: true,
+    open: async (page, ctx) => {
+      await page.goto(recapPath(ctx.username));
+      await page.goto(`/u/${ctx.username}`);
+    },
+  },
   { id: "settings-profile", auth: true, path: "/settings/profile" },
   { id: "settings-account", auth: true, path: "/settings/account" },
   { id: "settings-play", auth: true, path: "/settings/play" },
@@ -242,5 +332,13 @@ export const SCREENS: Screen[] = [
     id: "error-state",
     auth: true,
     skip: "Error states need a forced server failure; not reachable with seeded data.",
+  },
+  {
+    id: "year-in-review-empty",
+    auth: true,
+    open: async (page) => {
+      await signInAsEmptyAccount(page);
+      await page.goto(recapPath(EMPTY_ACCOUNT_RECAP_HANDLE));
+    },
   },
 ];
