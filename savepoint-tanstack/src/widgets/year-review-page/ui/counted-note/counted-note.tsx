@@ -4,7 +4,7 @@ import type { CountedNoteProps } from "./counted-note.type";
 
 const NOVEMBER_RECORDING_YEAR = 2026;
 
-export function CountedNote({ year }: CountedNoteProps) {
+export function CountedNote({ year, steamConnected }: CountedNoteProps) {
   const headingId = useId();
 
   return (
@@ -24,6 +24,15 @@ export function CountedNote({ year }: CountedNoteProps) {
           &quot;Time played&quot; is the time you logged plus Steam hours
           recorded at your syncs, added together.
         </li>
+        {steamConnected ? (
+          <>
+            <li>
+              Steam hours are counted from your first sync after the year in
+              review arrived, at the date of each sync.
+            </li>
+            <li>Sync Steam before the year ends to include December.</li>
+          </>
+        ) : null}
         {year === NOVEMBER_RECORDING_YEAR ? (
           <li>
             Continue? began recording play dates and endings automatically in

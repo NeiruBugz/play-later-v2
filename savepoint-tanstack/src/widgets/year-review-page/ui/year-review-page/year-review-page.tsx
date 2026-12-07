@@ -56,7 +56,9 @@ export function YearReviewPage({
           year={year}
           isOpen={isOpen}
         />
-        {showsYear ? <CountedNote year={year} /> : null}
+        {showsYear ? (
+          <CountedNote year={year} steamConnected={content.steamConnected} />
+        ) : null}
       </div>
     </div>
   );

@@ -423,7 +423,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
       - integration: Oct 12 → October "Played on Steam"; Nov 18 still shown after a Feb 2027 replay; an off-library Sep 5 row; disconnect hides Steam in the open recap; a closed recap keeps it;
       - unit: "Sync Steam before the year ends to include December." appears only when connected.
     **[Agent: tanstack-fullstack]**
-  - [ ] Render Steam parts and off-library rows:
+  - [x] Render Steam parts and off-library rows:
     - `GameCover src={null}` with `name=""`, a null tint, the "on Steam" label and no link.
     - Steam lines in `CountedNote`.
     - Component tests: an off-library row has no link and has the label; there is no Steam text when not connected.

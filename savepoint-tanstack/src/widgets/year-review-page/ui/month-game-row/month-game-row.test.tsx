@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-node-access -- the tint is exposed only as data attributes on a role-less wrapper */
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -88,6 +89,51 @@ describe("MonthGameRow", () => {
       expect(screen.getByText("Balatro")).toBeVisible();
       expect(elements.getOnSteamLabel()).toBeVisible();
       expect(elements.queryAnyLink()).toBeNull();
+    });
+
+    it("shows a cover placeholder with no image and no name", () => {
+      render(
+        <MonthGameRow
+          row={buildRow({ gameKey: "steam:2379780" })}
+          game={steamOnlyGame}
+        />
+      );
+      expect(
+        screen.queryByRole("img", { name: "Cover for Balatro" })
+      ).toBeNull();
+      expect(document.querySelector("img")).toBeNull();
+    });
+
+    it("sits on the plain surface, not a tint", () => {
+      render(
+        <MonthGameRow
+          row={buildRow({ gameKey: "steam:2379780" })}
+          game={steamOnlyGame}
+        />
+      );
+      expect(document.querySelector("[data-variant='panel']")).toHaveAttribute(
+        "data-tint",
+        "off"
+      );
+    });
+
+    it("still shows its Steam parts and notes", () => {
+      render(
+        <MonthGameRow
+          row={buildRow({
+            gameKey: "steam:2379780",
+            parts: [
+              { type: "steamMinutes", minutes: 360 },
+              { type: "steamPlayed" },
+            ],
+            notes: [],
+          })}
+          game={steamOnlyGame}
+        />
+      );
+      expect(elements.getLine()).toHaveTextContent(
+        /^6 h on Steam · Played on Steam$/
+      );
     });
   });
 

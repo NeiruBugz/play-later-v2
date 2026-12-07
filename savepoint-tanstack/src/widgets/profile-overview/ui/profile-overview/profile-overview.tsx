@@ -244,6 +244,7 @@ function YearReviewRow({ handle, newestYear }: YearReviewRowProps) {
     <Link
       to="/u/$username/year-in-review/$year"
       params={{ username: handle, year: String(newestYear) }}
+      preload={false}
       className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 text-base font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring md:max-w-sm md:text-sm"
     >
       <span className="flex items-center gap-2.5">

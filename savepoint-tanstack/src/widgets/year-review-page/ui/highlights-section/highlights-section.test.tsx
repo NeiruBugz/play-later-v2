@@ -1,6 +1,6 @@
 /* eslint-disable testing-library/no-node-access -- the tint is exposed only as data attributes and custom properties on a role-less wrapper */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import type { YearReviewContentV1 } from "@/entities/year-review";
 
@@ -140,6 +140,67 @@ describe("HighlightsSection", () => {
         />
       );
       expect(elements.queryHeading()).toBeNull();
+    });
+  });
+
+  describe("given Steam-only games behind every card", () => {
+    const steamGames: YearReviewContentV1["games"] = {
+      "steam:1": { kind: "steam", title: "Balatro", tint: null },
+      "steam:2": { kind: "steam", title: "Hades", tint: null },
+      "steam:3": { kind: "steam", title: "Vampire Survivors", tint: null },
+    };
+
+    beforeEach(() => {
+      render(
+        <HighlightsSection
+          highlights={{
+            first: "steam:1",
+            last: "steam:2",
+            mostEvenings: { gameKey: "steam:3", minutes: 1470 },
+            stayedNotes: [
+              { gameKey: "steam:1", localDay: "2026-05-02", text: "Joker run" },
+            ],
+          }}
+          games={steamGames}
+          eveningMinutes={105}
+          isOpen
+        />
+      );
+    });
+
+    it("names each game on its card", () => {
+      expect(elements.getSentence(/Your year began with/)).toBe(
+        "Your year began with Balatro"
+      );
+      expect(elements.getSentence(/Most recently:/)).toBe(
+        "Most recently: Hades"
+      );
+      expect(elements.getSentence(/— About 14 evenings/)).toBe(
+        "Vampire Survivors — About 14 evenings"
+      );
+    });
+
+    it("sets each card on the plain surface", () => {
+      expect(elements.getCardTint(/Your year began with/)).toHaveAttribute(
+        "data-tint",
+        "off"
+      );
+      expect(elements.getCardTint(/Most recently:/)).toHaveAttribute(
+        "data-tint",
+        "off"
+      );
+      expect(elements.getCardTint(/— About 14 evenings/)).toHaveAttribute(
+        "data-tint",
+        "off"
+      );
+    });
+
+    it("links to no game page", () => {
+      expect(screen.queryByRole("link")).toBeNull();
+    });
+
+    it("shows the stayed note of a Steam-only game", () => {
+      expect(screen.getByText("Joker run")).toBeVisible();
     });
   });
 });

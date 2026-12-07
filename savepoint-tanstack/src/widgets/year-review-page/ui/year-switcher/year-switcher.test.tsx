@@ -8,17 +8,20 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
     params,
+    preload,
     children,
     ...rest
   }: {
     to: string;
     params: { username: string; year: string };
+    preload?: false;
     children: ReactNode;
   }) => (
     <a
       href={to
         .replace("$username", params.username)
         .replace("$year", params.year)}
+      data-preload={String(preload)}
       {...rest}
     >
       {children}
@@ -61,6 +64,12 @@ describe("YearSwitcher", () => {
         "aria-current",
         "page"
       );
+    });
+
+    it("does not preload any year, so hovering never closes a past year", () => {
+      expect(
+        elements.getYearLinks().map((link) => link.dataset.preload)
+      ).toEqual(["false", "false"]);
     });
 
     it("leaves the other years unmarked", () => {

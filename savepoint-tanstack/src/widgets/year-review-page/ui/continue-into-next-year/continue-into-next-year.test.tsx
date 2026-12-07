@@ -230,4 +230,29 @@ describe("ContinueIntoNextYear", () => {
       expect(elements.getLinksIn(section)).toHaveLength(1);
     });
   });
+
+  describe("given a Steam-only lead", () => {
+    it("shows it without a link, on the plain surface, when closed", () => {
+      renderSection({
+        carried: { lead: "steam:1", playing: [], upNext: [] },
+        isOpen: false,
+      });
+      const section = screen.getByRole("region", { name: "Carried into 2027" });
+      expect(within(section).getByText("Balatro")).toBeVisible();
+      expect(within(section).queryByRole("link")).toBeNull();
+      // eslint-disable-next-line testing-library/no-node-access -- the tint is exposed only as data attributes on a role-less wrapper
+      expect(section.closest("[data-tint]")).toHaveAttribute(
+        "data-tint",
+        "off"
+      );
+    });
+
+    it("asks the question without a link when open", () => {
+      renderSection({
+        carried: { lead: "steam:1", playing: [], upNext: [] },
+      });
+      const section = elements.getSection("Continue Balatro in 2027?");
+      expect(within(section).queryByRole("link")).toBeNull();
+    });
+  });
 });

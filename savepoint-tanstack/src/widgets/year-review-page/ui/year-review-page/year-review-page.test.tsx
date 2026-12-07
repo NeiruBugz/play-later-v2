@@ -184,6 +184,67 @@ describe("YearReviewPage", () => {
     });
   });
 
+  describe("given a Steam-only game with the most evenings", () => {
+    const steamYear = buildContent({
+      numbers: { gamesPlayed: 1, minutesPlayed: 600 },
+      games: { "steam:1": { kind: "steam", title: "Balatro", tint: null } },
+      months: [
+        {
+          month: 3,
+          rows: [
+            {
+              gameKey: "steam:1",
+              parts: [{ type: "steamMinutes", minutes: 600 }],
+              notes: [],
+            },
+          ],
+        },
+      ],
+      highlights: {
+        first: "steam:1",
+        mostEvenings: { gameKey: "steam:1", minutes: 600 },
+        stayedNotes: [],
+      },
+    });
+
+    it("leaves the opening on the plain surface", () => {
+      render(<YearReviewPage content={steamYear} isOpen />);
+      expect(elements.getOpening()).toHaveAttribute("data-tint", "off");
+    });
+
+    it("links to no game page anywhere on the page", () => {
+      render(<YearReviewPage content={steamYear} isOpen />);
+      expect(screen.queryByRole("link")).toBeNull();
+    });
+  });
+
+  describe("given Steam is connected", () => {
+    it("adds the Steam lines to the note on what's counted", () => {
+      render(
+        <YearReviewPage
+          content={buildContent({ ...activeYear, steamConnected: true })}
+          isOpen
+        />
+      );
+      expect(
+        within(elements.queryCounted() as HTMLElement).getByText(
+          "Sync Steam before the year ends to include December."
+        )
+      ).toBeVisible();
+    });
+  });
+
+  describe("given Steam is not connected", () => {
+    it("shows no Steam line in the note on what's counted", () => {
+      render(<YearReviewPage content={activeYear} isOpen />);
+      expect(
+        screen.queryByText(
+          "Sync Steam before the year ends to include December."
+        )
+      ).toBeNull();
+    });
+  });
+
   describe("given a year with something carried into the next one", () => {
     it("shows the closing section after the highlights and before the note on what's counted", () => {
       render(<YearReviewPage content={continuingYear} isOpen />);

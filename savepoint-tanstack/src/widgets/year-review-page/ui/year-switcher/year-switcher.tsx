@@ -24,6 +24,7 @@ export function YearSwitcher({
               key={year}
               to="/u/$username/year-in-review/$year"
               params={{ username: handle, year: String(year) }}
+              preload={false}
               aria-current={isCurrent ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-11 items-center rounded-full px-4 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring md:text-sm",

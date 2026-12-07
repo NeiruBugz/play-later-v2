@@ -13,13 +13,16 @@ vi.mock("@tanstack/react-router", () => ({
     children,
     to,
     params,
+    preload,
     ...rest
   }: {
     children: React.ReactNode;
     to: string;
     params?: Record<string, string>;
+    preload?: false;
   } & React.HTMLAttributes<HTMLAnchorElement>) => (
     <a
+      data-preload={String(preload)}
       href={Object.entries(params ?? {}).reduce(
         (resolved, [name, value]) => resolved.replace(`$${name}`, value),
         to
@@ -386,6 +389,13 @@ describe("ProfileOverview", () => {
       expect(elements.getYearInReviewLink()).toHaveAttribute(
         "href",
         "/u/ada/year-in-review/2027"
+      );
+    });
+
+    it("does not preload the recap, so hovering never counts as opening it", () => {
+      expect(elements.getYearInReviewLink()).toHaveAttribute(
+        "data-preload",
+        "false"
       );
     });
 
