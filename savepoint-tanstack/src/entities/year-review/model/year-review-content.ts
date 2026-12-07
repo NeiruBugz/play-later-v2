@@ -72,6 +72,7 @@ const highlightsSchema = z.object({
 
 const carriedSchema = z.object({
   lead: gameKeySchema.optional(),
+  leadFrom: z.enum(["playing", "upNext"]).optional(),
   playing: z.array(gameKeySchema),
   upNext: z.array(gameKeySchema),
 });

@@ -161,7 +161,10 @@ describe("ContinueIntoNextYear", () => {
     });
 
     it("lists the lead first, then Playing, then Up Next, captioned", () => {
-      renderSection({ carried: closedCarried, isOpen: false });
+      renderSection({
+        carried: { ...closedCarried, leadFrom: "playing" },
+        isOpen: false,
+      });
       expect(linkLabels(elements.getSection("Carried into 2027"))).toEqual([
         "Game P Playing",
         "Game O Playing",
@@ -169,15 +172,54 @@ describe("ContinueIntoNextYear", () => {
       ]);
     });
 
-    it("leaves the lead's caption out when the data cannot say which list it came from", () => {
+    it("captions the lead Playing when it came from Playing", () => {
       renderSection({
-        carried: { lead: "lib:p", playing: [], upNext: ["lib:q"] },
+        carried: {
+          lead: "lib:p",
+          leadFrom: "playing",
+          playing: [],
+          upNext: ["lib:q"],
+        },
         isOpen: false,
       });
       expect(linkLabels(elements.getSection("Carried into 2027"))).toEqual([
-        "Game P",
+        "Game P Playing",
         "Game Q Up Next",
       ]);
+    });
+
+    it("captions the lead Up Next when it came from Up Next", () => {
+      renderSection({
+        carried: {
+          lead: "lib:q",
+          leadFrom: "upNext",
+          playing: [],
+          upNext: ["lib:r"],
+        },
+        isOpen: false,
+      });
+      expect(linkLabels(elements.getSection("Carried into 2027"))).toEqual([
+        "Game Q Up Next",
+        "Game R Up Next",
+      ]);
+    });
+
+    it("leaves the lead uncaptioned for a snapshot frozen before leadFrom existed", () => {
+      renderSection({
+        carried: { lead: "lib:q", playing: [], upNext: ["lib:r"] },
+        isOpen: false,
+      });
+      expect(linkLabels(elements.getSection("Carried into 2027"))).toEqual([
+        "Game Q",
+        "Game R Up Next",
+      ]);
+    });
+
+    it("leaves a Playing lead uncaptioned in an old snapshot too, even beside other Playing games", () => {
+      renderSection({ carried: closedCarried, isOpen: false });
+      expect(linkLabels(elements.getSection("Carried into 2027"))[0]).toBe(
+        "Game P"
+      );
     });
 
     it("links each game to its game page", () => {

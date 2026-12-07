@@ -15,6 +15,8 @@ type CarriedGame = {
   caption?: Caption;
 };
 
+const LEAD_CAPTION = { playing: "Playing", upNext: "Up Next" } as const;
+
 const HEADING_CLASS_NAME =
   "font-display text-2xl font-semibold [overflow-wrap:anywhere] md:text-4xl";
 
@@ -121,7 +123,7 @@ export function ContinueIntoNextYear({
   const leadAsCover = describeCarried(
     carried.lead && !asksQuestion ? [carried.lead] : [],
     games,
-    playing.length > 0 ? "Playing" : undefined
+    carried.leadFrom ? LEAD_CAPTION[carried.leadFrom] : undefined
   );
   const covers = [...leadAsCover, ...playing, ...upNext];
 

@@ -4,7 +4,11 @@ import type { CountedNoteProps } from "./counted-note.type";
 
 const NOVEMBER_RECORDING_YEAR = 2026;
 
-export function CountedNote({ year, steamConnected }: CountedNoteProps) {
+export function CountedNote({
+  year,
+  steamConnected,
+  achievementsPrivate,
+}: CountedNoteProps) {
   const headingId = useId();
 
   return (
@@ -31,6 +35,12 @@ export function CountedNote({ year, steamConnected }: CountedNoteProps) {
               review arrived, at the date of each sync.
             </li>
             <li>Sync Steam before the year ends to include December.</li>
+            {achievementsPrivate ? (
+              <li>
+                Achievements aren&apos;t shown because your Steam game details
+                are private.
+              </li>
+            ) : null}
           </>
         ) : null}
         {year === NOVEMBER_RECORDING_YEAR ? (

@@ -22,6 +22,10 @@ describe("buildCarried", () => {
       expect(carried.lead).toBe("lib:p");
     });
 
+    it("records that the lead came from Playing", () => {
+      expect(carried.leadFrom).toBe("playing");
+    });
+
     it("does not repeat the lead, and shows Up Next after it", () => {
       expect(carried.playing).toEqual([]);
       expect(carried.upNext).toEqual(["lib:q", "lib:r"]);
@@ -32,6 +36,7 @@ describe("buildCarried", () => {
     it("leads with the first and keeps the rest in order", () => {
       expect(buildCarried(continueFacts(["p1", "p2", "p3"], ["q"]))).toEqual({
         lead: "lib:p1",
+        leadFrom: "playing",
         playing: ["lib:p2", "lib:p3"],
         upNext: ["lib:q"],
       });
@@ -42,6 +47,7 @@ describe("buildCarried", () => {
     it("leads with Game Q and shows only Game R below it", () => {
       expect(buildCarried(continueFacts([], ["q", "r"]))).toEqual({
         lead: "lib:q",
+        leadFrom: "upNext",
         playing: [],
         upNext: ["lib:r"],
       });
@@ -52,6 +58,7 @@ describe("buildCarried", () => {
     it("leads with it and has nothing below", () => {
       expect(buildCarried(continueFacts([], ["q"]))).toEqual({
         lead: "lib:q",
+        leadFrom: "upNext",
         playing: [],
         upNext: [],
       });
@@ -64,6 +71,7 @@ describe("buildCarried", () => {
 
       expect(carried).toEqual({ playing: [], upNext: [] });
       expect("lead" in carried).toBe(false);
+      expect("leadFrom" in carried).toBe(false);
     });
   });
 
@@ -71,6 +79,7 @@ describe("buildCarried", () => {
     it("shows it once, as Playing", () => {
       expect(buildCarried(continueFacts(["p1", "p2"], ["p2", "q"]))).toEqual({
         lead: "lib:p1",
+        leadFrom: "playing",
         playing: ["lib:p2"],
         upNext: ["lib:q"],
       });
@@ -79,6 +88,7 @@ describe("buildCarried", () => {
     it("does not repeat the lead in Up Next", () => {
       expect(buildCarried(continueFacts(["p"], ["p", "q"]))).toEqual({
         lead: "lib:p",
+        leadFrom: "playing",
         playing: [],
         upNext: ["lib:q"],
       });
@@ -95,7 +105,12 @@ describe("buildCarried", () => {
         upNext: [],
       });
 
-      expect(carried).toEqual({ lead: "lib:p", playing: [], upNext: [] });
+      expect(carried).toEqual({
+        lead: "lib:p",
+        leadFrom: "playing",
+        playing: [],
+        upNext: [],
+      });
     });
   });
 });

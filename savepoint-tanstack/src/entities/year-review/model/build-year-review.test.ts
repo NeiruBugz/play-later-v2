@@ -982,6 +982,7 @@ describe("buildYearReview: carried into next year", () => {
     it("leads with Game P and shows Game Q and Game R below it", () => {
       expect(content.carried).toEqual({
         lead: "lib:p",
+        leadFrom: "playing",
         playing: [],
         upNext: ["lib:q", "lib:r"],
       });
@@ -1005,6 +1006,7 @@ describe("buildYearReview: carried into next year", () => {
 
       expect(content.carried).toEqual({
         lead: "lib:q",
+        leadFrom: "upNext",
         playing: [],
         upNext: ["lib:r"],
       });

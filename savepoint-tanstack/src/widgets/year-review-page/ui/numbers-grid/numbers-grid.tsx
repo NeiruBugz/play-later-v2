@@ -38,11 +38,26 @@ function Figure({ value, label, size = "regular" }: FigureProps) {
 
 export function NumbersGrid({ numbers, eveningMinutes }: NumbersGridProps) {
   const headingId = useId();
-  const { timePlayed, gamesPlayed, started, done, notes, busiestMonth } =
-    buildNumberLabels({ numbers, eveningMinutes });
+  const {
+    timePlayed,
+    gamesPlayed,
+    started,
+    done,
+    notes,
+    achievements,
+    busiestMonth,
+  } = buildNumberLabels({ numbers, eveningMinutes });
 
   if (
-    !(timePlayed || gamesPlayed || started || done || notes || busiestMonth)
+    !(
+      timePlayed ||
+      gamesPlayed ||
+      started ||
+      done ||
+      notes ||
+      achievements ||
+      busiestMonth
+    )
   ) {
     return null;
   }
@@ -61,6 +76,7 @@ export function NumbersGrid({ numbers, eveningMinutes }: NumbersGridProps) {
         {started ? <Figure {...started} /> : null}
         {done ? <Figure {...done} /> : null}
         {notes ? <Figure {...notes} /> : null}
+        {achievements ? <Figure {...achievements} /> : null}
         {busiestMonth ? <Figure {...busiestMonth} size="word" /> : null}
       </dl>
     </section>

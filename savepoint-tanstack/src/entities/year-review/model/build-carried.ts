@@ -20,6 +20,6 @@ export function buildCarried(
     return { playing: [], upNext: [] };
   }
   return playing.length > 0
-    ? { lead, playing: rest, upNext }
-    : { lead, playing: [], upNext: rest };
+    ? { lead, leadFrom: "playing", playing: rest, upNext }
+    : { lead, leadFrom: "upNext", playing: [], upNext: rest };
 }

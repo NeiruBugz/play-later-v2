@@ -39,8 +39,11 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `model/build-carried` - `buildCarried(facts.continue)`: keys `lib:<gameId>`,
   lists deduped by game. The lead is the first Playing game, else the first Up
   Next game, and appears in neither list; a game in both lists stays in Playing.
-  Both empty gives `{ playing: [], upNext: [] }` with no `lead` (section
-  omitted). The lead is the game Home's question would ask about.
+  Both empty gives `{ playing: [], upNext: [] }` with no `lead` or `leadFrom`
+  (section omitted). The lead is the game Home's question would ask about.
+  `leadFrom` (`"playing" | "upNext"`) says which list the lead came from, so a
+  closed recap can caption it; it is optional in the schema so frozen V1
+  snapshots without it still parse (`v` stays 1).
 - `model/rank-most-evenings` - `rankMostEvenings(candidates)`, exported so Home
   can reuse it. Most minutes wins; ties go to the earlier `firstActivityDay`,
   then input order; zero minutes never ranks.

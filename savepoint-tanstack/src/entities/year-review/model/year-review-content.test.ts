@@ -75,6 +75,46 @@ describe("yearReviewContentSchema", () => {
     expect(yearReviewContentSchema.parse(content)).toEqual(content);
   });
 
+  it("accepts a carried block with the list its lead came from", () => {
+    const content = {
+      ...minimalContent,
+      carried: {
+        lead: "lib:g1",
+        leadFrom: "upNext",
+        playing: [],
+        upNext: ["lib:g2"],
+      },
+    };
+
+    expect(yearReviewContentSchema.parse(content)).toEqual(content);
+  });
+
+  it("accepts a frozen carried block written before leadFrom existed", () => {
+    const frozen = {
+      ...minimalContent,
+      carried: { lead: "lib:g1", playing: ["lib:g2"], upNext: [] },
+    };
+
+    const parsed = yearReviewContentSchema.parse(frozen);
+
+    expect(parsed).toEqual(frozen);
+    expect(parsed.carried).not.toHaveProperty("leadFrom");
+  });
+
+  it("rejects a leadFrom naming an unknown list", () => {
+    expect(() =>
+      yearReviewContentSchema.parse({
+        ...minimalContent,
+        carried: {
+          lead: "lib:g1",
+          leadFrom: "wishlist",
+          playing: [],
+          upNext: [],
+        },
+      })
+    ).toThrow();
+  });
+
   it("rejects an unknown version", () => {
     expect(() =>
       yearReviewContentSchema.parse({ ...minimalContent, v: 2 })

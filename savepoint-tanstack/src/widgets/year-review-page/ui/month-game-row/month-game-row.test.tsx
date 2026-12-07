@@ -161,6 +161,46 @@ describe("MonthGameRow", () => {
     });
   });
 
+  describe("given Steam achievements unlocked in the month", () => {
+    it("reads N achievements", () => {
+      render(
+        <MonthGameRow
+          row={buildRow({ parts: [{ type: "achievements", count: 5 }] })}
+          game={libraryGame}
+        />
+      );
+      expect(elements.getLine()).toHaveTextContent(/^5 achievements$/);
+    });
+
+    it("reads 1 achievement, not 1 achievements", () => {
+      render(
+        <MonthGameRow
+          row={buildRow({ parts: [{ type: "achievements", count: 1 }] })}
+          game={libraryGame}
+        />
+      );
+      expect(elements.getLine()).toHaveTextContent(/^1 achievement$/);
+    });
+
+    it("follows Steam play and precedes the Done part", () => {
+      render(
+        <MonthGameRow
+          row={buildRow({
+            parts: [
+              { type: "done", ending: null },
+              { type: "achievements", count: 12 },
+              { type: "steamPlayed" },
+            ],
+          })}
+          game={libraryGame}
+        />
+      );
+      expect(elements.getLine()).toHaveTextContent(
+        /^Played on Steam · 12 achievements · Done$/
+      );
+    });
+  });
+
   describe("given a single session", () => {
     it("reads 1 session, not 1 sessions", () => {
       render(

@@ -76,6 +76,59 @@ describe("NumbersGrid", () => {
     });
   });
 
+  describe("given Steam achievements unlocked in the year", () => {
+    it("shows the count over 'achievements on Steam'", () => {
+      render(
+        <NumbersGrid
+          eveningMinutes={EVENING_MINUTES}
+          numbers={{ gamesPlayed: 2, achievements: 5 }}
+        />
+      );
+      expect(elements.getFigures()).toContainEqual({
+        label: "achievements on Steam",
+        value: "5",
+      });
+    });
+
+    it("reads 1 achievement on Steam for a single one", () => {
+      render(
+        <NumbersGrid
+          eveningMinutes={EVENING_MINUTES}
+          numbers={{ achievements: 1 }}
+        />
+      );
+      expect(elements.getFigures()).toEqual([
+        { label: "achievement on Steam", value: "1" },
+      ]);
+    });
+
+    it("sits between notes and the busiest month", () => {
+      render(
+        <NumbersGrid
+          eveningMinutes={EVENING_MINUTES}
+          numbers={{ notes: 23, achievements: 41, busiestMonth: 3 }}
+        />
+      );
+      expect(elements.getFigures().map(({ label }) => label)).toEqual([
+        "notes",
+        "achievements on Steam",
+        "Busiest month",
+      ]);
+    });
+  });
+
+  describe("given no achievements figure", () => {
+    it("shows none when the count is absent or zero", () => {
+      render(
+        <NumbersGrid
+          eveningMinutes={EVENING_MINUTES}
+          numbers={{ gamesPlayed: 2, achievements: 0 }}
+        />
+      );
+      expect(elements.getRegion()).not.toHaveTextContent(/achievement/i);
+    });
+  });
+
   describe("given figures at zero or absent", () => {
     it("shows only the figures above zero", () => {
       render(

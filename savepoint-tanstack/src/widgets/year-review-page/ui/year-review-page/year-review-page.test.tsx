@@ -166,6 +166,53 @@ describe("YearReviewPage", () => {
     });
   });
 
+  describe("given Steam achievements and private game details", () => {
+    const PRIVATE_LINE =
+      "Achievements aren't shown because your Steam game details are private.";
+
+    it("shows the achievements figure from the numbers", () => {
+      render(
+        <YearReviewPage
+          content={buildContent({
+            steamConnected: true,
+            numbers: { gamesPlayed: 3, achievements: 41 },
+          })}
+          isOpen
+        />
+      );
+      expect(screen.getByText("achievements on Steam")).toBeVisible();
+      expect(screen.getByText("41")).toBeVisible();
+    });
+
+    it("passes the private flag to the note on what's counted", () => {
+      render(
+        <YearReviewPage
+          content={buildContent({
+            steamConnected: true,
+            achievementsPrivate: true,
+            numbers: { gamesPlayed: 3 },
+          })}
+          isOpen
+        />
+      );
+      expect(screen.getByText(PRIVATE_LINE)).toBeVisible();
+      expect(screen.queryByText("achievements on Steam")).toBeNull();
+    });
+
+    it("leaves the line out when the details were public", () => {
+      render(
+        <YearReviewPage
+          content={buildContent({
+            steamConnected: true,
+            numbers: { gamesPlayed: 3 },
+          })}
+          isOpen
+        />
+      );
+      expect(screen.queryByText(PRIVATE_LINE)).toBeNull();
+    });
+  });
+
   describe("given a year with months and highlights", () => {
     it("shows numbers, then months, then highlights, then the note on what's counted", () => {
       render(<YearReviewPage content={journeyYear} isOpen />);
