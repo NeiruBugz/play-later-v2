@@ -380,7 +380,6 @@ describe("buildYearReview", () => {
 
     it("leaves the later-slice blocks empty", () => {
       expect(content).toMatchObject({
-        carried: { playing: [], upNext: [] },
         gotyCandidates: [],
         steamConnected: false,
         achievementsPrivate: false,
@@ -899,6 +898,60 @@ describe("buildYearReview: highlights", () => {
 
       expect(withOne.highlights.stayedNotes).toHaveLength(1);
       expect(build(facts()).highlights.stayedNotes).toEqual([]);
+    });
+  });
+});
+
+describe("buildYearReview: carried into next year", () => {
+  function continueFact(gameId: string) {
+    return { libraryItemId: `item-of-${gameId}`, gameId };
+  }
+
+  describe("given Game P Playing and Game Q then Game R in Up Next", () => {
+    const content = build(
+      facts({
+        continue: {
+          playing: [continueFact("p")],
+          upNext: [continueFact("q"), continueFact("r")],
+        },
+      })
+    );
+
+    it("leads with Game P and shows Game Q and Game R below it", () => {
+      expect(content.carried).toEqual({
+        lead: "lib:p",
+        playing: [],
+        upNext: ["lib:q", "lib:r"],
+      });
+    });
+
+    it("produces content the schema accepts", () => {
+      expect(yearReviewContentSchema.parse(content)).toEqual(content);
+    });
+  });
+
+  describe("given nothing Playing and Game Q then Game R in Up Next", () => {
+    it("leads with Game Q and shows only Game R below it", () => {
+      const content = build(
+        facts({
+          continue: {
+            playing: [],
+            upNext: [continueFact("q"), continueFact("r")],
+          },
+        })
+      );
+
+      expect(content.carried).toEqual({
+        lead: "lib:q",
+        playing: [],
+        upNext: ["lib:r"],
+      });
+    });
+  });
+
+  describe("given nothing Playing and Up Next empty", () => {
+    it("leaves the section out", () => {
+      expect(build(facts()).carried).toEqual({ playing: [], upNext: [] });
     });
   });
 });

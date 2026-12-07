@@ -1,4 +1,5 @@
 import { collectActivityEvents, libraryGameKey } from "./activity-events";
+import { buildCarried } from "./build-carried";
 import { buildHighlights } from "./build-highlights";
 import { buildMonths } from "./build-months";
 import { localYearOf } from "./local-day";
@@ -115,7 +116,7 @@ export function buildYearReview(
     numbers: buildNumbers(facts),
     months: buildMonths(facts.plays, events, year),
     highlights: buildHighlights(events),
-    carried: { playing: [], upNext: [] },
+    carried: buildCarried(facts.continue),
     gotyCandidates: [],
   };
 }

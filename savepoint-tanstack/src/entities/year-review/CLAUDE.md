@@ -30,6 +30,11 @@ facts into one content shape, shared by the live (open) view and the frozen
   Months with no activity are absent.
 - `model/build-highlights` - first/last from the event order; `mostEvenings` via
   `rankMostEvenings`; `stayedNotes` = newest 3 `STAYED` notes with a game.
+- `model/build-carried` - `buildCarried(facts.continue)`: keys `lib:<gameId>`,
+  lists deduped by game. The lead is the first Playing game, else the first Up
+  Next game, and appears in neither list; a game in both lists stays in Playing.
+  Both empty gives `{ playing: [], upNext: [] }` with no `lead` (section
+  omitted). The lead is the game Home's question would ask about.
 - `model/rank-most-evenings` - `rankMostEvenings(candidates)`, exported so Home
   can reuse it. Most minutes wins; ties go to the earlier `firstActivityDay`,
   then input order; zero minutes never ranks.

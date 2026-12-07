@@ -194,7 +194,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - Home keeps its behaviour, with its existing tests still green.
     - Add the Playing + Up Next fact to `load-year-facts`.
     **[Agent: tanstack-fullstack]**
-  - [ ] Extend `buildYearReview` with `carried: { lead, playing[], upNext[] }`. The lead is not repeated, and the section is omitted when there is no material.
+  - [x] Extend `buildYearReview` with `carried: { lead, playing[], upNext[] }`. The lead is not repeated, and the section is omitted when there is no material.
     - Unit tests for spec §2.8:
       - Game P with Q and R;
       - nothing Playing → Q leads and R follows;
