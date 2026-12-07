@@ -304,3 +304,17 @@ describe.each(modes)("cover tint contrast in %s", (mode) => {
     ).toBeLessThanOrEqual(TITLE_CONTRAST_MAX_SPREAD);
   });
 });
+
+describe("cover-tint with no tint", () => {
+  const offBlockStart = css.indexOf('&[data-tint="off"] {');
+  const offTokens: Record<string, string> = {};
+  for (const match of css
+    .slice(offBlockStart, css.indexOf("}", offBlockStart))
+    .matchAll(/--([a-z-]+):\s*([^;]+);/g)) {
+    offTokens[match[1]] = match[2].trim();
+  }
+
+  it("draws deep lines and pill borders in the border colour, not the card colour", () => {
+    expect(offTokens["tint-deep"]).toBe("var(--border)");
+  });
+});

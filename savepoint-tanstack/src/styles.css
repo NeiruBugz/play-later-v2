@@ -231,7 +231,7 @@
 
   &[data-tint="off"] {
     --tint-wash: var(--card);
-    --tint-deep: var(--card);
+    --tint-deep: var(--border);
     --tint-ink: var(--foreground);
   }
 

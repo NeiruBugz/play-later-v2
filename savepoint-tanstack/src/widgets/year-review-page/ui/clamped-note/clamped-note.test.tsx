@@ -42,6 +42,12 @@ describe("ClampedNote", () => {
       expect(elements.getDate()).toBeVisible();
       expect(elements.getText()).toBeVisible();
     });
+
+    it("marks the date as the day it was written", () => {
+      stubLayout({ scrollHeight: 40, clientHeight: 40 });
+      render(<ClampedNote localDay="2026-01-11" text={NOTE_TEXT} />);
+      expect(elements.getDate()).toHaveAttribute("datetime", "2026-01-11");
+    });
   });
 
   describe("given a note longer than three lines", () => {

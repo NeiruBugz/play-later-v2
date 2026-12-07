@@ -15,4 +15,4 @@ Worst contrast across the hue sweep:
 - AA-safe for body text (4.5:1): `foreground` and `--tint-ink` on `--tint-wash` and `--tint-deep`; `muted-foreground` on `--tint-wash`.
 - Large text only (3:1): `muted-foreground` on `--tint-deep`.
 - Decorative only: `--tint-deep` as a fill (bars, tracks, dividers); never put small `muted-foreground` text on it.
-- `data-tint="off"` falls back to `--card` with `--foreground`, which `contrast.test.ts` already covers.
+- `data-tint="off"` falls back to `--card` with `--foreground` (covered by `contrast.test.ts`); `--tint-deep` becomes `--border`, so dividers and pill borders drawn in deep stay visible on the plain surface.

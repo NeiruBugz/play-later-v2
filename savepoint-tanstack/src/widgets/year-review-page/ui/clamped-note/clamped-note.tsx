@@ -27,9 +27,12 @@ export function ClampedNote({ localDay, text }: ClampedNoteProps) {
 
   return (
     <div className="flex flex-col border-t border-[var(--tint-deep)] pt-2.5">
-      <p className="text-sm text-[var(--tint-ink)] md:text-xs">
+      <time
+        dateTime={localDay}
+        className="text-sm text-[var(--tint-ink)] md:text-xs"
+      >
         {formatCalendarDay(localDay)}
-      </p>
+      </time>
       <p
         id={textId}
         ref={textRef}
