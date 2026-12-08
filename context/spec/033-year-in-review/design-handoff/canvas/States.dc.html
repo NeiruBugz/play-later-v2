@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Year in review — states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Zilla+Slab:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.light{--bg:oklch(0.96 0.014 85);--fg:oklch(0.2 0.02 60);--card:oklch(0.99 0.008 85);--muted:oklch(0.48 0.015 60);--line:oklch(0.86 0.018 82);--plum:oklch(0.48 0.13 340);--plumfg:oklch(0.99 0.01 85);--tw:0.915;--td:0.87;--ti:0.44;--cv:0.6}
+.zs{font-family:"Zilla Slab",Georgia,serif}
+a{color:var(--plum)}a:hover{color:var(--fg)}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div class="light" style="width: 1760px; height: 900px; box-sizing: border-box; padding: 40px; display: flex; gap: 40px; background: oklch(0.93 0.015 85); color: var(--fg); font-family: Geist, system-ui, sans-serif; font-size: 15px; line-height: 22px">
+
+<div style="width: 390px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500">Open recap · no activity, nothing Playing, Up Next empty</div>
+<div style="height: 780px; overflow: hidden; border-radius: 24px; background: var(--bg); border: 1px solid var(--line)">
+<header style="padding: 72px 24px 40px; border-bottom: 1px solid var(--line)">
+<div class="zs" style="font-size: 116px; line-height: 104px; font-weight: 700; letter-spacing: -2px">2026</div>
+<h1 style="margin: 4px 0 0; font-size: 22px; line-height: 28px; font-weight: 500">Your year in review</h1>
+</header>
+<p style="margin: 0; padding: 32px 24px; font-size: 17px; line-height: 26px; color: var(--muted)">Nothing here yet for 2026. Your year in review fills in as you play.</p>
+</div>
+</div>
+
+<div style="width: 390px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500">Closed recap · no activity · year switcher</div>
+<div style="height: 780px; overflow: hidden; border-radius: 24px; background: var(--bg); border: 1px solid var(--line)">
+<header style="padding: 72px 24px 32px">
+<div class="zs" style="font-size: 116px; line-height: 104px; font-weight: 700; letter-spacing: -2px">2027</div>
+<h1 style="margin: 4px 0 0; font-size: 22px; line-height: 28px; font-weight: 500">Your year in review</h1>
+</header>
+<nav aria-label="Recap year" style="display: flex; gap: 8px; padding: 0 24px 28px; border-bottom: 1px solid var(--line)">
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); text-decoration: none; font-weight: 500">2026</a>
+<a href="#" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--fg); color: var(--bg); text-decoration: none; font-weight: 600">2027</a>
+</nav>
+<p style="margin: 0; padding: 28px 24px; font-size: 17px; line-height: 26px; color: var(--muted)">Nothing was recorded for 2027.</p>
+<section style="margin: 0 20px; background: oklch(var(--tw) 0.04 230); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<h2 class="zs" style="margin: 0; font-size: 24px; line-height: 28px; font-weight: 600">Carried into 2028</h2>
+<div style="display: flex; gap: 12px">
+<a href="#" style="width: 72px; display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; font-size: 12px; line-height: 15px">
+<div aria-hidden="true" style="height: 96px; border-radius: 6px; background: oklch(var(--cv) 0.1 230)"></div><span>Death Stranding 2</span></a>
+</div>
+</section>
+</div>
+</div>
+
+<div style="width: 390px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500">Game of the year · Pick → list → card (try it)</div>
+<div style="height: 780px; overflow: hidden; border-radius: 24px; background: var(--bg); border: 1px solid var(--line); position: relative">
+<div style="padding: 28px 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 class="zs" style="margin: 0 0 4px; font-size: 28px; line-height: 32px; font-weight: 600">Highlights</h2>
+<sc-if value="{{ noPick }}" hint-placeholder-val="{{ true }}">
+<div style="background: var(--card); border: 1px dashed var(--line); border-radius: 20px; padding: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div class="zs" style="font-size: 22px; line-height: 28px; font-weight: 600">Pick your game of the year</div>
+<button onClick="{{ openSheet }}" style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--plum); color: var(--plumfg); font-weight: 600; font-size: 14px">Pick</button>
+</div>
+</sc-if>
+<sc-if value="{{ hasPick }}" hint-placeholder-val="{{ false }}">
+<div style="background: oklch(var(--tw) 0.04 {{ pickHue }}); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 16px; align-items: center">
+<div aria-hidden="true" style="width: 72px; height: 98px; flex: none; border-radius: 8px; background: oklch(var(--cv) 0.1 {{ pickHue }})"></div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px; line-height: 18px; color: oklch(var(--ti) 0.04 {{ pickHue }}); font-weight: 500">Your game of the year:</div>
+<div class="zs" style="font-size: 26px; line-height: 30px; font-weight: 600">{{ pickTitle }}</div>
+</div>
+</div>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ openSheet }}" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid oklch(var(--td) 0.04 {{ pickHue }}); background: var(--card); color: var(--fg); font-weight: 500; font-size: 14px">Change</button>
+<button onClick="{{ removePick }}" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: none; color: oklch(var(--ti) 0.04 {{ pickHue }}); font-weight: 500; font-size: 14px">Remove</button>
+</div>
+</div>
+</sc-if>
+<div style="background: oklch(var(--tw) 0.04 250); border-radius: 16px; padding: 14px; font-size: 14px; line-height: 20px">Your year began with <strong style="font-weight: 600">Blue Prince</strong></div>
+</div>
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0; background: oklch(0.2 0.02 60 / 0.45); display: flex; flex-direction: column; justify-content: flex-end">
+<div role="dialog" aria-label="Pick your game of the year" style="background: var(--card); border-radius: 24px 24px 0 0; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 4px">
+<div aria-hidden="true" style="width: 40px; height: 4px; border-radius: 4px; background: var(--line); align-self: center; margin-bottom: 10px"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px">
+<h3 class="zs" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Your game of the year</h3>
+<button onClick="{{ closeSheet }}" aria-label="Close" style="width: 44px; height: 44px; border: 0; background: none; color: var(--fg); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<sc-for list="{{ games }}" as="g" hint-placeholder-count="6">
+<button onClick="{{ g.pick }}" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px; border: 0; border-radius: 12px; background: {{ g.rowBg }}; color: var(--fg); text-align: left; font-size: 15px">
+<div aria-hidden="true" style="width: 34px; height: 46px; flex: none; border-radius: 4px; background: oklch(var(--cv) 0.1 {{ g.hue }})"></div>
+<span style="flex: 1">{{ g.title }}</span>
+<span style="font-size: 12px; color: var(--muted)">{{ g.tag }}</span>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div style="width: 390px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500">Closed recap · end of page · Steam details private</div>
+<div style="height: 780px; overflow: hidden; border-radius: 24px; background: var(--bg); border: 1px solid var(--line); padding: 28px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+<section style="background: oklch(var(--tw) 0.04 230); border-radius: 22px; padding: 22px 20px; display: flex; flex-direction: column; gap: 18px">
+<h2 class="zs" style="margin: 0; font-size: 28px; line-height: 32px; font-weight: 600">Carried into 2027</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; font-size: 12px; line-height: 15px"><div aria-hidden="true" style="aspect-ratio: 3 / 4; border-radius: 6px; background: oklch(var(--cv) 0.1 230)"></div><span>Death Stranding 2</span><span style="color: oklch(var(--ti) 0.04 230)">Playing</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; font-size: 12px; line-height: 15px"><div aria-hidden="true" style="aspect-ratio: 3 / 4; border-radius: 6px; background: oklch(var(--cv) 0.1 300)"></div><span>Hades II</span><span style="color: oklch(var(--ti) 0.04 230)">Playing</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; font-size: 12px; line-height: 15px"><div aria-hidden="true" style="aspect-ratio: 3 / 4; border-radius: 6px; background: oklch(var(--cv) 0.1 250)"></div><span>Blue Prince</span><span style="color: oklch(var(--ti) 0.04 230)">Up Next</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; font-size: 12px; line-height: 15px"><div aria-hidden="true" style="aspect-ratio: 3 / 4; border-radius: 6px; background: oklch(var(--cv) 0.1 20)"></div><span>Ghost of Yōtei</span><span style="color: oklch(var(--ti) 0.04 230)">Up Next</span></a>
+</div>
+</section>
+<section style="border-top: 1px solid var(--line); padding-top: 20px; font-size: 13px; line-height: 19px; color: var(--muted)">
+<h2 style="margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--fg)">What's counted</h2>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px">
+<li>"Games played" covers games you had Playing, wrote a session for, or played on Steam.</li>
+<li>"Time played" is the time you logged plus Steam hours recorded at your syncs, added together.</li>
+<li>Steam hours are counted from your first sync after the year in review arrived, at the date of each sync.</li>
+<li>Sync Steam before the year ends to include December.</li>
+<li>Achievements aren't shown because your Steam game details are private.</li>
+<li>Continue? began recording play dates and endings automatically in November 2026, so parts of your 2026 may be missing.</li>
+</ul>
+</section>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1760,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sheetOpen: true, pick: null };
+  }
+  renderVals() {
+    const list = [
+      { id: 'bp', title: 'Blue Prince', hue: 250, tag: '' },
+      { id: 'co', title: 'Clair Obscur: Expedition 33', hue: 60, tag: '' },
+      { id: 'mg', title: 'Metal Gear Solid Delta', hue: 140, tag: '' },
+      { id: 'ba', title: 'Balatro', hue: 200, tag: 'on Steam' },
+      { id: 'ds', title: 'Death Stranding 2', hue: 230, tag: '' },
+      { id: 'h2', title: 'Hades II', hue: 300, tag: '' },
+    ];
+    const picked = list.find((g) => g.id === this.state.pick) || null;
+    return {
+      sheetOpen: this.state.sheetOpen,
+      noPick: !picked,
+      hasPick: !!picked,
+      pickTitle: picked ? picked.title : '',
+      pickHue: picked ? picked.hue : 0,
+      openSheet: () => this.setState({ sheetOpen: true }),
+      closeSheet: () => this.setState({ sheetOpen: false }),
+      removePick: () => this.setState({ pick: null }),
+      games: list.map((g) => ({
+        ...g,
+        rowBg: picked && picked.id === g.id ? 'oklch(var(--tw) 0.04 ' + g.hue + ')' : 'transparent',
+        pick: () => this.setState({ pick: g.id, sheetOpen: false }),
+      })),
+    };
+  }
+}
+</script>
+</body>
+</html>

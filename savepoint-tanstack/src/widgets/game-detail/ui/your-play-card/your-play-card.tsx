@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { GamePrompts } from "@/features/library-prompts";
 import { formatHours } from "@/shared/lib/date";
+import { formatCount } from "@/shared/lib/format-count";
 import { openGlobalAction } from "@/shared/lib/global-action";
 import { Card } from "@/shared/ui/card";
 import { SectionLabel } from "@/shared/ui/section-label";
@@ -15,8 +16,7 @@ const NOTES_PREVIEW_SIZE = 2;
 
 function formatSessionsLine(totalMinutes: number, sessionCount: number) {
   if (sessionCount === 0) return "No sessions yet";
-  const noun = sessionCount === 1 ? "session" : "sessions";
-  return `${sessionCount} ${noun} · ${formatHours(totalMinutes)}`;
+  return `${formatCount(sessionCount, "session")} · ${formatHours(totalMinutes)}`;
 }
 
 export function YourPlayCard({

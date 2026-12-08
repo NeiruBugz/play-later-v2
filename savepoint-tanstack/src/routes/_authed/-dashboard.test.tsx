@@ -26,7 +26,17 @@ vi.mock("@/features/release-dates/api/refresh-release-dates", () => ({
 }));
 
 vi.mock("@/widgets/dashboard-page", () => ({
-  DashboardPage: () => <div data-testid="dashboard-page" />,
+  DashboardPage: ({
+    yearReview,
+  }: {
+    yearReview?: { year: number; opened: boolean } | null;
+  }) => (
+    <div
+      data-testid="dashboard-page"
+      data-year-review-year={String(yearReview?.year ?? "")}
+      data-year-review-opened={String(yearReview?.opened ?? "")}
+    />
+  ),
 }));
 
 const refreshMock = refreshReleaseDatesFn as unknown as ReturnType<
@@ -48,7 +58,9 @@ const actions = {
 describe("/dashboard route component", () => {
   beforeEach(() => {
     refreshMock.mockReset();
-    (Route as unknown as RouteHooks).useLoaderData.mockReturnValue({});
+    (Route as unknown as RouteHooks).useLoaderData.mockReturnValue({
+      yearReview: { year: 2026, opened: false },
+    });
   });
 
   describe("given Home opens and the refresh succeeds", () => {
@@ -62,6 +74,17 @@ describe("/dashboard route component", () => {
 
     it("shows Home", () => {
       expect(elements.getDashboardPage()).toBeDefined();
+    });
+
+    it("hands the year-in-review entry to Home", () => {
+      expect(elements.getDashboardPage()).toHaveAttribute(
+        "data-year-review-year",
+        "2026"
+      );
+      expect(elements.getDashboardPage()).toHaveAttribute(
+        "data-year-review-opened",
+        "false"
+      );
     });
 
     it("asks for a release date refresh once", () => {

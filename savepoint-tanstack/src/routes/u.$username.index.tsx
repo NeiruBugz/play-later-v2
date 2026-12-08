@@ -55,6 +55,7 @@ function PublicProfilePage() {
     isFollowing,
     libraryItems = [],
     activity,
+    yearReview,
   } = Route.useLoaderData();
   const isOwnProfile = viewerId != null && viewerId === profile.id;
 
@@ -116,6 +117,7 @@ function PublicProfilePage() {
         librarySlot={librarySlot}
         activitySlot={activitySlot}
         hideActivityTab={viewerId === null}
+        yearReview={yearReview}
       />
     </div>
   );

@@ -5,6 +5,7 @@ import {
   EVENING_MINUTES_CHOICES,
   formatEveningLengthInput,
   formatEvenings,
+  formatEveningsPlayed,
   parseEveningLengthInput,
 } from "./evenings";
 
@@ -90,5 +91,28 @@ describe(formatEveningLengthInput, () => {
     [45, { value: "45", unit: "minutes" }],
   ])("shows %i minutes as %j", (minutes, expected) => {
     expect(formatEveningLengthInput(minutes)).toEqual(expected);
+  });
+});
+
+describe(formatEveningsPlayed, () => {
+  describe("given the default evening length", () => {
+    it.each([
+      [0, "Less than an evening"],
+      [30, "Less than an evening"],
+      [52, "Less than an evening"],
+      [53, "One evening"],
+      [105, "One evening"],
+      [210, "About 2 evenings"],
+    ])("reads %i minutes as %s", (minutes, expected) => {
+      expect(formatEveningsPlayed(minutes, DEFAULT_EVENING_MINUTES)).toBe(
+        expected
+      );
+    });
+  });
+
+  describe("given a 180 minute evening", () => {
+    it("reads 540 minutes as About 3 evenings", () => {
+      expect(formatEveningsPlayed(540, 180)).toBe("About 3 evenings");
+    });
   });
 });

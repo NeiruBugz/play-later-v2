@@ -40,8 +40,9 @@ resource "aws_lambda_function" "function" {
         IGDB_MIN_INTERVAL_MS   = "750"
         SYNC_MAX_RECEIVE_COUNT = tostring(var.max_receive_count)
       },
-      each.value.sends_to == null ? {} : {
-        STEAM_SYNC_ENRICH_QUEUE_URL = module.queue[each.value.sends_to].queue_url
+      {
+        for target in each.value.sends_to :
+        local.queue_url_environment_variable_names[target] => module.queue[target].queue_url
       },
     )
   }

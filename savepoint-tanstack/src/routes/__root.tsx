@@ -14,6 +14,7 @@ import { ErrorBoundary, NotFoundPage } from "@/app";
 import "@/app/dev-console-error-expander";
 
 import { ThemeProvider } from "@/app/providers/theme-provider";
+import { TimeZoneCookie } from "@/app/time-zone-cookie";
 import { currentUserQueryOptions } from "@/entities/session/api/current-user-query";
 import { AddGameAction, InlineAddConfirmationHost } from "@/features/add-game";
 import { CommandPalette } from "@/features/command-palette";
@@ -133,6 +134,7 @@ export function RootShell() {
 
   return (
     <ThemeProvider defaultTheme="system">
+      <TimeZoneCookie />
       <NavigationProgress />
       <AddFlowProvider>
         <DoneFlowProvider>

@@ -55,7 +55,7 @@ async function seedGame(userId: string, title: string) {
 }
 
 describe("given a library with Playing, queued and Done games (AC 2.17 Home)", () => {
-  it("returns only playing, upNextQueue, upNextTotal and counts", async () => {
+  it("returns only playing, upNextQueue, upNextTotal, counts and the year-in-review entry", async () => {
     const user = await createUser(db.prisma);
     const playing = await seedGame(user.id, "Now");
     await setStatusWorker(user.id, { id: playing.item.id, to: "PLAYING" });
@@ -75,6 +75,7 @@ describe("given a library with Playing, queued and Done games (AC 2.17 Home)", (
       "playing",
       "upNextQueue",
       "upNextTotal",
+      "yearReview",
     ]);
     expect(home).not.toHaveProperty("recentlyPlayed");
     expect(home).not.toHaveProperty("stats");

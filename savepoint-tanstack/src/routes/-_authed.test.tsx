@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { Route } from "./_authed";
 
-const beforeLoadWith = (user: unknown) =>
+const beforeLoadWith = (user: unknown, href = "/dashboard") =>
   Route.options.beforeLoad?.({
     context: { user },
-    location: {} as never,
+    location: { href } as never,
     params: {},
     search: {},
     cause: "enter",
@@ -13,14 +13,19 @@ const beforeLoadWith = (user: unknown) =>
 
 describe("_authed route guard", () => {
   describe("given the root context has no user", () => {
-    it("redirects to /login", () => {
+    it("redirects to /login carrying the original path, search and hash", () => {
       let thrown: unknown;
       try {
-        beforeLoadWith(null);
+        beforeLoadWith(null, "/u/ada/year-in-review/2026?x=1#top");
       } catch (error) {
         thrown = error;
       }
-      expect(thrown).toMatchObject({ options: { to: "/login" } });
+      expect(thrown).toMatchObject({
+        options: {
+          to: "/login",
+          search: { redirect: "/u/ada/year-in-review/2026?x=1#top" },
+        },
+      });
     });
   });
 

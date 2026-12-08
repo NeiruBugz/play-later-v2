@@ -32,6 +32,10 @@ const actions = {
 };
 
 describe("EmailSignInForm", () => {
+  beforeEach(() => {
+    vi.mocked(authClient.signIn.email).mockClear();
+  });
+
   describe("given the form is enabled and user submits valid credentials", () => {
     beforeEach(async () => {
       render(<EmailSignInForm enabled={true} />);
@@ -47,6 +51,43 @@ describe("EmailSignInForm", () => {
           email: "user@example.com",
           password: "s3cr3t!",
         })
+      );
+    });
+  });
+
+  describe("given no callbackURL", () => {
+    beforeEach(async () => {
+      render(<EmailSignInForm enabled={true} />);
+
+      await actions.typeEmail("user@example.com");
+      await actions.typePassword("s3cr3t!");
+      await actions.submitForm();
+    });
+
+    it("lands on /profile after sign-in", () => {
+      expect(vi.mocked(authClient.signIn.email)).toHaveBeenCalledWith(
+        expect.objectContaining({ callbackURL: "/profile" })
+      );
+    });
+  });
+
+  describe("given a callbackURL", () => {
+    beforeEach(async () => {
+      render(
+        <EmailSignInForm
+          enabled={true}
+          callbackURL="/u/ada/year-in-review/2026"
+        />
+      );
+
+      await actions.typeEmail("user@example.com");
+      await actions.typePassword("s3cr3t!");
+      await actions.submitForm();
+    });
+
+    it("passes it to authClient.signIn.email", () => {
+      expect(vi.mocked(authClient.signIn.email)).toHaveBeenCalledWith(
+        expect.objectContaining({ callbackURL: "/u/ada/year-in-review/2026" })
       );
     });
   });

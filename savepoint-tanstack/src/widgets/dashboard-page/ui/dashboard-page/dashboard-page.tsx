@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { PackagePlus } from "lucide-react";
 
+import { YearReviewHomeEntry } from "@/features/view-year-review/ui/year-review-home-entry";
 import { openGlobalAction } from "@/shared/lib/global-action";
 import { useIsDesktop } from "@/shared/lib/use-media-query";
 import { PageHeader } from "@/shared/ui";
@@ -14,7 +15,7 @@ import { ContinuePanel } from "../continue-panel";
 import { DashboardCountsLine } from "../dashboard-counts-line";
 import type { DashboardPageProps } from "./dashboard-page.type";
 
-export function DashboardPage({ data }: DashboardPageProps) {
+export function DashboardPage({ data, yearReview = null }: DashboardPageProps) {
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
   const hasPlaying = data.playing.length > 0;
@@ -38,6 +39,8 @@ export function DashboardPage({ data }: DashboardPageProps) {
           }
         />
       ) : null}
+
+      {yearReview ? <YearReviewHomeEntry entry={yearReview} /> : null}
 
       <ContinuePanel playing={data.playing} upNextQueue={data.upNextQueue} />
 

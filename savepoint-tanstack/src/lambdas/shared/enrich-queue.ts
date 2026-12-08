@@ -6,6 +6,9 @@ import { createSqsSyncQueue } from "@/shared/api/queue/sqs";
 export function createEnrichQueue() {
   return createSqsSyncQueue({
     client: new SQSClient({}),
-    queueUrls: { enrich: env.STEAM_SYNC_ENRICH_QUEUE_URL },
+    queueUrls: {
+      enrich: env.STEAM_SYNC_ENRICH_QUEUE_URL,
+      achievements: env.STEAM_ACHIEVEMENTS_QUEUE_URL,
+    },
   });
 }

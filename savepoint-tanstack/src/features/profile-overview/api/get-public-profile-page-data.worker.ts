@@ -15,6 +15,8 @@ import {
 import { getLibrary } from "@/entities/library-item/api/get-library.server";
 import { getPublicProfile } from "@/entities/profile/api/get-public-profile.server";
 import type { Profile } from "@/entities/profile/model/types";
+import type { YearReviewProfileEntry } from "@/entities/year-review";
+import { getYearReviewProfileEntry } from "@/entities/year-review/api/get-year-review-profile-entry.server";
 
 export const GET_PUBLIC_PROFILE_PAGE_DATA_INPUT = z.object({
   username: z.string().min(1),
@@ -47,11 +49,19 @@ export type PublicProfilePageView = {
    */
   activity: ActivityFeedResult | null;
   libraryItems: PublicLibraryGridItem[];
+  /** Owner-only; `null` for every other viewer. */
+  yearReview: YearReviewProfileEntry | null;
+};
+
+type ProfileRequest = {
+  timeZone?: string | null;
+  now?: Date;
 };
 
 export async function getPublicProfilePageDataWorker(
   viewerId: string | undefined,
-  data: unknown
+  data: unknown,
+  { timeZone = null, now = new Date() }: ProfileRequest = {}
 ): Promise<PublicProfilePageView> {
   const { username } = GET_PUBLIC_PROFILE_PAGE_DATA_INPUT.parse(data);
   const profile = await getPublicProfile(username, viewerId);
@@ -64,6 +74,7 @@ export async function getPublicProfilePageDataWorker(
     followingCount,
     followingFlag,
     activity,
+    yearReview,
   ] = await Promise.all([
     getLibraryStats(profile.id),
     // `getPublicProfile` already enforced the privacy invariant, so reading
@@ -75,6 +86,9 @@ export async function getPublicProfilePageDataWorker(
       ? isFollowing(viewerId, profile.id)
       : Promise.resolve(false),
     readActivity(viewerId, profile.id, isOwnProfile),
+    isOwnProfile
+      ? getYearReviewProfileEntry({ ownerId: profile.id, timeZone, now })
+      : Promise.resolve(null),
   ]);
 
   return {
@@ -90,6 +104,7 @@ export async function getPublicProfilePageDataWorker(
       title: item.game.title,
       coverImage: item.game.coverImage,
     })),
+    yearReview,
   };
 }
 

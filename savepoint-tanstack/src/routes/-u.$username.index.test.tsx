@@ -40,7 +40,9 @@ vi.mock("@/widgets", () => ({
     followerCount,
     followingCount,
     headerActions,
+    yearReview,
   }: {
+    yearReview?: { years: number[]; handle: string } | null;
     isOwnProfile?: boolean;
     followerCount?: number;
     followingCount?: number;
@@ -51,6 +53,8 @@ vi.mock("@/widgets", () => ({
       data-is-own={String(!!isOwnProfile)}
       data-follower-count={String(followerCount ?? "")}
       data-following-count={String(followingCount ?? "")}
+      data-year-review-years={yearReview?.years.join(",") ?? ""}
+      data-year-review-handle={yearReview?.handle ?? ""}
     >
       {headerActions}
     </div>
@@ -104,6 +108,7 @@ let mockLoaderData: {
   followingCount: number;
   isFollowing: boolean | null;
   activity: { items: never[]; nextCursor: null } | null;
+  yearReview?: { years: number[]; handle: string } | null;
 } = {
   profile: {
     id: "user-target",
@@ -196,9 +201,16 @@ describe("/u/$username route", () => {
         followingCount: 0,
         isFollowing: null,
         activity: { items: [], nextCursor: null },
+        yearReview: { years: [2027, 2026], handle: "targetuser" },
       };
       const Component = Route.options.component as ComponentType;
       render(<Component />);
+    });
+
+    it("passes the listed recap years and handle to the widget", () => {
+      const widget = screen.getByTestId("profile-overview-mock");
+      expect(widget).toHaveAttribute("data-year-review-years", "2027,2026");
+      expect(widget).toHaveAttribute("data-year-review-handle", "targetuser");
     });
 
     it("passes isOwnProfile=true to the widget", () => {

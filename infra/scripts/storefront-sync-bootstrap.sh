@@ -984,8 +984,8 @@ step_8_github() {
 
   printf '\n'
   step "repo variables"
-  local names=(AWS_LAMBDA_DEPLOY_ROLE_ARN AWS_REGION STEAM_SYNC_GATHER_FUNCTION STEAM_SYNC_ENRICH_FUNCTION)
-  local outputs=(github_lambda_deploy_role_arn aws_region gather_function_name enrich_function_name)
+  local names=(AWS_LAMBDA_DEPLOY_ROLE_ARN AWS_REGION STEAM_SYNC_GATHER_FUNCTION STEAM_SYNC_ENRICH_FUNCTION STEAM_SYNC_ACHIEVEMENTS_FUNCTION YEAR_REVIEW_CLOSE_FUNCTION)
+  local outputs=(github_lambda_deploy_role_arn aws_region gather_function_name enrich_function_name achievements_function_name year_review_close_function_name)
   local i name value current todo_names=() todo_values=()
   for i in "${!names[@]}"; do
     name="${names[$i]}"
@@ -1027,9 +1027,9 @@ step_8_github() {
 step_9_summary() {
   stage "Done: what exists now and what comes next"
   ok "state bucket $STATE_BUCKET (region $AWS_REGION)"
-  ok "shared/ and prod/ applied: OIDC providers, 2 queues + DLQs, 2 Lambdas (stub), 4 SSM secrets, 2 IAM roles"
+  ok "shared/ and prod/ applied: OIDC providers, 3 queues + DLQs, 3 Lambdas (stub), 4 SSM secrets, 2 IAM roles"
   ok "Vercel Production env vars set, OIDC issuer in Team mode"
-  ok "GitHub production environment and 4 repo variables set"
+  ok "GitHub production environment and 5 repo variables set"
   printf '\n'
   say "Next steps:"
   step "Merge PR #393 to main. deploy-lambdas (runs on main, after migrate) builds and ships the real Lambda code over OIDC."

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { YearReviewHomeEntry } from "@/entities/year-review";
 import type { DashboardPageData } from "@/features/dashboard";
 
 import { buildLibraryItemWithGame } from "../../../../../test/factories/builders.ts";
@@ -29,15 +30,23 @@ vi.mock("@tanstack/react-router", () => ({
     to,
     children,
     search,
+    params,
+    preload,
     ...rest
   }: {
     to?: string;
     children: ReactNode;
     search?: Record<string, string>;
+    params?: Record<string, string>;
+    preload?: false;
   }) => {
     const query = search ? `?${new URLSearchParams(search).toString()}` : "";
+    const path = Object.entries(params ?? {}).reduce(
+      (resolved, [name, value]) => resolved.replace(`$${name}`, value),
+      to ?? ""
+    );
     return (
-      <a href={`${to}${query}`} {...rest}>
+      <a href={`${path}${query}`} data-preload={String(preload)} {...rest}>
         {children}
       </a>
     );
@@ -150,6 +159,20 @@ const elements = {
   // eslint-disable-next-line testing-library/no-node-access -- CoverTint exposes only data-tint
   getTintedSurfaces: () => document.querySelectorAll("[data-tint='on']"),
   getEmptyStates: () => screen.queryAllByRole("status"),
+  getYearReviewHeading: () =>
+    screen.getByRole("heading", { name: "Your 2026 in review" }),
+  getYearReviewLink: () =>
+    screen.getByRole("link", { name: "Your 2026 in review" }),
+  getOpenButton: () => screen.getByRole("link", { name: "Open" }),
+  queryOpenButton: () => screen.queryByRole("link", { name: "Open" }),
+  queryYearReview: () => screen.queryByText("Your 2026 in review"),
+};
+
+const unopenedYearReview: YearReviewHomeEntry = {
+  year: 2026,
+  handle: "ada",
+  opened: false,
+  tint: { hue: 140, chroma: 0.04 },
 };
 
 function sortedByPagePosition(nodes: Element[]) {
@@ -158,17 +181,20 @@ function sortedByPagePosition(nodes: Element[]) {
   );
 }
 
-function renderPage(data: DashboardPageData) {
+function renderPage(
+  data: DashboardPageData,
+  yearReview?: YearReviewHomeEntry | null
+) {
   const view = render(
     <>
-      <DashboardPage data={data} />
+      <DashboardPage data={data} yearReview={yearReview} />
       <Toaster />
     </>
   );
   const reload = (next: DashboardPageData) =>
     view.rerender(
       <>
-        <DashboardPage data={next} />
+        <DashboardPage data={next} yearReview={yearReview} />
         <Toaster />
       </>
     );
@@ -478,6 +504,73 @@ describe("DashboardPage", () => {
       expect(
         screen.queryByRole("link", { name: "See all upcoming" })
       ).toBeNull();
+    });
+  });
+
+  describe("given the year in review is unopened", () => {
+    beforeEach(() => {
+      renderPage(threePlayingAndQueue, unopenedYearReview);
+    });
+
+    it("opens the recap from the card", () => {
+      expect(elements.getOpenButton()).toHaveAttribute(
+        "href",
+        "/u/ada/year-in-review/2026"
+      );
+    });
+
+    it("shows the card above the Continue? question", () => {
+      const inPageOrder = [
+        elements.getYearReviewHeading(),
+        elements.getQuestion("Continue Hades?"),
+      ];
+      expect(sortedByPagePosition(inPageOrder)).toEqual(inPageOrder);
+    });
+  });
+
+  describe("given the year in review is unopened on desktop", () => {
+    beforeEach(() => {
+      isDesktop.current = true;
+      renderPage(threePlayingAndQueue, unopenedYearReview);
+    });
+
+    it("shows the card below the Home title and above the question", () => {
+      const inPageOrder = [
+        elements.getHomeTitle(),
+        elements.getYearReviewHeading(),
+        elements.getQuestion("Continue Hades?"),
+      ];
+      expect(sortedByPagePosition(inPageOrder)).toEqual(inPageOrder);
+    });
+  });
+
+  describe("given the year in review was opened", () => {
+    beforeEach(() => {
+      renderPage(threePlayingAndQueue, { ...unopenedYearReview, opened: true });
+    });
+
+    it("shows the one-line link above the question", () => {
+      const inPageOrder = [
+        elements.getYearReviewLink(),
+        elements.getQuestion("Continue Hades?"),
+      ];
+      expect(sortedByPagePosition(inPageOrder)).toEqual(inPageOrder);
+    });
+
+    it("no longer shows the card", () => {
+      expect(elements.queryOpenButton()).toBeNull();
+    });
+  });
+
+  describe("given no year in review is available", () => {
+    it("shows nothing when the entry is null", () => {
+      renderPage(threePlayingAndQueue, null);
+      expect(elements.queryYearReview()).toBeNull();
+    });
+
+    it("shows nothing when the entry is omitted", () => {
+      renderPage(threePlayingAndQueue);
+      expect(elements.queryYearReview()).toBeNull();
     });
   });
 });

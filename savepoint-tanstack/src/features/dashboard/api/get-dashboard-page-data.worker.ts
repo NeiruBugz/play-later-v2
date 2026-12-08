@@ -6,10 +6,11 @@ import {
   getLibrary,
   type LibraryItemWithGame,
 } from "@/entities/library-item/api/get-library.server";
+import type { YearReviewHomeEntry } from "@/entities/year-review";
+import { getYearReviewHomeEntry } from "@/entities/year-review/api/get-year-review-home-entry.server";
 import { toUtcCalendarDay } from "@/shared/lib/date";
 import { UnauthorizedError } from "@/shared/lib/errors";
-
-import { orderContinueGames } from "../model/order-continue-games";
+import { orderContinueGames } from "@/shared/lib/order-continue-games";
 
 export type DashboardStatusCounts = {
   WANT: number;
@@ -30,14 +31,21 @@ export type DashboardPageData = {
   upNextTotal: number;
   counts: DashboardStatusCounts;
   comingSoonCandidates: ComingSoonCandidate[];
+  yearReview: YearReviewHomeEntry | null;
+};
+
+type DashboardRequest = {
+  timeZone?: string | null;
+  now?: Date;
 };
 
 export async function getDashboardPageDataWorker(
-  userId: string | undefined
+  userId: string | undefined,
+  { timeZone = null, now = new Date() }: DashboardRequest = {}
 ): Promise<DashboardPageData> {
   if (!userId) throw new UnauthorizedError("Sign in required");
 
-  const [statusCounts, playing, queued, comingSoonCandidates] =
+  const [statusCounts, playing, queued, comingSoonCandidates, yearReview] =
     await Promise.all([
       getLibraryStatusCounts(userId),
       getLibrary(userId, {
@@ -46,7 +54,8 @@ export async function getDashboardPageDataWorker(
         sortOrder: "desc",
       }),
       getLibrary(userId, { upNext: true }),
-      getComingSoonCandidates(userId, toUtcCalendarDay(new Date())),
+      getComingSoonCandidates(userId, toUtcCalendarDay(now)),
+      getYearReviewHomeEntry({ userId, timeZone, now }),
     ]);
 
   const lastSessionDates = await getLatestSessionDates(
@@ -69,5 +78,6 @@ export async function getDashboardPageDataWorker(
       DONE: statusCounts.DONE,
     },
     comingSoonCandidates,
+    yearReview,
   };
 }

@@ -19,6 +19,19 @@ export function formatEvenings(
   return evenings === 1 ? "One evening" : `About ${evenings} evenings`;
 }
 
+export function formatEveningsPlayed(
+  minutes: number,
+  eveningMinutes: number
+): string {
+  const evenings = Math.floor(
+    (2 * minutes + eveningMinutes) / (2 * eveningMinutes)
+  );
+  if (evenings === 0) {
+    return "Less than an evening";
+  }
+  return evenings === 1 ? "One evening" : `About ${evenings} evenings`;
+}
+
 export const MIN_EVENING_MINUTES = 30;
 
 export const MAX_EVENING_MINUTES = 360;

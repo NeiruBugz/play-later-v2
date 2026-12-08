@@ -3,9 +3,7 @@ import type { ZodType } from "zod";
 
 import { createLogger } from "@/shared/lib";
 
-export async function processSqsBatch<
-  TMessage extends { jobId: string },
->(args: {
+export async function processSqsBatch<TMessage extends object>(args: {
   event: SQSEvent;
   service: string;
   schema: ZodType<TMessage>;
@@ -25,7 +23,7 @@ export async function processSqsBatch<
       continue;
     }
     const log = logger.child({
-      jobId: parsed.data.jobId,
+      ...("jobId" in parsed.data ? { jobId: parsed.data.jobId } : {}),
       messageId: record.messageId,
       receiveCount,
     });

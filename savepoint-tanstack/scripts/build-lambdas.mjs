@@ -16,7 +16,12 @@ const appRoot = path.resolve(
   ".."
 );
 const outRoot = path.join(appRoot, "dist-lambdas");
-const functionNames = ["steam-sync-gather", "steam-sync-enrich"];
+const functionNames = [
+  "steam-sync-gather",
+  "steam-sync-enrich",
+  "steam-achievements",
+  "year-review-close",
+];
 const fixedMtime = new Date("2024-01-01T00:00:00Z");
 
 const requireBanner = [

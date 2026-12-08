@@ -119,6 +119,8 @@ describe("spec 027 design reset", () => {
 
     it("is applied only by the title surfaces", () => {
       expect(filesMatching(/\bfont-display\b/)).toEqual([
+        "src/features/set-game-of-the-year/ui/game-of-the-year-card/game-of-the-year-card.tsx",
+        "src/features/view-year-review/ui/year-review-home-entry/year-review-home-entry.tsx",
         "src/shared/ui/dialog.tsx",
         "src/shared/ui/logo.tsx",
         "src/shared/ui/page-header.tsx",
@@ -126,6 +128,13 @@ describe("spec 027 design reset", () => {
         "src/widgets/game-detail/ui/game-header/game-header.tsx",
         "src/widgets/landing-hero/ui/landing-hero/landing-hero.tsx",
         "src/widgets/up-next-shelf/ui/up-next-shelf/up-next-shelf.tsx",
+        "src/widgets/year-review-page/ui/continue-into-next-year/continue-into-next-year.tsx",
+        "src/widgets/year-review-page/ui/highlights-section/highlights-section.tsx",
+        "src/widgets/year-review-page/ui/month-by-month/month-by-month.tsx",
+        "src/widgets/year-review-page/ui/month-section/month-section.tsx",
+        "src/widgets/year-review-page/ui/numbers-grid/numbers-grid.tsx",
+        "src/widgets/year-review-page/ui/recap-opening/recap-opening.tsx",
+        "src/widgets/year-review-page/ui/stayed-with-you-list/stayed-with-you-list.tsx",
       ]);
     });
 

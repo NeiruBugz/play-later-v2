@@ -1,9 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LibraryStats } from "@/entities/library-item/api/get-library-stats.server";
 import type { Profile } from "@/entities/profile/model/types";
+import type { YearReviewProfileEntry } from "@/entities/year-review";
 
 import { ProfileOverview } from "./profile-overview";
 
@@ -12,16 +13,20 @@ vi.mock("@tanstack/react-router", () => ({
     children,
     to,
     params,
+    preload,
     ...rest
   }: {
     children: React.ReactNode;
     to: string;
-    params?: { slug?: string };
+    params?: Record<string, string>;
+    preload?: false;
   } & React.HTMLAttributes<HTMLAnchorElement>) => (
     <a
-      href={
-        to === "/games/$slug" && params?.slug ? `/games/${params.slug}` : to
-      }
+      data-preload={String(preload)}
+      href={Object.entries(params ?? {}).reduce(
+        (resolved, [name, value]) => resolved.replace(`$${name}`, value),
+        to
+      )}
       {...rest}
     >
       {children}
@@ -76,6 +81,16 @@ const elements = {
   queryPrimaryAction: () => screen.queryByTestId("profile-primary-action"),
   getTabStrip: () => screen.getByTestId("profile-tab-strip"),
   getIdentityBlock: () => screen.getByTestId("profile-identity-block"),
+  getYearInReviewLink: () =>
+    screen.getByRole("link", { name: "Year in review Only you" }),
+  queryYearInReviewLink: () =>
+    screen.queryByRole("link", { name: /Year in review/ }),
+  getOwnerActions: () => screen.getByTestId("profile-primary-action"),
+};
+
+const yearReviewEntry: YearReviewProfileEntry = {
+  years: [2026, 2027],
+  handle: "ada",
 };
 
 const actions = {
@@ -355,6 +370,87 @@ describe("ProfileOverview", () => {
       expect(primaryAction).toBeDefined();
       expect(primaryAction.className).toContain("w-full");
       expect(within(primaryAction).getByTestId("custom-action")).toBeDefined();
+    });
+  });
+
+  describe("given the owner has a listed year in review", () => {
+    beforeEach(() => {
+      render(
+        <ProfileOverview
+          profile={stubProfile}
+          stats={stubStats}
+          isOwnProfile
+          yearReview={yearReviewEntry}
+        />
+      );
+    });
+
+    it("links to the newest listed year", () => {
+      expect(elements.getYearInReviewLink()).toHaveAttribute(
+        "href",
+        "/u/ada/year-in-review/2027"
+      );
+    });
+
+    it("does not preload the recap, so hovering never counts as opening it", () => {
+      expect(elements.getYearInReviewLink()).toHaveAttribute(
+        "data-preload",
+        "false"
+      );
+    });
+
+    it("sits on its own row below the owner actions", () => {
+      const inPageOrder = [
+        elements.getOwnerActions(),
+        elements.getYearInReviewLink(),
+      ];
+      const [first] = [...inPageOrder].sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+      );
+      expect(first).toBe(elements.getOwnerActions());
+      expect(elements.getOwnerActions()).not.toContainElement(
+        elements.getYearInReviewLink()
+      );
+    });
+  });
+
+  describe("given the owner has no listed year in review", () => {
+    it("shows no Year in review row when the entry is null", () => {
+      render(
+        <ProfileOverview
+          profile={stubProfile}
+          stats={stubStats}
+          isOwnProfile
+          yearReview={null}
+        />
+      );
+      expect(elements.queryYearInReviewLink()).toBeNull();
+    });
+
+    it("shows no Year in review row when no year is listed", () => {
+      render(
+        <ProfileOverview
+          profile={stubProfile}
+          stats={stubStats}
+          isOwnProfile
+          yearReview={{ years: [], handle: "ada" }}
+        />
+      );
+      expect(elements.queryYearInReviewLink()).toBeNull();
+    });
+  });
+
+  describe("given another viewer is looking at the profile", () => {
+    it("shows no Year in review row even when an entry is passed", () => {
+      render(
+        <ProfileOverview
+          profile={stubProfile}
+          stats={stubStats}
+          isOwnProfile={false}
+          yearReview={yearReviewEntry}
+        />
+      );
+      expect(elements.queryYearInReviewLink()).toBeNull();
     });
   });
 });

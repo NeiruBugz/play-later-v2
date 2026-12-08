@@ -19,6 +19,23 @@
       "commit": "e887a0d",
       "released": "2026-09-24"
     },
+    "terraform-conventions": {
+      "server": "https://recruitment.awos.provectus.pro",
+      "installed_at": "2026-12-07T17:23:39.630Z",
+      "hash": "fc5602c00f51d8ffc005622e9d908486f7efc01e9985811d52fcd7f02b414702",
+      "files": {
+        "SKILL.md": "22ca72516eef8d828d754d4578fe8b1b832a217e3498d5c3f60c9af1f974ba6f",
+        "references/aws-stack-layout.md": "2c8d164da332fb0fa6dc295adadcbf6172bb6e97b6a83ba190bc7b97ea5ca1dc",
+        "references/ci-cd-workflows.md": "22b656d16680e1209e86aec7e97b9c8b8e5b99ab221a0630c82d2666a5af53a2",
+        "references/code-patterns.md": "6a7247c73bbb44b9fb57f6123e1852762acc75bc5aa22a414b7d0222de22c0b0",
+        "references/module-patterns.md": "21e5aa7b21dc97f382b44937e0e447e7b8e56bf9c9996fd54acdd9c8af3f3b8e",
+        "references/quick-reference.md": "70430c0c67ef747f6c66e44454eb680307e2e4129d7580b09ee33dd8591423f2",
+        "references/security-compliance.md": "27497e6d7d6af15d3eb6e84eaf10484008813de2ed19690121d07308cbf96291",
+        "references/testing-frameworks.md": "fd6953f916fc301dee48333821db5084c4b821e16d7af72820576b58300ae4f9"
+      },
+      "commit": "54cd453",
+      "released": "2026-12-02"
+    },
     "typescript-development": {
       "server": "https://recruitment.awos.provectus.pro",
       "installed_at": "2026-11-14T18:49:05.448Z",

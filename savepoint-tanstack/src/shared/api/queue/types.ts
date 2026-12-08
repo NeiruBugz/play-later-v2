@@ -1,4 +1,8 @@
-export type SyncQueueName = "gather" | "enrich";
+export type SyncQueueName =
+  | "gather"
+  | "enrich"
+  | "achievements"
+  | "yearReviewClose";
 
 export interface SyncQueue {
   send(queue: SyncQueueName, body: unknown): Promise<void>;

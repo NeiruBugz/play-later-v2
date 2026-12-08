@@ -20,7 +20,7 @@
  *     runGatherMessage(args: { message: GatherMessage; receiveCount: number }): Promise<void>
  *     - claims the job; QUEUED/GATHERING -> GATHERING, any other state -> drop (no Steam call, no writes)
  *     - fetches the owned games with the job's snapshotted steamId64, upserts ImportedGame
- *       rows via upsertImportedGamesBatch(userId, games, "STEAM")
+ *       rows and records the play history via recordSteamSync(job, games)
  *     - Slice 1: no lookup yet, so it finalizes the job FINISHED (finishedAt set)
  *
  *   features/storefront-sync/api/get-sync-status.worker.ts
@@ -44,8 +44,7 @@
  *
  *   Prisma: model ImportJob + enums ImportJobStatus / ImportFailureCode per tech spec 2.2.
  *
- * Steam is stubbed at the HTTP edge (`fetch` -> GetOwnedGames), the same way
- * import-steam-library.integration.test.ts does it.
+ * Steam is stubbed at the HTTP edge (`fetch` -> GetOwnedGames).
  */
 import {
   afterAll,
@@ -239,6 +238,12 @@ describe("gather through the inline queue", () => {
 
       expect(job.status).toBe("FINISHED");
       expect(job.finishedAt).not.toBeNull();
+    });
+
+    it("records the play history marker on the job", async () => {
+      const job = await elements.findImportJob(jobId);
+
+      expect(job.playHistoryRecordedAt).not.toBeNull();
     });
 
     it("lets the user start a new sync afterwards", async () => {

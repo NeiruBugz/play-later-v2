@@ -12,5 +12,5 @@ export const Route = createFileRoute("/_authed/dashboard")({
 function RouteComponent() {
   const data = Route.useLoaderData();
   useRefreshReleaseDates();
-  return <DashboardPage data={data} />;
+  return <DashboardPage data={data} yearReview={data.yearReview} />;
 }

@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { getDisplayName } from "@/entities/profile/model";
 import { AvatarUpload } from "@/features/upload-avatar";
 import { cn } from "@/shared/lib/utils";
+import { Badge } from "@/shared/ui/badge";
 import { buttonVariants } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { GameCover } from "@/shared/ui/game-cover";
@@ -26,6 +28,7 @@ export function ProfileOverview({
   librarySlot,
   activitySlot,
   hideActivityTab = false,
+  yearReview = null,
 }: ProfileOverviewProps) {
   const displayName = getDisplayName(profile, "User");
   const avatarSrc = profile.image ?? DEFAULT_AVATAR_SRC;
@@ -157,6 +160,13 @@ export function ProfileOverview({
               />
             </div>
           ) : null}
+
+          {isOwnProfile && yearReview && yearReview.years.length > 0 ? (
+            <YearReviewRow
+              handle={yearReview.handle}
+              newestYear={Math.max(...yearReview.years)}
+            />
+          ) : null}
         </div>
       </header>
 
@@ -221,6 +231,30 @@ export function ProfileOverview({
         }
       />
     </div>
+  );
+}
+
+interface YearReviewRowProps {
+  handle: string;
+  newestYear: number;
+}
+
+function YearReviewRow({ handle, newestYear }: YearReviewRowProps) {
+  return (
+    <Link
+      to="/u/$username/year-in-review/$year"
+      params={{ username: handle, year: String(newestYear) }}
+      preload={false}
+      className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 text-base font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring md:max-w-sm md:text-sm"
+    >
+      <span className="flex items-center gap-2.5">
+        Year in review{" "}
+        <Badge variant="outline" className="text-muted-foreground">
+          Only you
+        </Badge>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+    </Link>
   );
 }
 

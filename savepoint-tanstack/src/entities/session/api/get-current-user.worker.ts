@@ -1,9 +1,8 @@
 import { prisma } from "@/shared/lib/db.server";
+import { DEFAULT_EVENING_MINUTES } from "@/shared/lib/evenings";
 import { createLogger } from "@/shared/lib/logger";
 
 const log = createLogger({ scope: "get-current-user" });
-
-export const DEFAULT_EVENING_MINUTES = 105;
 
 export interface CurrentUser {
   id: string;

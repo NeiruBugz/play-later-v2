@@ -26,4 +26,5 @@ When working on tasks:
 - Use `@/` import aliases from `savepoint-tanstack/`
 - ESLint `eslint-plugin-boundaries` (alias-aware) enforces the layer rules — verify with `pnpm --filter savepoint-tanstack lint`
 - Reference the technical specification for implementation details
+- If the spec directory has a `design-handoff/` folder, read its `README.md` and the artboard sources it names (`canvas/*.dc.html`) for every screen you build or change, before writing UI. The handoff is the source of truth for layout, hierarchy and copy, and the README says how to translate it (`CoverTint`, tokens, `GameCover`). The `.dc.html` files are a reference to rebuild from with the repo's own primitives, never code to port. Where the handoff and the functional spec disagree on behaviour, follow the spec and report the difference.
 - Ensure all changes maintain a working, runnable application state

@@ -22,9 +22,14 @@ const emailSignInSchema = z.object({
   password: z.string().min(1),
 });
 
+const DEFAULT_CALLBACK_URL = "/profile";
+
 type EmailSignInValues = z.infer<typeof emailSignInSchema>;
 
-export function EmailSignInForm({ enabled }: EmailSignInFormProps) {
+export function EmailSignInForm({
+  enabled,
+  callbackURL = DEFAULT_CALLBACK_URL,
+}: EmailSignInFormProps) {
   const form = useForm<EmailSignInValues>({
     resolver: zodResolver(emailSignInSchema),
     defaultValues: { email: "", password: "" },
@@ -38,7 +43,7 @@ export function EmailSignInForm({ enabled }: EmailSignInFormProps) {
     void authClient.signIn.email({
       email: values.email,
       password: values.password,
-      callbackURL: "/profile",
+      callbackURL,
     });
   });
 

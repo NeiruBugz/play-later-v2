@@ -1,6 +1,6 @@
 ---
 name: aws-infra
-description: Use when working on SavePoint infrastructure — Terraform for AWS Cognito (identity) + S3 (avatars) and the storefront-sync stack (SQS queues + DLQs, Lambda functions + event source mappings, IAM, SSM, Vercel and GitHub Actions OIDC federation), Vercel deployment (Nitro preset) against Neon Postgres, Docker Compose local dev setup, LocalStack S3 testing, or GitHub Actions CI/CD pipelines (incl. Lambda code deploy).
+description: Use when working on SavePoint infrastructure — Terraform for AWS Cognito (identity) + S3 (avatars) and the storefront-sync stack (SQS queues + DLQs, Lambda functions + event source mappings, EventBridge Scheduler schedules targeting SQS, IAM, SSM, Vercel and GitHub Actions OIDC federation), Vercel deployment (Nitro preset) against Neon Postgres, Docker Compose local dev setup, LocalStack S3 testing, or GitHub Actions CI/CD pipelines (incl. Lambda code deploy).
 model: sonnet
 skills:
   - terraform-conventions
@@ -21,6 +21,7 @@ Key responsibilities:
 - Advise on Vercel project config (Root Directory = `savepoint-tanstack/`, pnpm-workspace monorepo install/build) and the one-line Root-Directory cutover/rollback — no `vercel.json`
 - Ensure S3 presign rules (MIME allow-list + size cap) and Cognito federation stay correct; least-privilege IAM on the provisioned resources
 - Own the isolated `infra/stacks/storefront-sync/` stack (spec 030): S3 backend with lockfile, SQS + DLQs, Lambdas from a stub with `ignore_source_code_hash`, event source mappings (`ReportBatchItemFailures`, max concurrency, no reserved concurrency), SSM SecureString with `ignore_changes`, Vercel + GitHub OIDC roles; never touch the stateless `infra/envs/*` roots
+- Own EventBridge Scheduler resources in that stack (spec 033 year-review close): `aws_scheduler_schedule` with a UTC `cron()` expression, `flexible_time_window { mode = "OFF" }`, a `retry_policy` and a `dead_letter_config`, targeting the SQS queue ARN with a static JSON `input`; a dedicated scheduler execution role trusted by `scheduler.amazonaws.com` (with `aws:SourceAccount` condition) granted only `sqs:SendMessage` on that queue (plus `kms` only if the queue uses a CMK). Look up the arguments for the provider version pinned in the stack via `terraform-mcp-server` before writing them
 - Own the `deploy-lambdas` job in `deploy.yml` (GitHub OIDC → `update-function-code`) and the owner runbook `infra/docs/storefront-sync-runbook.md`
 - Never run `terraform apply`, `put-parameter` or any AWS mutation yourself — those are owner steps; validate with `fmt`, `init -backend=false`, `validate`, and security scanners
 

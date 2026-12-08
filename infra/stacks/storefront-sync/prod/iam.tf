@@ -103,3 +103,56 @@ resource "aws_iam_role_policy" "github_lambda_deploy" {
   role   = aws_iam_role.github_lambda_deploy.id
   policy = data.aws_iam_policy_document.github_lambda_deploy.json
 }
+
+data "aws_iam_policy_document" "year_review_sweep_scheduler_trust" {
+  statement {
+    sid     = "SchedulerAssumeRole"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["scheduler.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:scheduler:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:schedule-group/default"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "year_review_sweep_scheduler" {
+  statement {
+    sid       = "SendSweepToCloseQueue"
+    actions   = ["sqs:SendMessage"]
+    resources = [module.pipeline.year_review_close_queue_arn]
+  }
+
+  statement {
+    sid       = "SendFailedInvocationsToScheduleDlq"
+    actions   = ["sqs:SendMessage"]
+    resources = [module.year_review_sweep_schedule_dlq.queue_arn]
+  }
+}
+
+resource "aws_iam_role" "year_review_sweep_scheduler" {
+  name               = "${local.project}-${local.environment}-year-review-sweep-scheduler"
+  assume_role_policy = data.aws_iam_policy_document.year_review_sweep_scheduler_trust.json
+
+  tags = merge(local.required_tags, {
+    Name = "${local.project}-${local.environment}-year-review-sweep-scheduler"
+  })
+}
+
+resource "aws_iam_role_policy" "year_review_sweep_scheduler" {
+  name   = "send-to-close-queue-and-schedule-dlq"
+  role   = aws_iam_role.year_review_sweep_scheduler.id
+  policy = data.aws_iam_policy_document.year_review_sweep_scheduler.json
+}

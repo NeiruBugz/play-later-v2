@@ -7,8 +7,8 @@ import { UnauthorizedError } from "@/shared/lib/errors";
 /**
  * Worker for `fetchSteamGamesFn` (Slice 21 Phase C — imported-games read).
  *
- * Read-side composition: returns the user's imported games. Distinct from
- * `importSteamLibraryWorker`, which talks to the Steam Web API to write new
+ * Read-side composition: returns the user's imported games. Distinct from the
+ * storefront-sync gather worker, which talks to the Steam Web API to write new
  * rows; this worker reads what's already been imported. Phase D's
  * `/steam/games` route loader calls this.
  *
