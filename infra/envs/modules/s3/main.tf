@@ -4,7 +4,7 @@ data "aws_region" "current" {}
 locals {
   # Default to a globally-unique pattern by including AWS account ID and region.
   default_bucket_name = lower(replace(
-    format("%s-%s-%s-%s", var.name_prefix, var.environment, data.aws_caller_identity.current.account_id, data.aws_region.current.name),
+    format("%s-%s-%s-%s", var.name_prefix, var.environment, data.aws_caller_identity.current.account_id, data.aws_region.current.region),
     "_",
     "-"
   ))
