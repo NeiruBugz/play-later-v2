@@ -29,7 +29,7 @@ locals {
     achievements = {
       memory_size         = 512
       timeout_seconds     = 60
-      maximum_concurrency = 1
+      maximum_concurrency = 2
       sends_to            = []
     }
     year-review-close = {

@@ -13,9 +13,12 @@ import type { AchievementsMessage } from "../model/messages";
 
 const logger = createLogger({ service: "storefront-sync-achievements" });
 
-const STEAM_ACHIEVEMENTS_MIN_INTERVAL_MS = 200;
+const STEAM_ACHIEVEMENTS_CALLS_PER_SECOND_ACROSS_INSTANCES = 5;
+const ACHIEVEMENTS_LAMBDA_MAXIMUM_CONCURRENCY = 2;
 const steamPacer = createPacer({
-  minIntervalMs: STEAM_ACHIEVEMENTS_MIN_INTERVAL_MS,
+  minIntervalMs:
+    (1000 * ACHIEVEMENTS_LAMBDA_MAXIMUM_CONCURRENCY) /
+    STEAM_ACHIEVEMENTS_CALLS_PER_SECOND_ACROSS_INSTANCES,
 });
 
 /**

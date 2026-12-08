@@ -543,7 +543,7 @@ The state bucket is versioned; deleting it requires removing all object versions
 
 ## Adding the achievements worker (spec 033, slice 10)
 
-For a stack that is already applied (steps 1-8 done). The `prod/` root gains `savepoint-prod-storefront-achievements` (queue + DLQ, Lambda, 7-day log group, execution role, event source mapping with batch size 1, `maximum_concurrency = 1` and `ReportBatchItemFailures`). Gather gets `sqs:SendMessage` on the new queue and the env var `STEAM_ACHIEVEMENTS_QUEUE_URL`. The worker reuses the four existing SSM secrets (it reads `POSTGRES_PRISMA_URL` and `STEAM_API_KEY`); no new parameter is created and the Vercel env does not change.
+For a stack that is already applied (steps 1-8 done). The `prod/` root gains `savepoint-prod-storefront-achievements` (queue + DLQ, Lambda, 7-day log group, execution role, event source mapping with batch size 1, `maximum_concurrency = 2` (the SQS minimum) and `ReportBatchItemFailures`). Gather gets `sqs:SendMessage` on the new queue and the env var `STEAM_ACHIEVEMENTS_QUEUE_URL`. The worker reuses the four existing SSM secrets (it reads `POSTGRES_PRISMA_URL` and `STEAM_API_KEY`); no new parameter is created and the Vercel env does not change.
 
 Order matters: apply, set the GitHub variable, only then merge the PR that carries the `deploy.yml` change. `deploy-lambdas` calls `update-function-code` on `vars.STEAM_SYNC_ACHIEVEMENTS_FUNCTION`; unset, that call fails after gather and enrich were already updated.
 
