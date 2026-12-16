@@ -1,9 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { sendErrorThroughServerFn as callServerFnThatThrows } from "../../../test/support/server-fn-error-transport";
 import { appErrorSerializationAdapter } from "./app-error-serialization";
-import { ConflictError, NotFoundError, ValidationError } from "./errors";
+import {
+  ConflictError,
+  getErrorMessage,
+  NotFoundError,
+  ValidationError,
+} from "./errors";
 import { getUserFacingErrorMessage } from "./user-facing-error";
 
 describe("AppError over the real server-fn handler and client fetcher", () => {
@@ -37,6 +43,20 @@ describe("AppError over the real server-fn handler and client fetcher", () => {
 
     expect(received).toBeInstanceOf(Error);
     expect(received.message).toBe("boom");
+  });
+});
+
+describe("a server fn input validator rejecting the input", () => {
+  it("shows the person the first issue's message, not the issues as JSON", async () => {
+    const rejection = z
+      .object({ rating: z.number().min(1, "Rating must be at least 1") })
+      .safeParse({ rating: 0 }).error!;
+
+    const received = await callServerFnThatThrows(rejection);
+
+    expect(getErrorMessage(received, "Couldn't save")).toBe(
+      "Rating must be at least 1"
+    );
   });
 });
 
