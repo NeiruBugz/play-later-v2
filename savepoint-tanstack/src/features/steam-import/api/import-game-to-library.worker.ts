@@ -89,7 +89,7 @@ export async function importGameToLibraryWorker(
     });
     // Flip the imported-game status either way so the row leaves the
     // "needs work" tab — the import intent already succeeded once.
-    await markImportedGameMatchedInTx(tx, importedGameId);
+    await markImportedGameMatchedInTx(tx, importedGameId, game.id);
     if (existing) return { alreadyInLibrary: true } as const;
 
     let item = await createWantLibraryItem(tx, userId, game.id, {

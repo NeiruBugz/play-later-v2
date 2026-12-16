@@ -115,7 +115,7 @@ async function addGameInOwnTransaction(
       if (calculateSmartStatus(row) === "PLAYING") {
         await setLibraryItemStatusInTx(tx, userId, item.id, "PLAYING");
       }
-      await markImportedGameMatchedInTx(tx, row.id);
+      await markImportedGameMatchedInTx(tx, row.id, row.gameId);
     });
   } catch (error) {
     if (!isUniqueViolationOn(error, USER_GAME_UNIQUE_FIELDS)) throw error;

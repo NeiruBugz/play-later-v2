@@ -218,6 +218,7 @@ describe("importGameToLibraryWorker", () => {
         where: { id: importedId },
       });
       expect(row?.igdbMatchStatus).toBe("MATCHED");
+      expect(row?.gameId).toBe(result.gameId);
     });
 
     it("does NOT call getGameByIgdbId — auto-match payload is sufficient", async () => {
@@ -318,6 +319,7 @@ describe("importGameToLibraryWorker", () => {
         where: { id: importedId },
       });
       expect(row?.igdbMatchStatus).toBe("MATCHED");
+      expect(row?.gameId).toBe(result.gameId);
     });
   });
 
