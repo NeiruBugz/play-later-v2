@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/lib/db.server";
+import { getSafeName } from "@/shared/lib/display-name";
 
 import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import {
@@ -151,7 +152,7 @@ function mapRawRows(rows: Array<Record<string, unknown>>): FeedItem[] {
     activityTimestamp: row.activityTimestamp as Date,
     userId: row.userId as string,
     gameId: row.gameId as string,
-    userName: (row.userName as string | null) ?? null,
+    userName: getSafeName(row.userName as string | null),
     userUsername: (row.userUsername as string | null) ?? null,
     userImage: (row.userImage as string | null) ?? null,
     gameTitle: row.gameTitle as string,

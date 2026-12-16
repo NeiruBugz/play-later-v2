@@ -93,14 +93,14 @@ describe("ProfileActivityTab", () => {
     });
   });
 
-  describe("given an item whose user has an email-shaped name and no username", () => {
+  describe("given an item whose user has no chosen name and no username", () => {
     beforeEach(() => {
       render(
         <ProfileActivityTab
           initialItems={[
             {
               ...baseItem,
-              userName: "alice@example.com",
+              userName: null,
               userUsername: null,
             },
           ]}
@@ -108,10 +108,6 @@ describe("ProfileActivityTab", () => {
           loadMore={vi.fn()}
         />
       );
-    });
-
-    it("does not show the email", () => {
-      expect(screen.queryByText(/alice@example\.com/)).toBeNull();
     });
 
     it("refers to the user as Someone", () => {
