@@ -38,6 +38,7 @@ IGDB / S3 / shadcn primitives. Design tokens live in `src/styles.css`.
 - **Rule:** API modules are single-responsibility (S3, auth-client, IGDB DSL). No business logic. **Why:** layer purity.
 - **Rule:** low-level clients throw plain `Error`; public wrappers re-throw as `AppError` subclasses (typically `UpstreamError`). **Why:** clean separation between transport and domain.
 - **Rule:** IGDB token cache is internal to `shared/api/igdb/`. External callers use `searchGames()`, `getGameByIgdbId()`, etc. — never `getIgdbToken()` directly. **Why:** encapsulation.
+- **Rule:** every IGDB endpoint function reads through `queryIgdb({ operation, endpoint, query, rowSchema, context })` (`shared/api/igdb/query-igdb.ts`) — no hand-rolled `igdbFetch` + try/catch + `safeParse` + `UpstreamError`. Entities that need a query IGDB has no wrapper for call `queryIgdb` too. **Why:** one place owns transport-failure and malformed-response mapping to `UpstreamError`.
 - **Rule:** S3 client exports avatar constants only (`AVATAR_BUCKET`, `AVATAR_PATH_PREFIX`, `AVATAR_MIME_ALLOW_LIST`, `AVATAR_MAX_BYTES`). **Why:** single source of truth for upload policy.
 
 ### `shared/config/`

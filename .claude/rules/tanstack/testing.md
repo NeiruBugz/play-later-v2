@@ -26,6 +26,7 @@ points to before writing a new test.
 - **Rule:** Link-rendering widgets / features mock `@tanstack/react-router` in their test files; the mock resolves `to + params` to a plain `<a>`. **Why:** avoids needing `RouterProvider` in component tests. Pattern in `landing-hero.test.tsx`.
 - **Rule:** server fns are NOT mocked in component tests — use `vi.mock("@/features/X/api/fn", () => ({ fnName: vi.fn() }))` and assert on call args. **Why:** keeps tests deterministic without the Start runtime.
 - **Rule:** Prisma is mocked in unit tests via `test/setup/unit-setup.ts`; integration tests use `setupIsolatedDatabase()` for a real isolated Postgres database. **Why:** unit speed vs. integration fidelity.
+- **Rule:** tests that need IGDB answers use the in-memory fake (`test/support/fake-igdb.ts`): `vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }))` + `const igdb = installFakeIgdb(vi.mocked(igdbFetch))`, then seed it (`igdb.seedGame`, `seedSteamGame`, `seedTimesToBeat`, `failWith`, …) and assert on `igdb.requests`. Do not hand-write `igdbFetch` mock implementations or regex-parse apicalypse queries in a test. Tests of the HTTP layer itself (status codes, token refresh, `igdbResponseCache`) stub `fetch` instead. **Why:** one seeded stand-in answers every endpoint the app uses, so tests do not pin which endpoint function a worker calls.
 
 ## Worker-split integration tests
 

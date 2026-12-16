@@ -26,7 +26,7 @@ Design tokens (color, radius, fonts) live in `src/styles.css`; there is no custo
 
 ## IGDB client behaviour
 
-Every IGDB call goes through `igdbFetch` (`api/igdb/fetch.ts`):
+Every IGDB endpoint function reads through `queryIgdb` (`api/igdb/query-igdb.ts`), which sends the apicalypse query via `igdbFetch` (`api/igdb/fetch.ts`), validates the rows against a schema and maps transport failures and malformed responses to `UpstreamError`. `igdbFetch` itself:
 
 - **Bounded:** each attempt aborts after 8 s.
 - **One recovery retry:** a 401 refreshes the Twitch token and retries; a 429 waits 300–600 ms and retries. A second failure surfaces as `IgdbHttpError` → `UpstreamError` at the public wrapper.
