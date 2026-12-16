@@ -47,7 +47,7 @@
  *     - keeps only the chunk's rows that still need a lookup (gameId IS NULL,
  *       live, owned by the job's user), asks IGDB ONCE:
  *         matchSteamGamesByAppIds(storefrontGameIds)
- *     - found:   upsertGamesFromIgdbBatch + setGameSteamAppIds (only where
+ *     - found:   bringGamesIn + setGameSteamAppIds (only where
  *                Game.steamAppId IS NULL) + applyLookupResults -> gameId, lookedUpAt
  *     - unfound: lookedUpAt = now(), gameId stays null
  *     - recordChunkDone marks the chunk index and adds lookupCount to
@@ -63,10 +63,9 @@
  *     matchSteamGamesByAppIds(appIds: string[]): Promise<Map<string, SearchResponseItem>>
  *     keyed by Steam app id; unfound ids are absent (see its unit test)
  *
- *   entities/game/api/upsert-games-from-igdb-batch.server.ts
- *     upsertGamesFromIgdbBatch(payloads: SearchResponseItem[]): Promise<Map<number, string>>
- *     igdbId -> Game.id; creates missing Games (title, slug, cover URL, release date as
- *     upsertGameFromIgdbPayload does today), leaves existing ones alone
+ *   entities/game/api/bring-games-in.server.ts
+ *     bringGamesIn(payloads: GamePayload[]): Promise<Map<number, Game>>
+ *     igdbId -> Game; creates missing Games in one createMany, leaves existing ones alone
  *
  *   entities/game/api/set-game-steam-app-ids.server.ts
  *     setGameSteamAppIds(pairs: Array<{ gameId: string; steamAppId: number }>): Promise<void>

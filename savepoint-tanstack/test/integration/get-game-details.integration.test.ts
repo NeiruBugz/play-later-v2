@@ -27,7 +27,7 @@
  * Notes for impl agent:
  *   - Slug → IGDB lookup: IGDB `/games` endpoint accepts `where slug = "<slug>"`
  *     (see `getGameDetailsFromIgdb`).
- *   - After resolving the IGDB game, call `upsertGameFromIgdb(igdbId)` for the
+ *   - After resolving the IGDB game, call `bringGameIn(igdbId)` for the
  *     DB cache step (or inline equivalent).
  *   - `libraryEntry`: when `userId` provided, return the most-recent LibraryItem
  *     for (userId, gameId) or null if none exists.
