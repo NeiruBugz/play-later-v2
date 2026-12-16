@@ -1,17 +1,16 @@
 import { z } from "zod";
 
-import { ensureGamesEnrichment } from "@/entities/game/api/ensure-game-enrichment.server";
 import {
-  upsertGameFromIgdb,
-  upsertGameFromIgdbPayload,
-} from "@/entities/game/api/upsert-game.server";
+  bringGameIn,
+  bringSteamGameIn,
+} from "@/entities/game/api/bring-games-in.server";
+import { ensureGameEnrichment } from "@/entities/game/api/ensure-game-enrichment.server";
 import { markImportedGameMatchedInTx } from "@/entities/imported-game/api/mark-imported-game-matched.server";
 import { markImportedGameUnmatched } from "@/entities/imported-game/api/mark-imported-game-unmatched.server";
 import { createWantLibraryItem } from "@/entities/library-item/api/add-game-to-library.server";
 import { setLibraryItemStatusInTx } from "@/entities/library-item/api/set-library-item-status.server";
 import { lockUserQueue } from "@/entities/library-item/api/up-next-queue.server";
 import { libraryItemStatusSchema } from "@/entities/library-item/model";
-import { matchSteamGameByAppId } from "@/shared/api/igdb";
 import { prisma } from "@/shared/lib/db.server";
 import {
   ConflictError,
@@ -44,8 +43,7 @@ export type ImportGameToLibraryResult = {
  *  1. Two-step ownership read on the imported-game row.
  *  2. Resolve the catalogue `Game` (manual pick, the row's own `gameId`, or an
  *     auto-match; see `resolveGame`).
- *  3. Ensure the game's enrichment.
- *  4. In one transaction: refuse if the user already has a LibraryItem for
+ *  3. In one transaction: refuse if the user already has a LibraryItem for
  *     this game (throws `ConflictError` after flipping MATCHED; the modal
  *     surfaces "already in library"); otherwise create the LibraryItem (WANT),
  *     move it to the chosen status through `setLibraryItemStatusInTx` (so a
@@ -74,7 +72,6 @@ export async function importGameToLibraryWorker(
   }
 
   const game = await resolveGame(importedGame, manualIgdbId);
-  await ensureGamesEnrichment([game]);
 
   // One transaction: library item, status change and MATCHED flip commit or
   // roll back together, so a retry after a failure starts from a clean slate.
@@ -119,7 +116,7 @@ type ImportedGameRow = {
   gameId: string | null;
   storefrontGameId: string | null;
 };
-type Game = Awaited<ReturnType<typeof upsertGameFromIgdb>>;
+type Game = Awaited<ReturnType<typeof bringGameIn>>;
 
 /**
  * Resolve the catalogue game to add. Three sources, in order:
@@ -132,13 +129,13 @@ async function resolveGame(
   importedGame: ImportedGameRow,
   manualIgdbId: number | undefined
 ): Promise<Game> {
-  if (manualIgdbId !== undefined) return upsertGameFromIgdb(manualIgdbId);
+  if (manualIgdbId !== undefined) return bringGameIn(manualIgdbId);
 
   if (importedGame.gameId) {
     const linked = await prisma.game.findUnique({
       where: { id: importedGame.gameId },
     });
-    if (linked) return linked;
+    if (linked) return { ...linked, ...(await ensureGameEnrichment(linked)) };
   }
 
   const importedGameId = importedGame.id;
@@ -148,8 +145,8 @@ async function resolveGame(
       { importedGameId }
     );
   }
-  const match = await matchSteamGameByAppId(importedGame.storefrontGameId);
-  if (!match) {
+  const game = await bringSteamGameIn(importedGame.storefrontGameId);
+  if (!game) {
     // Persist UNMATCHED so the row surfaces in the filter, then signal
     // the modal to switch to manual search.
     await markImportedGameUnmatched(importedGameId);
@@ -158,5 +155,5 @@ async function resolveGame(
       { importedGameId, steamAppId: importedGame.storefrontGameId }
     );
   }
-  return upsertGameFromIgdbPayload(match);
+  return game;
 }

@@ -12,9 +12,8 @@ import type {
   JournalEntry,
   LibraryItem,
 } from "../../../../shared/lib/prisma/client.ts";
-import { ensureGameEnrichment } from "./ensure-game-enrichment.server";
+import { bringGameIn } from "./bring-games-in.server";
 import { getEndedPlays, type EndedPlay } from "./get-ended-plays.server";
-import { upsertThinGameFromIgdbDetailsPayload } from "./upsert-game.server";
 
 export type GameDetailsNote = Pick<
   JournalEntry,
@@ -22,20 +21,6 @@ export type GameDetailsNote = Pick<
 >;
 
 export type GameDetailsPrompts = { why: boolean; stayed: boolean };
-
-const ENRICHMENT_CAP_MS = 1_500;
-
-async function enrichWithinCap(game: Game) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const capReached = new Promise<typeof game>((resolve) => {
-    timer = setTimeout(() => resolve(game), ENRICHMENT_CAP_MS);
-  });
-  try {
-    return await Promise.race([ensureGameEnrichment(game), capReached]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 type ResolvedReleaseDate = Pick<Game, "releaseDate" | "releaseDatePrecision">;
 
@@ -124,8 +109,7 @@ export async function getGameDetails(params: {
     throw new NotFoundError("Game not found", { slug });
   }
 
-  const game = await upsertThinGameFromIgdbDetailsPayload(igdbDetails);
-  const enrichment = await enrichWithinCap(game);
+  const game = await bringGameIn(igdbDetails);
 
   let libraryEntry: LibraryItem | null = null;
   let notes: GameDetailsNote[] = [];
@@ -175,11 +159,11 @@ export async function getGameDetails(params: {
     playtimeTotalMinutes,
     playtimeSessionCount,
     history,
-    timeToCreditsSeconds: enrichment.timeToCreditsSeconds,
-    timeToCompleteSeconds: enrichment.timeToCompleteSeconds,
+    timeToCreditsSeconds: game.timeToCreditsSeconds,
+    timeToCompleteSeconds: game.timeToCompleteSeconds,
     coverTint:
-      enrichment.coverHue !== null && enrichment.coverChroma !== null
-        ? { hue: enrichment.coverHue, chroma: enrichment.coverChroma }
+      game.coverHue !== null && game.coverChroma !== null
+        ? { hue: game.coverHue, chroma: game.coverChroma }
         : null,
   };
 }

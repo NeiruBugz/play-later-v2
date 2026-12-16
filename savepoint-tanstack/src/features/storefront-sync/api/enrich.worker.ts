@@ -1,7 +1,6 @@
 import { env } from "@env";
 
-import { setGameSteamAppIds } from "@/entities/game/api/set-game-steam-app-ids.server";
-import { upsertGamesFromIgdbBatch } from "@/entities/game/api/upsert-games-from-igdb-batch.server";
+import { bringSteamGamesIn } from "@/entities/game/api/bring-games-in.server";
 import { finalizeImportJobIfComplete } from "@/entities/import-job/api/finalize-import-job-if-complete.server";
 import { recordChunkDone } from "@/entities/import-job/api/record-chunk-done.server";
 import { calculateSmartStatus } from "@/entities/imported-game";
@@ -16,7 +15,6 @@ import { markImportedGameMatchedIfUnchangedInTx } from "@/entities/imported-game
 import { createWantLibraryItem } from "@/entities/library-item/api/add-game-to-library.server";
 import { setLibraryItemStatusInTx } from "@/entities/library-item/api/set-library-item-status.server";
 import { lockUserQueue } from "@/entities/library-item/api/up-next-queue.server";
-import { matchSteamGamesByAppIds } from "@/shared/api/igdb/match-steam-games";
 import { igdbPacer } from "@/shared/api/igdb/pacer";
 import { createLogger } from "@/shared/lib";
 import { prisma } from "@/shared/lib/db.server";
@@ -153,24 +151,13 @@ async function lookUpInIgdb(
     return rows.map((row) => ({ id: row.id, gameId: null }));
 
   await igdbPacer.waitForTurn();
-  const matches = await matchSteamGamesByAppIds(appIds);
-  const gameIdByIgdbId = await upsertGamesFromIgdbBatch([...matches.values()]);
-
-  const gameIdByAppId = new Map<string, string>();
-  for (const [appId, igdbGame] of matches) {
-    const gameId = gameIdByIgdbId.get(igdbGame.id);
-    if (gameId) gameIdByAppId.set(appId, gameId);
-  }
-  await setGameSteamAppIds(
-    [...gameIdByAppId].map(([appId, gameId]) => ({
-      gameId,
-      steamAppId: Number(appId),
-    }))
-  );
+  const gamesBySteamAppId = await bringSteamGamesIn(appIds);
 
   return rows.map((row) => ({
     id: row.id,
     gameId:
-      (row.storefrontGameId && gameIdByAppId.get(row.storefrontGameId)) || null,
+      (row.storefrontGameId &&
+        gamesBySteamAppId.get(row.storefrontGameId)?.id) ||
+      null,
   }));
 }
