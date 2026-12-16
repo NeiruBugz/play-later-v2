@@ -44,6 +44,7 @@ export function createFakeIgdb() {
   let platformNames: string[] = [];
   let failure: Error | null = null;
   let answerDelaysMs = new Map<string, number>();
+  let rawAnswers = new Map<string, unknown>();
   let requests: FakeIgdbRequest[] = [];
 
   function gameWithId(id: number): FakeIgdbGame | undefined {
@@ -125,6 +126,7 @@ export function createFakeIgdb() {
     if (failure) throw failure;
     const delayMs = answerDelaysMs.get(resource);
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (rawAnswers.has(resource)) return rawAnswers.get(resource);
 
     switch (resource) {
       case "/games":
@@ -191,6 +193,11 @@ export function createFakeIgdb() {
       answerDelaysMs.set(resource, delayMs);
     },
 
+    /** Answers from `resource` are `body` verbatim, e.g. a malformed payload. */
+    answerWithRaw(resource: string, body: unknown) {
+      rawAnswers.set(resource, body);
+    },
+
     recover() {
       failure = null;
     },
@@ -235,6 +242,7 @@ export function createFakeIgdb() {
       platformNames = [];
       failure = null;
       answerDelaysMs = new Map();
+      rawAnswers = new Map();
       requests = [];
     },
   };

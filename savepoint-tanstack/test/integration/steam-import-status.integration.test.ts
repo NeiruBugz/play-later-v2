@@ -9,27 +9,18 @@ import {
 } from "vitest";
 
 import { importGameToLibraryWorker } from "@/features/steam-import/api/import-game-to-library.worker";
-import { matchSteamGameByAppId } from "@/shared/api/igdb";
+import { igdbFetch } from "@/shared/api/igdb/fetch";
 
 import { createUser } from "../factories/index.ts";
 import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
-vi.mock("@/shared/api/igdb", async () => {
-  const actual =
-    await vi.importActual<typeof import("@/shared/api/igdb")>(
-      "@/shared/api/igdb"
-    );
-  return {
-    ...actual,
-    getGameByIgdbId: vi.fn(),
-    matchSteamGameByAppId: vi.fn(),
-  };
-});
+vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const matchSteamGameMock = matchSteamGameByAppId as ReturnType<typeof vi.fn>;
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -47,8 +38,7 @@ beforeEach(async () => {
   await db.prisma.game.deleteMany();
   await db.prisma.importedGame.deleteMany();
   await db.prisma.user.deleteMany();
-  matchSteamGameMock.mockReset();
-  matchSteamGameMock.mockResolvedValue({
+  igdb.seedSteamGame("400", {
     id: 4321,
     name: "Portal",
     slug: "portal",

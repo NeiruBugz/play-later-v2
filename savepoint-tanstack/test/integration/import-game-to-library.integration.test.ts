@@ -2,9 +2,8 @@
  * Integration tests for features/steam-import/api/import-game-to-library.worker.
  *
  * Drives the worker directly (foot-gun #8 — the `createServerFn` wrapper
- * needs the Start runtime). IGDB transport is mocked so the test stays
- * hermetic; the real cache-or-fetch path is exercised via the mocked
- * `getGameByIgdbId`.
+ * needs the Start runtime). IGDB is the in-memory fake so the test stays
+ * hermetic; the real cache-or-fetch path runs against it.
  */
 import {
   afterAll,
@@ -18,7 +17,7 @@ import {
 
 import { NeedsManualMatchError } from "@/features/steam-import/api/errors";
 import { importGameToLibraryWorker } from "@/features/steam-import/api/import-game-to-library.worker";
-import { getGameByIgdbId, matchSteamGameByAppId } from "@/shared/api/igdb";
+import { igdbFetch } from "@/shared/api/igdb/fetch";
 import {
   ConflictError,
   NotFoundError,
@@ -29,18 +28,11 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
-vi.mock("@/shared/api/igdb", async () => {
-  const actual =
-    await vi.importActual<typeof import("@/shared/api/igdb")>(
-      "@/shared/api/igdb"
-    );
-  return {
-    ...actual,
-    getGameByIgdbId: vi.fn(),
-    matchSteamGameByAppId: vi.fn(),
-  };
-});
+vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
+
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 const statusFailure = vi.hoisted(() => ({ failNext: false }));
 
@@ -73,9 +65,6 @@ vi.mock(
     };
   }
 );
-
-const getGameByIgdbIdMock = getGameByIgdbId as ReturnType<typeof vi.fn>;
-const matchSteamGameMock = matchSteamGameByAppId as ReturnType<typeof vi.fn>;
 
 let db: IsolatedDatabase;
 
@@ -117,8 +106,6 @@ beforeEach(async () => {
     ],
   });
 
-  getGameByIgdbIdMock.mockReset();
-  matchSteamGameMock.mockReset();
   statusFailure.failNext = false;
 });
 
@@ -199,7 +186,7 @@ describe("importGameToLibraryWorker", () => {
     beforeEach(async () => {
       const row = await createImported(ALICE_ID, { storefrontGameId: "220" });
       importedId = row.id;
-      matchSteamGameMock.mockResolvedValue({
+      igdb.seedSteamGame("220", {
         id: 1234,
         name: "Half-Life 2",
         slug: "half-life-2",
@@ -212,7 +199,6 @@ describe("importGameToLibraryWorker", () => {
         importedGameId: importedId,
         status: "DONE",
       });
-      expect(matchSteamGameMock).toHaveBeenCalledWith("220");
       expect(result.gameSlug).toBe("half-life-2");
       const row = await db.prisma.importedGame.findUnique({
         where: { id: importedId },
@@ -221,12 +207,12 @@ describe("importGameToLibraryWorker", () => {
       expect(row?.gameId).toBe(result.gameId);
     });
 
-    it("does NOT call getGameByIgdbId — auto-match payload is sufficient", async () => {
+    it("does NOT look the game up by IGDB id — auto-match payload is sufficient", async () => {
       await importGameToLibraryWorker(ALICE_ID, {
         importedGameId: importedId,
         status: "DONE",
       });
-      expect(getGameByIgdbIdMock).not.toHaveBeenCalled();
+      expect(igdb.gameIdsRequested()).toEqual([]);
     });
   });
 
@@ -235,7 +221,6 @@ describe("importGameToLibraryWorker", () => {
     beforeEach(async () => {
       const row = await createImported(ALICE_ID, { storefrontGameId: "999" });
       importedId = row.id;
-      matchSteamGameMock.mockResolvedValue(null);
     });
 
     it("throws NeedsManualMatchError", async () => {
@@ -307,7 +292,7 @@ describe("importGameToLibraryWorker", () => {
       });
 
       expect(result.gameSlug).toBe("cached-title");
-      expect(getGameByIgdbIdMock).not.toHaveBeenCalled();
+      expect(igdb.gameIdsRequested()).toEqual([]);
 
       const item = await db.prisma.libraryItem.findUnique({
         where: { id: result.libraryItemId },
@@ -328,7 +313,7 @@ describe("importGameToLibraryWorker", () => {
     beforeEach(async () => {
       const row = await createImported(ALICE_ID);
       importedId = row.id;
-      getGameByIgdbIdMock.mockResolvedValue({
+      igdb.seedGame({
         id: 777,
         name: "Remote Game",
         slug: "remote-game",
@@ -344,7 +329,6 @@ describe("importGameToLibraryWorker", () => {
         manualIgdbId: 777,
       });
 
-      expect(getGameByIgdbIdMock).toHaveBeenCalledWith(777);
       const game = await db.prisma.game.findUnique({
         where: { igdbId: 777 },
       });
@@ -359,7 +343,6 @@ describe("importGameToLibraryWorker", () => {
     beforeEach(async () => {
       const row = await createImported(ALICE_ID);
       importedId = row.id;
-      getGameByIgdbIdMock.mockResolvedValue(undefined);
     });
 
     it("throws NotFoundError", async () => {
