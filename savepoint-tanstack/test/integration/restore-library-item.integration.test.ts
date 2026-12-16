@@ -205,6 +205,24 @@ describe("restoreLibraryItem", () => {
     });
   });
 
+  describe("given a Playing game that was marked Done and then queued before the undo arrives", () => {
+    it("returns to Playing and leaves the queue gap-free", async () => {
+      const user = await createUser(db.prisma);
+      const playing = await seedItem(user.id, { status: "PLAYING" });
+      const other = await seedItem(user.id, { upNextPosition: 1 });
+      const { undo } = await setLibraryItemStatus(user.id, playing.id, "DONE");
+      await db.prisma.libraryItem.update({
+        where: { id: playing.id },
+        data: { upNextPosition: 2 },
+      });
+
+      const { item } = await restoreLibraryItem(user.id, playing.id, undo);
+
+      expect(item.status).toBe("PLAYING");
+      expect(await queueOf(user.id)).toEqual([[other.id, 1]]);
+    });
+  });
+
   describe("given a game owned by another user", () => {
     it("throws NotFoundError and changes nothing", async () => {
       const owner = await createUser(db.prisma);
