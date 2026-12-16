@@ -260,6 +260,28 @@ describe("importGameToLibraryWorker", () => {
       });
       expect(row?.igdbMatchStatus).toBe("UNMATCHED");
     });
+
+    it("records that a lookup happened so the row reads as needing a match", async () => {
+      const before = await db.prisma.importedGame.findUnique({
+        where: { id: importedId },
+      });
+      expect(before?.lookedUpAt).toBeNull();
+
+      try {
+        await importGameToLibraryWorker(ALICE_ID, {
+          importedGameId: importedId,
+          status: "WANT",
+        });
+      } catch {
+        // expected
+      }
+
+      const row = await db.prisma.importedGame.findUnique({
+        where: { id: importedId },
+      });
+      expect(row?.lookedUpAt).toBeInstanceOf(Date);
+      expect(row?.gameId).toBeNull();
+    });
   });
 
   describe("given manualIgdbId for a game already cached locally", () => {
