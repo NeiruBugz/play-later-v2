@@ -43,6 +43,7 @@ export function createFakeIgdb() {
   let timesToBeat = new Map<number, FakeIgdbTimesToBeat>();
   let platformNames: string[] = [];
   let failure: Error | null = null;
+  let answerDelaysMs = new Map<string, number>();
   let requests: FakeIgdbRequest[] = [];
 
   function gameWithId(id: number): FakeIgdbGame | undefined {
@@ -122,6 +123,8 @@ export function createFakeIgdb() {
   async function fetch(resource: string, query: string): Promise<unknown> {
     requests.push({ resource, query });
     if (failure) throw failure;
+    const delayMs = answerDelaysMs.get(resource);
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
 
     switch (resource) {
       case "/games":
@@ -183,6 +186,11 @@ export function createFakeIgdb() {
       failure = error;
     },
 
+    /** Answers from `resource` arrive `delayMs` late, until `reset()`. */
+    answerSlowly(resource: string, delayMs: number) {
+      answerDelaysMs.set(resource, delayMs);
+    },
+
     recover() {
       failure = null;
     },
@@ -200,6 +208,21 @@ export function createFakeIgdb() {
       );
     },
 
+    /** The IGDB ids each `/games` lookup by id asked for, in order. */
+    gameIdsRequested(): number[][] {
+      return requestsTo("/games").flatMap(({ query }) => {
+        const ids = idsOf(query, "id");
+        return ids ? [ids] : [];
+      });
+    },
+
+    /** The game ids each `/game_time_to_beats` request asked for, in order. */
+    timesToBeatGameIdsRequested(): number[][] {
+      return requestsTo("/game_time_to_beats").map(
+        ({ query }) => idsOf(query, "game_id") ?? []
+      );
+    },
+
     /** Forget past requests but keep the seeded data. */
     clearRequests() {
       requests = [];
@@ -211,6 +234,7 @@ export function createFakeIgdb() {
       timesToBeat = new Map();
       platformNames = [];
       failure = null;
+      answerDelaysMs = new Map();
       requests = [];
     },
   };
