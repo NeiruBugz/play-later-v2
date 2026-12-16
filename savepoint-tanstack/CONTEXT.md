@@ -130,7 +130,7 @@ Two distinct shapes for "I need the signed-in user ID," with different intents:
 
 ## Domain nouns
 
-> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Up Next queue, Session, Year review (recap year, closed recap, recap handle). Future: Game, JournalEntry, Follow._
+> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Up Next queue, Game (bring-in, Steam app match), Imported game, Session, Year review (recap year, closed recap, recap handle). Future: JournalEntry, Follow._
 
 ### Profile
 
@@ -169,6 +169,40 @@ Invariants owned here:
 - **Serialized per user** — every operation takes the per-user advisory lock (`lockUserQueue`) itself. Only a caller that also row-locks a library item (`setLibraryItemStatus`, `restoreLibraryItem`) takes it first, to keep the order user queue, then item row.
 
 Callers that delete a library item call `leaveQueue` before the delete; they never touch `upNextPosition`.
+
+### Game bring-in
+
+---
+
+How an IGDB game becomes a `Game` row. Module: [`src/entities/game/api/bring-games-in.server.ts`](./src/entities/game/api/bring-games-in.server.ts), the **only** code that creates `Game` rows. Four functions:
+
+- `bringGamesIn(payloads)` — many games: creates the missing rows in one insert, returns every game by `igdbId`. **Enrichment is deferred.**
+- `bringGameIn(igdbId | payload)` — one game a person is waiting on (the game page, Add, an import): the row, then enrichment **inline**. Looks the id up in IGDB only when the catalogue does not have it.
+- `bringSteamGamesIn(steamAppIds)` / `bringSteamGameIn(steamAppId)` — the [Steam app match](#steam-app-match), then the same two, plus recording `Game.steamAppId`.
+
+Invariants owned here:
+
+- **Existing rows are never overwritten** — a curated title, slug or release fields survive every later bring-in.
+- **One enrichment policy.** One game is enriched inline by `ensureGameEnrichment`, which waits at most `ENRICHMENT_CAP_MS` (1.5 s) and never fails the call; a slow or failed enrichment is retried the next time the game is brought in singly (page view, Add, import). Many games are never enriched in the loop: the storefront sync would otherwise spend an IGDB call and an image download per game. They are enriched by whichever comes first: a person opening the game, adding or importing it, or `pnpm backfill:enrichment`. Cards render without times or tint until then.
+- **Slug collisions** — a new game whose slug belongs to another game is absent from the `bringGamesIn` result and logged; `bringGameIn` throws `ConflictError`.
+
+### Steam app match
+
+---
+
+Which IGDB game a Steam app id is: `matchSteamGamesByAppIds` in [`src/shared/api/igdb/match-steam-games.ts`](./src/shared/api/igdb/match-steam-games.ts), one `/external_games` request (`external_game_source = 1`, `uid = (...)`) however many apps. When several games share an app id the **main game** (`game_type` 0) wins, then the **lowest IGDB id**, whatever order IGDB answers in. A single app is a batch of one: the web import and the storefront sync both reach it through `bringSteamGamesIn`, so they cannot disagree. Apps IGDB cannot place are absent from the result.
+
+`Game.steamAppId` is the catalogue's memory of the match: set once (never overwritten) by `bringSteamGamesIn`, and read by the sync's catalogue-first resolution (`resolveImportedGamesFromCatalogue`, earliest-created game wins if two ever share an id). A manual IGDB pick in the import modal does not record one.
+
+### Imported game
+
+---
+
+A storefront row a user owns but may not have in the library. Module: [`src/entities/imported-game/`](./src/entities/imported-game/). Lifecycle:
+
+- `PENDING` — new. A lookup (the sync's catalogue-first resolution, then `bringSteamGamesIn`; or the web import) sets `gameId` and `lookedUpAt` when the game is found, and only `lookedUpAt` when it is not ("needs a match"). `UNMATCHED` (`markImportedGameUnmatched`, the web import's failed match) means the same thing; every reader treats `PENDING` and `UNMATCHED` as "still to import".
+- `MATCHED` — the game is in the user's library. Written **only** by `addImportedGameToLibrary` ([`src/entities/library-item/api/add-imported-game-to-library.server.ts`](./src/entities/library-item/api/add-imported-game-to-library.server.ts)), which adds the library item and marks the row in one transaction. It lives in `library-item` because it needs the Up Next lock and the status-change rules and entities may not import each other; callers pass the matched `gameId` and a status (the web import the user's choice, add-all `calculateSmartStatus`). A game the user already has is left as it is and the row is still marked `MATCHED`. add-all's chunk read (`findImportableRowsInChunk`) leaves such rows out, so the sync's `added` count stays "games this sync added".
+- `IGNORED` — dismissed by the user; never looked up, never added.
 
 ### Session
 

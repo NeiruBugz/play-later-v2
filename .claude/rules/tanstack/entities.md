@@ -34,6 +34,12 @@ Entities compose `shared/` only.
 
 - **Rule:** `LibraryItem.upNextPosition` is written only by `entities/library-item/api/up-next-queue.server.ts` (`joinQueue`, `leaveQueue`, `moveInQueue`, `restoreQueuePlace`). Anything that deletes a queued item calls `leaveQueue` first. **Why:** the lock, cap, gap-closing and Playing-exclusion rules live in one place; see CONTEXT.md "Up Next queue".
 
+### Game bring-in and imported games
+
+- **Rule:** `Game` rows are created from IGDB data only by `entities/game/api/bring-games-in.server.ts` (`bringGamesIn`, `bringGameIn`, `bringSteamGamesIn`, `bringSteamGameIn`). Never `prisma.game.create` or hand-roll an upsert from an IGDB payload. Many games are brought in without enrichment; one game a person waits on is enriched inline. **Why:** one place owns the enrichment policy and the Steam match rule; see CONTEXT.md "Game bring-in" and "Steam app match".
+- **Rule:** a Steam app id maps to an IGDB game only through `matchSteamGamesByAppIds` (reached via `bringSteamGamesIn`). Never a second matcher with its own query or tie-break. **Why:** the web import and the sync disagreed about which game an app was.
+- **Rule:** `ImportedGame.igdbMatchStatus = MATCHED` is written only by `entities/library-item/api/add-imported-game-to-library.server.ts`, which also adds the library item in the same transaction. **Why:** "matched" means "in the library"; the web import and add-all share one rule. See CONTEXT.md "Imported game".
+
 ### UI (`ui/`)
 
 - **Rule:** entity UI is display-only — no mutations, no `useServerFn`, no event handlers (beyond navigation `<Link>` clicks). **Why:** mutation surfaces belong in features.
