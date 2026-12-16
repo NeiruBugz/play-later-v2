@@ -1,7 +1,7 @@
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError, NotFoundError } from "@/shared/lib/errors";
 
-import { compactQueueAfter, lockUserQueue } from "./up-next-queue.server";
+import { leaveQueue } from "./up-next-queue.server";
 
 export const UNDO_ADD_WINDOW_MS = 60_000;
 
@@ -12,14 +12,11 @@ export async function undoAddGame(
   libraryItemId: number
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await lockUserQueue(tx, userId);
-
     const item = await tx.libraryItem.findFirst({
       where: { id: libraryItemId, userId },
       select: {
         createdAt: true,
         gameId: true,
-        upNextPosition: true,
         _count: { select: { playthroughs: true } },
       },
     });
@@ -44,6 +41,7 @@ export async function undoAddGame(
       });
     }
 
+    await leaveQueue(tx, userId, libraryItemId);
     await tx.journalEntry.deleteMany({
       where: {
         userId,
@@ -52,8 +50,5 @@ export async function undoAddGame(
       },
     });
     await tx.libraryItem.delete({ where: { id: libraryItemId } });
-    if (item.upNextPosition !== null) {
-      await compactQueueAfter(tx, userId, item.upNextPosition);
-    }
   });
 }
