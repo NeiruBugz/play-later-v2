@@ -92,4 +92,22 @@ describe("getPublicProfilePageDataWorker", () => {
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
+
+  describe("given the owner of a private profile with a follower", () => {
+    it("returns the real follower and following counts", async () => {
+      await db.prisma.follow.createMany({
+        data: [
+          { followerId: "ppd-user-other", followingId: "ppd-user-hidden" },
+          { followerId: "ppd-user-hidden", followingId: "ppd-user-owner" },
+        ],
+      });
+
+      const result = await getPublicProfilePageDataWorker("ppd-user-hidden", {
+        username: "ppd-hidden",
+      });
+
+      expect(result.followerCount).toBe(1);
+      expect(result.followingCount).toBe(1);
+    });
+  });
 });

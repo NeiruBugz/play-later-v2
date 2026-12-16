@@ -50,6 +50,9 @@ beforeEach(async () => {
       { followerId: "lc-user-carol", followingId: "lc-user-bob" },
       { followerId: "lc-user-private-dan", followingId: "lc-user-bob" },
       { followerId: "lc-user-bob", followingId: "lc-user-alice" },
+      // alice follows private-dan; private-dan follows carol.
+      { followerId: "lc-user-alice", followingId: "lc-user-private-dan" },
+      { followerId: "lc-user-private-dan", followingId: "lc-user-carol" },
     ],
   });
 });
@@ -121,6 +124,29 @@ describe("listConnectionsWorker", () => {
       });
 
       expect(result.profile.id).toBe("lc-user-private-dan");
+    });
+
+    it("lists the owner's own followers", async () => {
+      const result = await listConnectionsWorker("lc-user-private-dan", {
+        username: "lc-private-dan",
+        kind: "followers",
+      });
+
+      expect(result.entries.map((e) => e.id)).toEqual(["lc-user-alice"]);
+      expect(result.total).toBe(1);
+    });
+
+    it("lists who the owner follows", async () => {
+      const result = await listConnectionsWorker("lc-user-private-dan", {
+        username: "lc-private-dan",
+        kind: "following",
+      });
+
+      expect(result.entries.map((e) => e.id).sort()).toEqual([
+        "lc-user-bob",
+        "lc-user-carol",
+      ]);
+      expect(result.total).toBe(2);
     });
   });
 });
