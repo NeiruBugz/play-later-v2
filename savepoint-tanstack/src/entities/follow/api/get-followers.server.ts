@@ -1,7 +1,10 @@
 import { prisma } from "@/shared/lib/db.server";
+import {
+  isProfileVisibleById,
+  publicProfilesOnly,
+} from "@/shared/lib/profile-visibility.server";
 
 import type { ListFollowersResult } from "../model/types";
-import { isSocialGraphVisible } from "./is-social-graph-visible.server";
 
 /**
  * List the public followers of `targetUserId`.
@@ -14,7 +17,7 @@ import { isSocialGraphVisible } from "./is-social-graph-visible.server";
  *     listing a non-public profile's social graph should render the same
  *     "empty" UX as a public profile with no followers — no error page.
  *     Exception: when `viewerId === targetUserId` the owner sees their own
- *     graph (see `isSocialGraphVisible`).
+ *     graph (see `isProfileVisible`).
  *
  * Anonymous-readable: no auth gate at the entity layer.
  */
@@ -22,14 +25,14 @@ export async function getFollowers(
   targetUserId: string,
   viewerId?: string
 ): Promise<ListFollowersResult> {
-  if (!(await isSocialGraphVisible(targetUserId, viewerId))) {
+  if (!(await isProfileVisibleById(targetUserId, viewerId))) {
     return { followers: [], total: 0 };
   }
 
   const rows = await prisma.follow.findMany({
     where: {
       followingId: targetUserId,
-      follower: { isPublicProfile: true },
+      follower: publicProfilesOnly,
     },
     select: {
       follower: {

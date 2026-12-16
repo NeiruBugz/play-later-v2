@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/lib/db.server";
 import { getSafeName } from "@/shared/lib/display-name";
+import { isProfileVisibleById } from "@/shared/lib/profile-visibility.server";
 
 import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import {
@@ -57,28 +58,28 @@ export async function getActivityFeedForViewer(
  * `/u/$username/activity`. Returns the target user's own LibraryItem stream
  * (no follow-graph join).
  *
- * Privacy invariant (owner-bypass): a PUBLIC profile's activity is visible to
- * anyone (signed-out included); a PRIVATE profile's activity is visible ONLY
- * to the owner (`viewerUserId === targetUserId`). This mirrors
- * `getPublicProfile`'s semantics (private ⇒ owner-only) and lives here on the
- * entity — not the route — so the network-callable `getActivityForUserFn`
- * cannot bypass it. A private-profile non-owner gets an empty list (the
- * profile page itself already 404s a private profile via `getPublicProfile`;
- * returning empty activity is consistent and avoids leaking existence).
+ * Privacy invariant (owner-bypass): visibility is decided by
+ * `isProfileVisibleById` — a PUBLIC profile's activity is visible to anyone
+ * (signed-out included); a PRIVATE profile's activity only to the owner. The
+ * gate lives here on the entity — not the route — so the network-callable
+ * `getActivityForUserFn` cannot bypass it. A hidden profile yields an empty
+ * list (the profile page itself already 404s via `getPublicProfile`;
+ * returning empty activity avoids leaking existence).
  *
  * `viewerUserId` is the resolved server-side session id (or `undefined` for
- * anonymous callers). It is coalesced to `null` before binding so the SQL
- * comparison `li."userId" = NULL` is never true — anonymous viewers therefore
- * only ever match the `isPublicProfile = true` branch.
+ * anonymous callers).
  */
 export async function getActivityForUser(
   targetUserId: string,
   viewerUserId: string | undefined,
   options: { cursor?: FeedCursor; limit?: number } = {}
 ): Promise<ActivityFeedResult> {
+  if (!(await isProfileVisibleById(targetUserId, viewerUserId))) {
+    return { items: [], nextCursor: null };
+  }
+
   const effectiveLimit = clampLimit(options.limit ?? FEED_DEFAULT_LIMIT);
   const cursorCondition = buildCursorCondition(options.cursor);
-  const viewerBinding = viewerUserId ?? null;
 
   const rows = await prisma.$queryRaw<Array<Record<string, unknown>>>`
     SELECT ${SELECT_COLUMNS}
@@ -86,7 +87,6 @@ export async function getActivityForUser(
     JOIN "user" u ON u."id" = li."userId"
     JOIN "Game" g ON g."id" = li."gameId"
     WHERE li."userId" = ${targetUserId}
-      AND (u."isPublicProfile" = true OR li."userId" = ${viewerBinding})
       ${cursorCondition}
     ${ORDER_BY}
     LIMIT ${effectiveLimit}`;
