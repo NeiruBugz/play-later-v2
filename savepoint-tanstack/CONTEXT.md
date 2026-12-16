@@ -90,6 +90,18 @@ Canonical example: a `User` row is publicly readable only when `isPublicProfile 
 
 **Test placement:** privacy invariants are exercised in the entity's integration test (`*.integration.test.ts`), not in the feature/route layer.
 
+### Profile visibility
+
+---
+
+The one rule for "may viewer V see user T's stuff?" (profile, library, activity, followers, following): **visible to the owner, and to everyone else only when `isPublicProfile = true`**. It lives in [`src/shared/lib/profile-visibility.server.ts`](./src/shared/lib/profile-visibility.server.ts) because entities may not import sibling entities, yet `profile`, `follow` and `activity-feed` all need it. Callers never re-test `isPublicProfile` or `viewerId === targetId` themselves.
+
+- `isProfileVisible(profile, viewerId?)` — pure, for callers that already loaded the row (`getPublicProfile` throws `NotFoundError` when it is `false`).
+- `isProfileVisibleById(targetUserId, viewerId?)` — same rule, reads the row (owner short-circuits without a read; a missing user is not visible). Used by follower/following lists and counts and `getActivityForUser` (each returns empty/`0` when hidden), and by `followUserWorker` (a follower may only follow a profile visible to them, so private and missing targets are the same `NotFoundError`).
+- `publicProfilesOnly` — Prisma `where` fragment for **list membership**, a stricter rule than visibility: only public accounts are listed on someone's followers / following even on the owner's own lists. The one place that cannot use the fragment is `getActivityFeedForViewer`'s raw SQL (`u."isPublicProfile" = true` on the followee join), which applies the same list-membership rule.
+
+**Test placement:** the rule itself is unit-tested next to the module; each surface keeps an integration test for its hidden/empty outcome.
+
 ### UX-hint query
 
 ---
@@ -131,7 +143,7 @@ Module: [`src/entities/profile/`](./src/entities/profile/).
 Invariants owned here:
 
 - **Username uniqueness** — enforced by the database unique index on `usernameNormalized`. Surfaced once: `update-profile.server.ts` maps Prisma `P2002` (target = `usernameNormalized`) to `ConflictError`. The UX-hint counterpart is `getUsernameAvailability`.
-- **Public-profile privacy** — `getPublicProfile(username)` throws `NotFoundError` when the row is missing _or_ when `isPublicProfile === false`. See [Privacy invariant](#privacy-invariant).
+- **Public-profile privacy** — `getPublicProfile(username)` throws `NotFoundError` when the row is missing _or_ is hidden from the viewer (private and viewer is not the owner). See [Profile visibility](#profile-visibility) and [Privacy invariant](#privacy-invariant).
 
 ### LibraryItem
 

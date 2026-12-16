@@ -3,6 +3,7 @@ description: Rules for the FSD `entities/` layer in savepoint-tanstack (domain q
 paths:
   - "savepoint-tanstack/src/entities/**/*"
 ---
+
 # Rules — `entities/` layer
 
 Domain nouns. Each entity has `api/` (server-only queries that throw
@@ -17,6 +18,7 @@ Entities compose `shared/` only.
 - **Rule:** every query throws an `AppError` subclass; raw `throw new Error` is forbidden except in defensive invariant checks (e.g., exhaustiveness assertions). **Why:** uniform error surface for callers and route error boundaries. See [`errors.md`](./errors.md).
 - **Rule:** Prisma error mapping happens at the entity layer, narrowly scoped via `error.meta?.target`. Each unique constraint is translated to `ConflictError` in **exactly one place**. **Why:** single source of truth; features don't pre-check.
 - **Rule:** privacy invariants are encoded inside the entity query that throws `NotFoundError` for both "missing" and "denied". **Why:** prevents enumeration attacks; prevents callers from accidentally exposing the distinction.
+- **Rule:** "can viewer V see user T's stuff?" is answered only by `shared/lib/profile-visibility.server.ts` (`isProfileVisible`, `isProfileVisibleById`, `publicProfilesOnly`). Never re-test `isPublicProfile` or `viewerId === targetId` in an entity, worker or SQL `WHERE`. **Why:** the rule was re-decided in six places before; entities cannot import each other, so it lives in `shared/lib`. See CONTEXT.md "Profile visibility".
 - **Rule:** UX-hint queries (e.g., `getUsernameAvailability`) carry a docstring stating they are NOT for enforcement. **Why:** prevents misuse as a precondition in feature handlers.
 - **Rule:** no specialized subset queries. If query B's result is a field of aggregate A's result, delete B and read from A. **Why:** avoids "god aggregate vs. tiny query" drift.
 - ~~**Rule:** ownership checks are two-step: `findUnique({ id })` + `if (row.userId !== userId) throw NotFoundError(...)`. **Why:** features can render correct copy ("not found" vs. "forbidden") while entities throw uniformly.~~ — superseded 2026-12-16 (architecture-review bug fixes):
