@@ -1,6 +1,7 @@
 import { prisma } from "@/shared/lib/db.server";
 
 import { recapHandle } from "../model/recap-handle";
+import { resolveRecapTimeZone } from "../model/recap-time-zone";
 import type { YearReviewProfileEntry } from "../model/year-review-entry.type";
 import { listYearReviewYears } from "./list-year-review-years.server";
 
@@ -24,7 +25,10 @@ export async function getYearReviewProfileEntry({
       generatedHandle: true,
     },
   });
-  const zone = timeZone ?? owner?.timeZone;
+  const zone = resolveRecapTimeZone({
+    requestTimeZone: timeZone,
+    storedTimeZone: owner?.timeZone,
+  });
   if (!owner || !zone) {
     return null;
   }

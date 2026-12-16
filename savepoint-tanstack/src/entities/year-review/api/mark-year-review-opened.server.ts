@@ -3,6 +3,7 @@ import { NotFoundError } from "@/shared/lib/errors";
 import { DEFAULT_TIME_ZONE } from "@/shared/lib/time-zone";
 
 import { resolveYearReviewAvailability } from "../model/availability";
+import { resolveRecapTimeZone } from "../model/recap-time-zone";
 
 type MarkYearReviewOpenedInput = {
   userId: string;
@@ -25,7 +26,11 @@ export async function markYearReviewOpened({
     throw new NotFoundError("Year in review not found");
   }
 
-  const zone = timeZone ?? user.timeZone ?? DEFAULT_TIME_ZONE;
+  const zone =
+    resolveRecapTimeZone({
+      requestTimeZone: timeZone,
+      storedTimeZone: user.timeZone,
+    }) ?? DEFAULT_TIME_ZONE;
   const availability = resolveYearReviewAvailability({
     year,
     now,

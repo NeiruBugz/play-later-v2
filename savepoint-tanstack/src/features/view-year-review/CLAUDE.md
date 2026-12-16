@@ -56,7 +56,7 @@ no-op; an unavailable year is `NotFoundError`).
 Opening a past year (state `CLOSED`) closes it once. `resolveContent` in the
 worker is the one seam where content is produced: for `OPEN` it live-computes and
 takes `gotyKey` from the row; for `CLOSED` it calls `closeYearReview({ source:
-"READ", fallbackTimeZone: <cookie zone>, now })` and serves the returned content
+"READ", requestTimeZone: <cookie zone>, now })` and serves the returned content
 and `gotyKey` (the stored snapshot, parsed; the first reader writes it, later
 readers get the same content whatever the library does since). Nothing here
 blocks the game of the year pick on a closed row. An unknown stored content

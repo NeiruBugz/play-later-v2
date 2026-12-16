@@ -51,6 +51,14 @@ facts into one content shape, shared by the live (open) view and the frozen
   that turns `numbers` into display text.
 - `model/availability` - `resolveYearReviewAvailability`, the single source for
   OPEN / CLOSED / UNAVAILABLE. Page, Home and Profile all call it.
+- `model/recap-time-zone` - `resolveRecapTimeZone({ requestTimeZone?, storedTimeZone? })`
+  and `resolveRecapNow({ ..., now })`, the single owner of "which zone, and so
+  which recap year, is it for this person right now". One precedence for every
+  caller: the request's device zone (cookie), else `user.timeZone`, else null
+  (callers that must answer add `DEFAULT_TIME_ZONE`; Home and Profile return
+  nothing instead of guessing UTC). Unusable names are skipped. Never pick a
+  zone inline: two surfaces that disagree on the zone disagree on the year near
+  Jan 1, and a close can then meet a `ConflictError`.
 - `model/recap-handle` - `recapHandle`, the address segment for a person.
 - `model/local-day` - `Intl` helpers that read a local calendar day in an IANA
   zone. No date library.
@@ -67,11 +75,12 @@ facts into one content shape, shared by the live (open) view and the frozen
 - `api/persist-user-time-zone.server` - `persistUserTimeZone(userId, timeZone)`,
   one guarded `updateMany` (`timeZone` null or different) so an unchanged zone
   writes nothing. Called by the page fn after the owner gate passes.
-- `api/close-year-review.server` - `closeYearReview({ userId, year, fallbackTimeZone?, source: "READ" | "SCHEDULED", now? })`
+- `api/close-year-review.server` - `closeYearReview({ userId, year, requestTimeZone?, source: "READ" | "SCHEDULED", now? })`
   returns `{ content, gotyKey, closedAt }`. An existing CLOSED row is returned
   as-is. Otherwise it throws `ConflictError` before `Ye(tz)` and
-  `NotFoundError` for an unknown user. The zone is `user.timeZone`, else the
-  fallback (the cookie), else UTC. Facts are read in a RepeatableRead
+  `NotFoundError` for an unknown user. The zone comes from `resolveRecapTimeZone` (the
+  request zone, else `user.timeZone`), else UTC; the sweep has no request, so it
+  uses `user.timeZone`. Facts are read in a RepeatableRead
   transaction with `asOf = Ye` (`Ye` from `make_timestamptz` in Postgres). The
   compare-and-set is `createMany({ skipDuplicates })`, then one raw
   `UPDATE ... WHERE status='OPEN' RETURNING` that also nulls a `gotyKey` not in
@@ -83,7 +92,7 @@ facts into one content shape, shared by the live (open) view and the frozen
   returning `{ gotyKey: string | null }`. Same owner gate as `getYearReview` (a
   foreign handle or an unavailable year is `NotFoundError`; the viewer's own
   generated handle is retried under the username). `timeZone` null falls back to
-  `user.timeZone`, then UTC. Set validates `gameKey` against
+  `user.timeZone`, then UTC (`resolveRecapTimeZone`). Set validates `gameKey` against
   `content.gotyCandidates`: live (`loadYearFacts` -> `buildYearReview`) while
   OPEN, the frozen content once CLOSED (a past year not yet closed is closed
   first via `closeYearReview`, source READ). A key outside them is
@@ -101,7 +110,7 @@ facts into one content shape, shared by the live (open) view and the frozen
   returns `{ userIds, nextCursor }`, one year-end sweep page. Keyset over
   `user.id` for users created before Jan 1 of year+1 at 14:00 UTC with no CLOSED
   row for the year, kept only when `resolveYearReviewAvailability` (stored
-  `timeZone`, else UTC) is `CLOSED`, so close never meets a `ConflictError`.
+  `timeZone`, else UTC; there is no request in the sweep) is `CLOSED`, so close never meets a `ConflictError`.
   `nextCursor` is the last SCANNED id when the page was full, else null, so a
   thinned page still advances; an empty `userIds` with a cursor is normal.
   Lambda-safe imports only.
