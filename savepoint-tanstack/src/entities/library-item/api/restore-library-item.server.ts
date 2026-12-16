@@ -9,6 +9,7 @@ import type {
 } from "../../../../shared/lib/prisma/client.ts";
 import { libraryItemStatusSchema, UP_NEXT_MAX } from "../model";
 import type { SetLibraryItemStatusUndo } from "./set-library-item-status.server";
+import { lockUserQueue } from "./up-next-queue.server";
 
 const clampToQueue = (position: number) =>
   Math.min(Math.max(position, 1), UP_NEXT_MAX);
@@ -47,7 +48,7 @@ export async function restoreLibraryItem(
   const { snapshot, createdPlayId, closedPlayId } = parsed.data;
 
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+    await lockUserQueue(tx, userId);
 
     const owned = await tx.libraryItem.findFirst({
       where: { id, userId },

@@ -1,30 +1,26 @@
 import { prisma } from "@/shared/lib/db.server";
-import { NotFoundError, UnauthorizedError } from "@/shared/lib/errors";
-import { mapP2025ToNotFound } from "@/shared/lib/prisma";
+import { NotFoundError } from "@/shared/lib/errors";
+
+import { compactQueueAfter, lockUserQueue } from "./up-next-queue.server";
 
 export async function deleteLibraryItem(
   userId: string,
   itemId: number
 ): Promise<void> {
-  const existing = await prisma.libraryItem.findUnique({
-    where: { id: itemId },
+  await prisma.$transaction(async (tx) => {
+    await lockUserQueue(tx, userId);
+
+    const item = await tx.libraryItem.findFirst({
+      where: { id: itemId, userId },
+      select: { upNextPosition: true },
+    });
+    if (!item) {
+      throw new NotFoundError("Library item not found", { itemId });
+    }
+
+    await tx.libraryItem.delete({ where: { id: itemId } });
+    if (item.upNextPosition !== null) {
+      await compactQueueAfter(tx, userId, item.upNextPosition);
+    }
   });
-
-  if (!existing) {
-    throw new NotFoundError("Library item not found", { itemId });
-  }
-
-  if (existing.userId !== userId) {
-    throw new UnauthorizedError("Not the owner of this library item", {
-      itemId,
-    });
-  }
-
-  try {
-    await prisma.libraryItem.delete({
-      where: { id: itemId },
-    });
-  } catch (error) {
-    mapP2025ToNotFound(error, "Library item not found", { itemId });
-  }
 }

@@ -24,20 +24,13 @@
  *   returns { id: number } — the tanstack layer has no callers that need the id
  *   back (it was already known by the caller).
  *
- * Error ordering (deliberate divergence from canonical savepoint-app):
- *   Same two-step check as updateLibraryItem (see update-library-item.integration.test.ts).
- *   1. findUnique({ where: { id: itemId } }) → if null → NotFoundError
- *   2. if item.userId !== userId             → UnauthorizedError
- *   3. proceed with delete
- *   Canonical: a single findFirst({ where: { id, userId } }) collapses both
- *   into NotFoundError. This entity deliberately separates them.
+ * Ownership (privacy invariant, see CONTEXT.md):
+ *   A missing item and an item owned by someone else are indistinguishable:
+ *   both throw NotFoundError.
  *
- * Prisma P2025 handling:
- *   If the existence check passes but the row is deleted by a concurrent
- *   request before our DELETE executes, Prisma raises P2025. The entity
- *   translates P2025 → NotFoundError (standard Prisma-error-translation rule
- *   from the DAL conventions). This is a TOCTOU edge; we do not test it with
- *   concurrent transactions — we document the mapping only.
+ * Up Next queue:
+ *   Deleting a queued item compacts the user's queue under the per-user lock
+ *   so positions stay contiguous and `addToUpNext` keeps computing a free slot.
  *
  * Cascade behavior (locked via schema inspection):
  *   JournalEntry.libraryItemId has `onDelete: SetNull`. Deleting a LibraryItem
@@ -51,9 +44,9 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-// RED import — this module does not exist until the GREEN step.
+import { addToUpNext } from "@/entities/library-item/api/add-to-up-next.server";
 import { deleteLibraryItem } from "@/entities/library-item/api/delete-library-item.server";
-import { NotFoundError, UnauthorizedError } from "@/shared/lib/errors";
+import { NotFoundError } from "@/shared/lib/errors";
 
 import {
   setupIsolatedDatabase,
@@ -187,16 +180,16 @@ describe("deleteLibraryItem", () => {
   // -------------------------------------------------------------------------
 
   describe("ownership enforcement", () => {
-    it("throws UnauthorizedError when the caller does not own the item", async () => {
+    it("throws NotFoundError when the caller does not own the item", async () => {
       await expect(
         deleteLibraryItem("dli-user-other", ITEM_ID)
-      ).rejects.toThrow(UnauthorizedError);
+      ).rejects.toThrow(NotFoundError);
     });
 
-    it("leaves the row in the DB after UnauthorizedError", async () => {
+    it("leaves the row in the DB after the rejected delete", async () => {
       await expect(
         deleteLibraryItem("dli-user-other", ITEM_ID)
-      ).rejects.toThrow(UnauthorizedError);
+      ).rejects.toThrow(NotFoundError);
 
       const row = await db.prisma.libraryItem.findUnique({
         where: { id: ITEM_ID },
@@ -217,20 +210,6 @@ describe("deleteLibraryItem", () => {
       await expect(
         deleteLibraryItem("dli-user-owner", nonExistentId)
       ).rejects.toThrow(NotFoundError);
-    });
-
-    it("throws NotFoundError (not UnauthorizedError) when item is completely absent", async () => {
-      // Existence is checked before ownership: a non-existent item always
-      // throws NotFoundError regardless of which userId is supplied.
-      const nonExistentId = 99_996;
-
-      const error = await deleteLibraryItem(
-        "dli-user-other",
-        nonExistentId
-      ).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(NotFoundError);
-      expect(error).not.toBeInstanceOf(UnauthorizedError);
     });
   });
 
@@ -323,6 +302,48 @@ describe("deleteLibraryItem", () => {
       });
       expect(otherItem).not.toBeNull();
       expect(otherItem?.userId).toBe("dli-user-other");
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Up Next queue
+  // -------------------------------------------------------------------------
+
+  describe("given a queued item in the middle of the Up Next queue", () => {
+    it("compacts the remaining positions and lets addToUpNext take the next slot", async () => {
+      await db.prisma.libraryItem.deleteMany();
+      const queueItemIds = [21_001, 21_002, 21_003];
+      for (const [index, id] of queueItemIds.entries()) {
+        const game = makeGame(`q${index}`);
+        await db.prisma.game.create({ data: game });
+        await db.prisma.libraryItem.create({
+          data: {
+            ...makeLibraryItem("dli-user-owner", game.id, id),
+            upNextPosition: index + 1,
+          },
+        });
+      }
+      const extraGame = makeGame("extra");
+      await db.prisma.game.create({ data: extraGame });
+      await db.prisma.libraryItem.create({
+        data: makeLibraryItem("dli-user-owner", extraGame.id, 21_004),
+      });
+
+      await deleteLibraryItem("dli-user-owner", 21_002);
+
+      const remaining = await db.prisma.libraryItem.findMany({
+        where: { userId: "dli-user-owner", upNextPosition: { not: null } },
+        orderBy: { upNextPosition: "asc" },
+        select: { id: true, upNextPosition: true },
+      });
+      expect(remaining).toEqual([
+        { id: 21_001, upNextPosition: 1 },
+        { id: 21_003, upNextPosition: 2 },
+      ]);
+
+      await expect(addToUpNext("dli-user-owner", 21_004)).resolves.toEqual({
+        position: 3,
+      });
     });
   });
 });
