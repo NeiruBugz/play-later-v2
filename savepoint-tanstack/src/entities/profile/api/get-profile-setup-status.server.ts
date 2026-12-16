@@ -3,6 +3,7 @@ import {
   SUGGESTED_USERNAME_MAX_LENGTH,
 } from "@/shared/lib/constants";
 import { prisma } from "@/shared/lib/db.server";
+import { getSafeName } from "@/shared/lib/display-name";
 import { NotFoundError } from "@/shared/lib/errors";
 
 /**
@@ -14,8 +15,10 @@ import { NotFoundError } from "@/shared/lib/errors";
  *     the new-user window (so freshly-onboarded users always see setup once).
  *   - `profileSetupCompletedAt` short-circuits to `needsSetup: false` — once a
  *     user finishes (or skips) setup we never bounce them back.
- *   - `suggestedUsername` is the display name slugified to lowercase
- *     alphanumerics, truncated to `SUGGESTED_USERNAME_MAX_LENGTH`.
+ *   - `suggestedUsername` is the chosen display name slugified to lowercase
+ *     alphanumerics, truncated to `SUGGESTED_USERNAME_MAX_LENGTH`. An
+ *     email-shaped stored name yields no suggestion (it would publish the
+ *     email as a handle).
  *
  * Not a "specialized subset" of the `Profile` aggregate: the setup-lifecycle
  * columns (`profileSetupCompletedAt`, `createdAt`) are deliberately kept off
@@ -55,9 +58,10 @@ export async function getProfileSetupStatus(
   const isNewUser = user.createdAt > thresholdTime;
   const needsSetup = !user.username || isNewUser;
 
+  const chosenName = getSafeName(user.name);
   let suggestedUsername: string | undefined;
-  if (needsSetup && user.name) {
-    suggestedUsername = user.name
+  if (needsSetup && chosenName) {
+    suggestedUsername = chosenName
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "")
       .slice(0, SUGGESTED_USERNAME_MAX_LENGTH);

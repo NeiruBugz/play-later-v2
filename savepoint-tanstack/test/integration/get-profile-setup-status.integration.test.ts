@@ -55,6 +55,31 @@ describe("profile setup-status read", () => {
     });
   });
 
+  describe("given a freshly-created user whose stored name is their email", () => {
+    const userId = "setup-status-email-name-001";
+
+    beforeEach(async () => {
+      await db.prisma.user.create({
+        data: {
+          id: userId,
+          email: "ada.lovelace@example.com",
+          name: "ada.lovelace@example.com",
+          emailVerified: true,
+          username: null,
+          usernameNormalized: null,
+          image: null,
+          isPublicProfile: false,
+        },
+      });
+    });
+
+    it("does not derive a suggested username from the email", async () => {
+      const status = await getProfileSetupStatus(userId);
+
+      expect(status.suggestedUsername).toBeUndefined();
+    });
+  });
+
   describe("given a long-standing user who has completed setup", () => {
     const userId = "setup-status-completed-001";
 
