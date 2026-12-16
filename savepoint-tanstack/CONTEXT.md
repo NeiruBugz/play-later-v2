@@ -118,7 +118,7 @@ Two distinct shapes for "I need the signed-in user ID," with different intents:
 
 ## Domain nouns
 
-> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Session, Year review (recap year, closed recap, recap handle). Future: Game, JournalEntry, Follow._
+> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Up Next queue, Session, Year review (recap year, closed recap, recap handle). Future: Game, JournalEntry, Follow._
 
 ### Profile
 
@@ -142,6 +142,21 @@ A user's relationship to a `Game`: status, rating, platform. `(userId, gameId)` 
 Module: [`src/entities/library-item/`](./src/entities/library-item/).
 
 Aggregate currently exposed: `getLibraryStats(userId)` → `{ statusCounts, recentGames, journalCount }`. **Don't add specialized subset queries** whose result is already a field of an existing aggregate (e.g., no `getRecentGames` returning `stats.recentGames`). If the aggregate's shape is wrong, change the aggregate.
+
+### Up Next queue
+
+---
+
+A user's ordered shortlist of at most `UP_NEXT_MAX` (5) library items, stored as `LibraryItem.upNextPosition` (`@@unique([userId, upNextPosition])`). Module: [`src/entities/library-item/api/up-next-queue.server.ts`](./src/entities/library-item/api/up-next-queue.server.ts), the **only** code that writes `upNextPosition`. Its operations take the caller's transaction: `joinQueue`, `leaveQueue`, `moveInQueue`, `restoreQueuePlace`.
+
+Invariants owned here:
+
+- **Contiguous** — positions are exactly `1..N`, no gaps. Leaving, deleting a queued game, or an item turning Playing closes the gap behind it; a restore opens one.
+- **Capped** — a sixth game is a `ConflictError` with `code: "UP_NEXT_FULL"`.
+- **No Playing game** — joining while Playing is a `ValidationError`; any change that makes a game Playing (status change, undo) leaves the queue.
+- **Serialized per user** — every operation takes the per-user advisory lock (`lockUserQueue`) itself. Only a caller that also row-locks a library item (`setLibraryItemStatus`, `restoreLibraryItem`) takes it first, to keep the order user queue, then item row.
+
+Callers that delete a library item call `leaveQueue` before the delete; they never touch `upNextPosition`.
 
 ### Session
 
