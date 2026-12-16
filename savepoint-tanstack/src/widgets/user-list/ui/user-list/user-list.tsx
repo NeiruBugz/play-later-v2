@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { getDisplayName } from "@/entities/profile/model";
+import { getDisplayName } from "@/shared/lib/display-name";
 import { EmptyState } from "@/shared/ui/empty-state";
 
 import type { UserListProps } from "./user-list.type";

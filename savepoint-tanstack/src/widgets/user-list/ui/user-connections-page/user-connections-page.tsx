@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { getDisplayName } from "@/entities/profile/model";
+import { getDisplayName } from "@/shared/lib/display-name";
 import { buttonVariants } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/page-header";
 

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { getDisplayName } from "@/entities/profile/model";
+import { getDisplayName } from "@/shared/lib/display-name";
 import { AvatarUpload } from "@/features/upload-avatar";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";

@@ -5,7 +5,7 @@ import type {
   FeedItem,
 } from "@/entities/activity-feed/model";
 import type { LibraryItemStatus } from "@/entities/library-item/model";
-import { getDisplayName } from "@/entities/profile/model";
+import { getDisplayName } from "@/shared/lib/display-name";
 import { formatLocaleDate } from "@/shared/lib/date";
 import { getErrorMessage } from "@/shared/lib/errors";
 import { Button } from "@/shared/ui/button";
