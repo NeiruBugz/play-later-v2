@@ -8,6 +8,7 @@ export {
 } from "./builders.ts";
 export {
   createGame,
+  createImportedGame,
   createLibraryItem,
   createNote,
   createPlay,

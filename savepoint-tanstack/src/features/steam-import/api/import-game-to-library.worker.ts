@@ -5,11 +5,8 @@ import {
   bringSteamGameIn,
 } from "@/entities/game/api/bring-games-in.server";
 import { ensureGameEnrichment } from "@/entities/game/api/ensure-game-enrichment.server";
-import { markImportedGameMatchedInTx } from "@/entities/imported-game/api/mark-imported-game-matched.server";
 import { markImportedGameUnmatched } from "@/entities/imported-game/api/mark-imported-game-unmatched.server";
-import { createWantLibraryItem } from "@/entities/library-item/api/add-game-to-library.server";
-import { setLibraryItemStatusInTx } from "@/entities/library-item/api/set-library-item-status.server";
-import { lockUserQueue } from "@/entities/library-item/api/up-next-queue.server";
+import { addImportedGameToLibrary } from "@/entities/library-item/api/add-imported-game-to-library.server";
 import { libraryItemStatusSchema } from "@/entities/library-item/model";
 import { prisma } from "@/shared/lib/db.server";
 import {
@@ -43,11 +40,10 @@ export type ImportGameToLibraryResult = {
  *  1. Two-step ownership read on the imported-game row.
  *  2. Resolve the catalogue `Game` (manual pick, the row's own `gameId`, or an
  *     auto-match; see `resolveGame`).
- *  3. In one transaction: refuse if the user already has a LibraryItem for
- *     this game (throws `ConflictError` after flipping MATCHED; the modal
- *     surfaces "already in library"); otherwise create the LibraryItem (WANT),
- *     move it to the chosen status through `setLibraryItemStatusInTx` (so a
- *     PLAYING import opens a play), and flip `igdbMatchStatus: MATCHED`.
+ *  3. `addImportedGameToLibrary` adds the game as the chosen status and marks
+ *     the row MATCHED in one transaction. A game the user already has throws
+ *     `ConflictError` (the row is still marked MATCHED); the modal surfaces
+ *     "already in library".
  */
 export async function importGameToLibraryWorker(
   userId: string | undefined,
@@ -73,31 +69,12 @@ export async function importGameToLibraryWorker(
 
   const game = await resolveGame(importedGame, manualIgdbId);
 
-  // One transaction: library item, status change and MATCHED flip commit or
-  // roll back together, so a retry after a failure starts from a clean slate.
-  // The per-user advisory lock (shared with status changes) serialises
-  // concurrent imports of the same game.
-  const outcome = await prisma.$transaction(async (tx) => {
-    await lockUserQueue(tx, userId);
-
-    const existing = await tx.libraryItem.findUnique({
-      where: { userId_gameId: { userId, gameId: game.id } },
-      select: { id: true },
-    });
-    // Flip the imported-game status either way so the row leaves the
-    // "needs work" tab — the import intent already succeeded once.
-    await markImportedGameMatchedInTx(tx, importedGameId, game.id);
-    if (existing) return { alreadyInLibrary: true } as const;
-
-    let item = await createWantLibraryItem(tx, userId, game.id, {
-      platform: "PC (Microsoft Windows)",
-    });
-    if (status !== item.status) {
-      ({ item } = await setLibraryItemStatusInTx(tx, userId, item.id, status));
-    }
-    return { alreadyInLibrary: false, libraryItemId: item.id } as const;
+  const outcome = await addImportedGameToLibrary({
+    userId,
+    importedGameId,
+    gameId: game.id,
+    status,
   });
-
   if (outcome.alreadyInLibrary) {
     throw new ConflictError("Game is already in your library", {
       gameId: game.id,

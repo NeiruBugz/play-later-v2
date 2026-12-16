@@ -9,7 +9,8 @@ export type ImportableRow = {
 
 /**
  * The rows of a chunk that add-all may still put in the library: live, not
- * dismissed, not already added (`MATCHED`) and linked to a catalogue game.
+ * dismissed, not already added (`MATCHED`), linked to a catalogue game and
+ * not already in the user's library.
  * Ordered by `id`, the order gather chunked them in, so a redelivery resumes
  * where the failed one stopped.
  */
@@ -24,6 +25,7 @@ export async function findImportableRowsInChunk(
       deletedAt: null,
       igdbMatchStatus: { in: ["PENDING", "UNMATCHED"] },
       gameId: { not: null },
+      game: { libraryItems: { none: { userId } } },
     },
     select: {
       id: true,

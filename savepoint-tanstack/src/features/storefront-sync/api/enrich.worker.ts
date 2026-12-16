@@ -11,10 +11,7 @@ import {
   type ImportableRow,
 } from "@/entities/imported-game/api/find-importable-rows-in-chunk.server";
 import { findLookupCandidates } from "@/entities/imported-game/api/find-lookup-candidates.server";
-import { markImportedGameMatchedIfUnchangedInTx } from "@/entities/imported-game/api/mark-imported-game-matched.server";
-import { createWantLibraryItem } from "@/entities/library-item/api/add-game-to-library.server";
-import { setLibraryItemStatusInTx } from "@/entities/library-item/api/set-library-item-status.server";
-import { lockUserQueue } from "@/entities/library-item/api/up-next-queue.server";
+import { addImportedGameToLibrary } from "@/entities/library-item/api/add-imported-game-to-library.server";
 import { igdbPacer } from "@/shared/api/igdb/pacer";
 import { createLogger } from "@/shared/lib";
 import { prisma } from "@/shared/lib/db.server";
@@ -24,7 +21,6 @@ import type { EnrichMessage } from "../model/messages";
 
 const logger = createLogger({ service: "storefront-sync-enrich" });
 
-const STEAM_LIBRARY_PLATFORM = "PC (Microsoft Windows)";
 const USER_GAME_UNIQUE_FIELDS = ["userId", "gameId"];
 
 type LookupResult = { id: string; gameId: string | null };
@@ -101,34 +97,11 @@ async function addGameInOwnTransaction(
   row: ImportableRow
 ): Promise<void> {
   try {
-    await prisma.$transaction(async (tx) => {
-      await lockUserQueue(tx, userId);
-
-      const existing = await tx.libraryItem.findUnique({
-        where: { userId_gameId: { userId, gameId: row.gameId } },
-        select: { id: true },
-      });
-      if (existing) return;
-
-      const stillUnmatched = await markImportedGameMatchedIfUnchangedInTx(
-        tx,
-        row.id,
-        row.gameId
-      );
-      if (!stillUnmatched) {
-        logger.info(
-          { importedGameId: row.id },
-          "The row was matched since the sync read it; skipping it"
-        );
-        return;
-      }
-
-      const item = await createWantLibraryItem(tx, userId, row.gameId, {
-        platform: STEAM_LIBRARY_PLATFORM,
-      });
-      if (calculateSmartStatus(row) === "PLAYING") {
-        await setLibraryItemStatusInTx(tx, userId, item.id, "PLAYING");
-      }
+    await addImportedGameToLibrary({
+      userId,
+      importedGameId: row.id,
+      gameId: row.gameId,
+      status: calculateSmartStatus(row),
     });
   } catch (error) {
     if (!isUniqueViolationOn(error, USER_GAME_UNIQUE_FIELDS)) throw error;
