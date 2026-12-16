@@ -2,11 +2,13 @@
  * Shared edge stubs for the storefront-sync integration tests.
  *
  *   - Steam is stubbed at the HTTP edge (`fetch` -> GetOwnedGames).
- *   - IGDB is stubbed at `src/shared/api/igdb/fetch.ts` (`igdbFetch`): each test
+ *   - IGDB is the in-memory fake from `test/support/fake-igdb.ts`: each test
  *     file declares `vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }))`
- *     and points the mock at `externalGamesResponder(...)`.
+ *     and `const igdb = installFakeIgdb(vi.mocked(igdbFetch))`.
  */
 import { vi } from "vitest";
+
+import type { FakeIgdb } from "../../support/fake-igdb.ts";
 
 export const STEAM_ID_64 = "76561198012345678";
 
@@ -106,42 +108,29 @@ export function stubSteamNetworkFailure() {
 }
 
 /** An IGDB `game` object as returned inside an `/external_games` row. */
-export interface IgdbCatalogueGame {
+export type IgdbCatalogueGame = {
   id: number;
   name: string;
   slug: string;
   first_release_date?: number;
   cover?: { image_id: string };
   game_type?: number;
-}
+};
 
 /**
- * Responder for the mocked `igdbFetch`, keyed by Steam app id:
- *   - a game      -> an `/external_games` row `{ uid, game }`
- *   - `null`      -> a row WITHOUT `game` (IGDB knows the uid, not the game)
- *   - absent key  -> no row at all
- * Only rows for the uids the query actually asked for are returned.
+ * Teaches the fake IGDB the Steam catalogue, keyed by Steam app id:
+ *   - a game      -> IGDB knows the app id and the game behind it
+ *   - `null`      -> IGDB knows the app id but has no game for it
+ *   - absent key  -> IGDB has never heard of the app id
  */
-export function externalGamesResponder(
+export function seedSteamCatalogue(
+  igdb: FakeIgdb,
   catalogue: Record<string, IgdbCatalogueGame | null>
 ) {
-  return async (resource: string, query: string): Promise<unknown> => {
-    if (resource !== "/external_games") {
-      throw new Error(`Unexpected IGDB resource: ${resource}`);
-    }
-    return requestedSteamAppIds(query)
-      .filter((uid) => uid in catalogue)
-      .map((uid) => {
-        const game = catalogue[uid];
-        return game === null ? { uid } : { uid, game };
-      });
-  };
-}
-
-/** The quoted uids of an `/external_games` query: `uid = ("440","570")`. */
-export function requestedSteamAppIds(query: string): string[] {
-  const uidList = /uid = \(([^)]*)\)/.exec(query)?.[1] ?? "";
-  return [...uidList.matchAll(/"([^"]*)"/g)].map((match) => match[1] ?? "");
+  for (const [steamAppId, game] of Object.entries(catalogue)) {
+    if (game === null) igdb.seedSteamAppWithoutGame(steamAppId);
+    else igdb.seedSteamGame(steamAppId, game);
+  }
 }
 
 const SECONDS_PER_DAY = 24 * 60 * 60;

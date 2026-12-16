@@ -129,10 +129,10 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
   makeOwnedGames,
-  requestedSteamAppIds,
+  seedSteamCatalogue,
   STEAM_ID_64,
   stubSteam,
   THREE_GAMES,
@@ -145,7 +145,7 @@ vi.hoisted(() => {
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -202,7 +202,7 @@ const elements = {
       .map((row) => row.id)
       .sort(),
   igdbRequestedIds: (callIndex: number) =>
-    requestedSteamAppIds(String(igdbFetchMock.mock.calls[callIndex]?.[1])),
+    igdb.steamAppIdsRequested()[callIndex] ?? [],
   syncStatus: () => getSteamSyncStatusWorker(aliceId),
 };
 
@@ -251,8 +251,6 @@ const actions = {
 };
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(externalGamesResponder({}));
   await db.prisma.libraryItem.deleteMany();
   await db.prisma.importJob.deleteMany();
   await db.prisma.importedGame.deleteMany();
@@ -328,7 +326,7 @@ describe("gather: what the catalogue already knows", () => {
     });
 
     it("has not asked IGDB anything yet", () => {
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
   });
 
@@ -357,7 +355,7 @@ describe("gather: what the catalogue already knows", () => {
     });
 
     it("never asks IGDB", () => {
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
   });
 
@@ -464,20 +462,18 @@ describe("enrich: looking games up in IGDB through the inline queue", () => {
           steamAppId: 999,
         })
       ).id;
-      igdbFetchMock.mockImplementation(
-        externalGamesResponder({
-          "730": COUNTER_STRIKE,
-          "440": TEAM_FORTRESS,
-          "570": DOTA,
-        })
-      );
+      seedSteamCatalogue(igdb, {
+        "730": COUNTER_STRIKE,
+        "440": TEAM_FORTRESS,
+        "570": DOTA,
+      });
       stubSteam(THREE_GAMES);
       jobId = await actions.sync();
     });
 
     it("asks IGDB once, for all three Steam app ids", () => {
-      expect(igdbFetchMock).toHaveBeenCalledTimes(1);
-      expect(igdbFetchMock.mock.calls[0]?.[0]).toBe("/external_games");
+      expect(igdb.requests).toHaveLength(1);
+      expect(igdb.requests[0]?.resource).toBe("/external_games");
       expect(elements.igdbRequestedIds(0).sort()).toEqual([
         "440",
         "570",
@@ -546,9 +542,7 @@ describe("enrich: looking games up in IGDB through the inline queue", () => {
     let jobId: string;
 
     beforeEach(async () => {
-      igdbFetchMock.mockImplementation(
-        externalGamesResponder({ "730": COUNTER_STRIKE, "570": null })
-      );
+      seedSteamCatalogue(igdb, { "730": COUNTER_STRIKE, "570": null });
       stubSteam(THREE_GAMES);
       jobId = await actions.sync();
     });
@@ -580,14 +574,12 @@ describe("enrich: looking games up in IGDB through the inline queue", () => {
 
     describe("when the user syncs again and IGDB now knows one of the unmatched games", () => {
       beforeEach(async () => {
-        igdbFetchMock.mockClear();
-        igdbFetchMock.mockImplementation(
-          externalGamesResponder({
-            "730": COUNTER_STRIKE,
-            "440": TEAM_FORTRESS,
-            "570": null,
-          })
-        );
+        igdb.clearRequests();
+        seedSteamCatalogue(igdb, {
+          "730": COUNTER_STRIKE,
+          "440": TEAM_FORTRESS,
+          "570": null,
+        });
         await actions.sync();
       });
 
@@ -646,8 +638,8 @@ describe("enrich: looking games up in IGDB through the inline queue", () => {
     beforeEach(async () => {
       stubSteam(THREE_GAMES);
       ({ held } = await actions.syncHoldingEnrichMessages());
-      igdbFetchMock.mockClear();
-      igdbFetchMock.mockRejectedValue(new Error("IGDB is down"));
+      igdb.clearRequests();
+      igdb.failWith(new Error("IGDB is down"));
       await runEnrichMessage({
         message: held[0]!,
         receiveCount: DEFAULT_MAX_RECEIVE_COUNT,
@@ -667,7 +659,7 @@ describe("enrich: looking games up in IGDB through the inline queue", () => {
     });
 
     it("does not ask IGDB again", () => {
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
 
     it("still finishes the job", async () => {
@@ -686,7 +678,7 @@ describe("enrich: looking games up in IGDB through the inline queue", () => {
     beforeEach(async () => {
       stubSteam(THREE_GAMES);
       ({ held } = await actions.syncHoldingEnrichMessages());
-      igdbFetchMock.mockRejectedValue(new Error("IGDB is down"));
+      igdb.failWith(new Error("IGDB is down"));
       delivery = runEnrichMessage({
         message: held[0]!,
         receiveCount: DEFAULT_MAX_RECEIVE_COUNT - 1,
@@ -720,15 +712,13 @@ describe("enrich: looking games up in IGDB through the inline queue", () => {
           finishedAt: new Date(),
         },
       });
-      igdbFetchMock.mockClear();
-      igdbFetchMock.mockImplementation(
-        externalGamesResponder({ "730": COUNTER_STRIKE })
-      );
+      igdb.clearRequests();
+      seedSteamCatalogue(igdb, { "730": COUNTER_STRIKE });
       await runEnrichMessage({ message: held[0]!, receiveCount: 1 });
     });
 
     it("drops the chunk without asking IGDB", () => {
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
 
     it("leaves the games and the job as they were", async () => {

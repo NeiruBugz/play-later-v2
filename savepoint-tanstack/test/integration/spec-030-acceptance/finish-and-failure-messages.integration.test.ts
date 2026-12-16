@@ -39,8 +39,9 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
+  seedSteamCatalogue,
   STEAM_ID_64,
   stubSteam,
   stubSteamBody,
@@ -55,7 +56,7 @@ vi.hoisted(() => {
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -96,14 +97,13 @@ const actions = {
     return jobId;
   },
   knowCatalogue: (appIds: number[]) =>
-    igdbFetchMock.mockImplementation(
-      externalGamesResponder(
-        Object.fromEntries(
-          appIds.map((appId) => [
-            appId,
-            igdbGame(9500 + appId, `Catalogue ${appId}`),
-          ])
-        )
+    seedSteamCatalogue(
+      igdb,
+      Object.fromEntries(
+        appIds.map((appId) => [
+          appId,
+          igdbGame(9500 + appId, `Catalogue ${appId}`),
+        ])
       )
     ),
   seedEarlierImport: () =>
@@ -119,8 +119,6 @@ const actions = {
 };
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(externalGamesResponder({}));
   await wipeSyncTables(db);
   aliceId = (await createUser(db.prisma, { steamId64: STEAM_ID_64 })).id;
 });

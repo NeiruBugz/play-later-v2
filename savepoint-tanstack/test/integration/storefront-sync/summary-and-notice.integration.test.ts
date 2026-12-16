@@ -73,8 +73,9 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
+  seedSteamCatalogue,
   STEAM_ID_64,
   stubSteam,
   type IgdbCatalogueGame,
@@ -87,7 +88,7 @@ vi.hoisted(() => {
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -219,13 +220,11 @@ const actions = {
       gameId: inLibraryBefore.id,
     });
     void removed;
-    igdbFetchMock.mockImplementation(
-      externalGamesResponder({
-        [STEAM_APP.previouslyUnmatched]: null,
-        [STEAM_APP.foundByIgdb]: igdbGame(7201, "Found By Igdb"),
-        [STEAM_APP.igdbCannotPlace]: null,
-      })
-    );
+    seedSteamCatalogue(igdb, {
+      [STEAM_APP.previouslyUnmatched]: null,
+      [STEAM_APP.foundByIgdb]: igdbGame(7201, "Found By Igdb"),
+      [STEAM_APP.igdbCannotPlace]: null,
+    });
     stubSteam([
       steamGame(STEAM_APP.alreadyOnTheList, "Already On The List"),
       steamGame(STEAM_APP.previouslyUnmatched, "Previously Unmatched"),
@@ -267,8 +266,6 @@ const actions = {
 };
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(externalGamesResponder({}));
   await db.prisma.libraryItem.deleteMany();
   await db.prisma.importJob.deleteMany();
   await db.prisma.importedGame.deleteMany();
@@ -373,7 +370,7 @@ describe("a finished sync's summary", () => {
         lookedUp: 2,
         totalToLookUp: 2,
       });
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
 
     it("still reports what was new, what was already on the list and what needs a match", async () => {
@@ -389,12 +386,10 @@ describe("a finished sync's summary", () => {
   describe("given the same Steam library is synced twice", () => {
     beforeEach(async () => {
       await actions.createCatalogueGame(STEAM_APP.knownToTheCatalogue, 7202);
-      igdbFetchMock.mockImplementation(
-        externalGamesResponder({
-          [STEAM_APP.foundByIgdb]: igdbGame(7201, "Found By Igdb"),
-          [STEAM_APP.igdbCannotPlace]: null,
-        })
-      );
+      seedSteamCatalogue(igdb, {
+        [STEAM_APP.foundByIgdb]: igdbGame(7201, "Found By Igdb"),
+        [STEAM_APP.igdbCannotPlace]: null,
+      });
       stubSteam([
         steamGame(STEAM_APP.foundByIgdb, "Found By Igdb"),
         steamGame(STEAM_APP.knownToTheCatalogue, "Known To The Catalogue"),

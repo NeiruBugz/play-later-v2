@@ -43,8 +43,9 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
+  seedSteamCatalogue,
   STEAM_ID_64,
   stubSteam,
   type IgdbCatalogueGame,
@@ -57,7 +58,7 @@ vi.hoisted(() => {
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -149,12 +150,10 @@ const actions = {
       },
     }),
   knowCatalogue: (catalogue: Record<string, IgdbCatalogueGame | null>) =>
-    igdbFetchMock.mockImplementation(externalGamesResponder(catalogue)),
+    seedSteamCatalogue(igdb, catalogue),
 };
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(externalGamesResponder({}));
   await wipeSyncTables(db);
   aliceId = (await createUser(db.prisma, { steamId64: STEAM_ID_64 })).id;
 });
@@ -477,7 +476,7 @@ describe("@spec: 030-background-storefront-import @regression a game that needed
 
     beforeEach(async () => {
       stubSteam([steamGame(APP_ID, "Catalogue Shy")]);
-      igdbFetchMock.mockRejectedValue(new Error("IGDB unavailable"));
+      igdb.failWith(new Error("IGDB unavailable"));
       const run = await actions.startAndHoldEnrichMessages();
       await run.gatherDone();
       for (const message of run.held) {
@@ -496,7 +495,7 @@ describe("@spec: 030-background-storefront-import @regression a game that needed
 
     describe("when the person syncs again with IGDB available", () => {
       beforeEach(async () => {
-        igdbFetchMock.mockReset();
+        igdb.recover();
         actions.knowCatalogue({ [APP_ID]: igdbGame(8031, "Catalogue Shy") });
         stubSteam([steamGame(APP_ID, "Catalogue Shy")]);
         await actions.sync();

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { UpstreamError } from "@/shared/lib/errors";
 
-import { createFakeIgdb } from "../../../../test/support/fake-igdb";
+import { installFakeIgdb } from "../../../../test/support/fake-igdb";
 import { IgdbHttpError } from "./errors";
 import { igdbFetch } from "./fetch";
 import { getGameByIgdbId } from "./get-game-by-id";
@@ -17,7 +17,7 @@ import { searchIgdbPlatforms } from "./search-platforms";
 
 vi.mock("./fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdb = createFakeIgdb();
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 const hades = { id: 113112, name: "Hades", slug: "hades" };
 const hadesTwo = { id: 270000, name: "Hades II", slug: "hades-ii" };
@@ -33,11 +33,6 @@ function queryPlatformNames() {
     context: { searchQuery: "x" },
   });
 }
-
-beforeEach(() => {
-  igdb.reset();
-  vi.mocked(igdbFetch).mockImplementation(igdb.fetch);
-});
 
 describe(queryIgdb, () => {
   describe("given IGDB answers with rows matching the schema", () => {

@@ -4,20 +4,17 @@
  * through `igdbFetch`, so the real endpoint functions, `queryIgdb` and their
  * schema validation all run against it.
  *
- * Wire it in as the `igdbFetch` implementation:
+ * Wire it in as the `igdbFetch` implementation, emptied before every test:
  *
  *   vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
- *   const igdb = createFakeIgdb();
- *   beforeEach(() => {
- *     igdb.reset();
- *     vi.mocked(igdbFetch).mockImplementation(igdb.fetch);
- *   });
+ *   const igdb = installFakeIgdb(vi.mocked(igdbFetch));
  *
  * Answers return every field a game was seeded with (the `fields` clause is
  * ignored) and `where` filters other than the ones listed below are rejected,
  * so a new query shape fails loudly instead of silently matching everything.
  * Tests of the HTTP layer itself (status codes, token refresh) stub `fetch`.
  */
+import { beforeEach } from "vitest";
 
 export type FakeIgdbGame = { id: number } & Record<string, unknown>;
 
@@ -146,6 +143,13 @@ export function createFakeIgdb() {
     else games[seededAt] = game;
   }
 
+  function seedSteamExternalGame(row: SteamExternalGame) {
+    const alreadySeeded = steamExternalGames.some(
+      (seeded) => seeded.uid === row.uid && seeded.gameId === row.gameId
+    );
+    if (!alreadySeeded) steamExternalGames.push(row);
+  }
+
   function requestsTo(resource: string): FakeIgdbRequest[] {
     return requests.filter((request) => request.resource === resource);
   }
@@ -158,12 +162,12 @@ export function createFakeIgdb() {
     /** The game, plus a Steam cross-reference from `steamAppId` to it. */
     seedSteamGame(steamAppId: string, game: FakeIgdbGame) {
       seedGame(game);
-      steamExternalGames.push({ uid: steamAppId, gameId: game.id });
+      seedSteamExternalGame({ uid: steamAppId, gameId: game.id });
     },
 
     /** IGDB knows the Steam app id but has no game behind it. */
     seedSteamAppWithoutGame(steamAppId: string) {
-      steamExternalGames.push({ uid: steamAppId, gameId: null });
+      seedSteamExternalGame({ uid: steamAppId, gameId: null });
     },
 
     seedTimesToBeat(gameId: number, times: FakeIgdbTimesToBeat) {
@@ -213,6 +217,18 @@ export function createFakeIgdb() {
 }
 
 export type FakeIgdb = ReturnType<typeof createFakeIgdb>;
+
+/** A fake IGDB that answers `igdbFetchMock` and starts every test empty. */
+export function installFakeIgdb(igdbFetchMock: {
+  mockImplementation: (implementation: FakeIgdb["fetch"]) => unknown;
+}): FakeIgdb {
+  const igdb = createFakeIgdb();
+  beforeEach(() => {
+    igdb.reset();
+    igdbFetchMock.mockImplementation(igdb.fetch);
+  });
+  return igdb;
+}
 
 function unsupported(resource: string, query: string): Error {
   return new Error(`FakeIgdb cannot answer ${resource}: ${query.trim()}`);

@@ -25,12 +25,12 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
-import {
-  externalGamesResponder,
-  STEAM_ID_64,
-} from "../storefront-sync/stubs.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
+import { STEAM_ID_64 } from "../storefront-sync/stubs.ts";
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
+
+installFakeIgdb(vi.mocked(igdbFetch));
 
 const JUN_10_UNIX = Math.floor(
   new Date("2026-06-10T12:00:00.000Z").getTime() / 1000
@@ -52,8 +52,6 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  vi.mocked(igdbFetch).mockReset();
-  vi.mocked(igdbFetch).mockImplementation(externalGamesResponder({}));
   await db.prisma.steamAchievementUnlock.deleteMany();
   await db.prisma.steamAchievementProbe.deleteMany();
   await db.prisma.steamPlaytimeDelta.deleteMany();
