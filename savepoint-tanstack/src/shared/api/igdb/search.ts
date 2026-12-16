@@ -9,17 +9,9 @@
  *     `normalizeString`). Add only if a search-quality bug surfaces.
  *   - No retry, no rate limiter, no 401 token-refresh dance.
  */
-import { z } from "zod";
-
-import { createLogger } from "@/shared/lib";
-import { UpstreamError } from "@/shared/lib/errors";
-
-import { igdbContextFromThrown } from "./errors";
-import { igdbFetch } from "./fetch";
 import { buildGameSearchQuery, buildSearchFilterConditions } from "./queries";
+import { queryIgdb } from "./query-igdb";
 import { SearchResponseItemSchema, type SearchResponseItem } from "./schemas";
-
-const logger = createLogger({ service: "igdb-search" });
 
 export interface SearchGamesParams {
   name: string;
@@ -42,33 +34,13 @@ export async function searchGames(
     offset: params.offset,
   });
 
-  let response: unknown;
-  try {
-    response = await igdbFetch("/games", query);
-  } catch (cause) {
-    const igdbContext = igdbContextFromThrown(cause);
-    logger.error(
-      { err: cause, searchQuery: params.name, ...igdbContext },
-      "IGDB search transport failure"
-    );
-    throw new UpstreamError("IGDB search failed", {
-      cause: cause instanceof Error ? cause.message : String(cause),
-      searchQuery: params.name,
-      query,
-      ...igdbContext,
-    });
-  }
+  const games = await queryIgdb({
+    operation: "search",
+    endpoint: "/games",
+    query,
+    rowSchema: SearchResponseItemSchema,
+    context: { searchQuery: params.name },
+  });
 
-  const parsed = z.array(SearchResponseItemSchema).safeParse(response);
-  if (!parsed.success) {
-    logger.error(
-      { issues: parsed.error.issues, searchQuery: params.name },
-      "IGDB search returned malformed response"
-    );
-    throw new UpstreamError("IGDB search returned malformed response", {
-      searchQuery: params.name,
-    });
-  }
-
-  return { games: parsed.data, count: parsed.data.length };
+  return { games, count: games.length };
 }

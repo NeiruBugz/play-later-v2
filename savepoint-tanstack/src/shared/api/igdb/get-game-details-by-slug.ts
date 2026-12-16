@@ -1,14 +1,8 @@
 import { z } from "zod";
 
-import { createLogger } from "@/shared/lib";
-import { UpstreamError } from "@/shared/lib/errors";
-
-import { igdbContextFromThrown } from "./errors";
-import { igdbFetch } from "./fetch";
 import { escapeIgdbString } from "./query-builder";
+import { queryIgdb } from "./query-igdb";
 import { ReleaseDateSchema } from "./schemas";
-
-const logger = createLogger({ service: "igdb-get-game-details-by-slug" });
 
 const DETAILS_FIELDS = [
   "name",
@@ -79,34 +73,12 @@ export async function getGameDetailsFromIgdb(
 ): Promise<GameDetailsResponseItem | null> {
   const query = `fields ${DETAILS_FIELDS.join(",")}; where slug = "${escapeIgdbString(slug)}"; limit 1;`;
 
-  let response: unknown;
-  try {
-    response = await igdbFetch("/games", query);
-  } catch (cause) {
-    const igdbContext = igdbContextFromThrown(cause);
-    logger.error(
-      { err: cause, slug, ...igdbContext },
-      "IGDB get-game-details-by-slug transport failure"
-    );
-    throw new UpstreamError("IGDB get-game-details-by-slug failed", {
-      cause: cause instanceof Error ? cause.message : String(cause),
-      slug,
-      query,
-      ...igdbContext,
-    });
-  }
-
-  const parsed = z.array(GameDetailsResponseItemSchema).safeParse(response);
-  if (!parsed.success) {
-    logger.error(
-      { issues: parsed.error.issues, slug },
-      "IGDB get-game-details-by-slug returned malformed response"
-    );
-    throw new UpstreamError(
-      "IGDB get-game-details-by-slug returned malformed response",
-      { slug }
-    );
-  }
-
-  return parsed.data[0] ?? null;
+  const rows = await queryIgdb({
+    operation: "get-game-details-by-slug",
+    endpoint: "/games",
+    query,
+    rowSchema: GameDetailsResponseItemSchema,
+    context: { slug },
+  });
+  return rows[0] ?? null;
 }
