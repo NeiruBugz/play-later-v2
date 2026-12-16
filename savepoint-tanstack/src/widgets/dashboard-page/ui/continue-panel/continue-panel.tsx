@@ -71,11 +71,18 @@ function ContextLine({ parts }: { parts: string[] }) {
 type QuestionProps = {
   kind: Exclude<ContinueQuestionKind, "rest">;
   item: ContinueQuestionItem;
+  skippedUnreleasedInUpNext: boolean;
   onNotTonight: () => void;
   onFocus: (itemId: number) => void;
 };
 
-function Question({ kind, item, onNotTonight, onFocus }: QuestionProps) {
+function Question({
+  kind,
+  item,
+  skippedUnreleasedInUpNext,
+  onNotTonight,
+  onFocus,
+}: QuestionProps) {
   const navigate = useNavigate();
   const eveningMinutes = useEveningMinutes();
   const hydrated = useHydrated();
@@ -89,11 +96,14 @@ function Question({ kind, item, onNotTonight, onFocus }: QuestionProps) {
 
   const activity =
     hydrated && kind === "continue" ? describeActivity(item) : null;
+  const queueCaption = skippedUnreleasedInUpNext
+    ? "First out in Up Next"
+    : "First in Up Next";
   const upNextParts =
     kind === "continue"
       ? []
       : [
-          "First in Up Next",
+          queueCaption,
           formatEvenings(item.game.timeToCreditsSeconds, eveningMinutes),
         ];
   const contextParts = [
@@ -149,11 +159,12 @@ function Question({ kind, item, onNotTonight, onFocus }: QuestionProps) {
 
 export function ContinuePanel({ playing, upNextQueue }: ContinuePanelProps) {
   const today = useDeviceToday();
-  const { kind, item, notTonight, askAgain, focus } = useContinueQuestion({
-    playing,
-    upNextQueue,
-    today,
-  });
+  const { kind, item, skippedUnreleasedInUpNext, notTonight, askAgain, focus } =
+    useContinueQuestion({
+      playing,
+      upNextQueue,
+      today,
+    });
 
   if (kind === "rest") {
     const hasGames = playing.length > 0 || upNextQueue.length > 0;
@@ -189,6 +200,7 @@ export function ContinuePanel({ playing, upNextQueue }: ContinuePanelProps) {
         key={item.id}
         kind={kind}
         item={item}
+        skippedUnreleasedInUpNext={skippedUnreleasedInUpNext}
         onNotTonight={notTonight}
         onFocus={focus}
       />

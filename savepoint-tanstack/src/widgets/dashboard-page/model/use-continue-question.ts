@@ -18,6 +18,7 @@ export type UseContinueQuestionArgs = {
 export type ContinueQuestion = {
   kind: ContinueQuestionKind;
   item: ContinueQuestionItem | null;
+  skippedUnreleasedInUpNext: boolean;
   notTonight: () => void;
   askAgain: () => void;
   focus: (itemId: number) => void;
@@ -48,10 +49,13 @@ export function useContinueQuestion({
     null;
 
   const kind = resolveKind(item, playing);
+  const skippedUnreleasedInUpNext =
+    queueHead !== null && queueHead !== upNextQueue[0];
 
   return {
     kind,
     item,
+    skippedUnreleasedInUpNext,
     notTonight: () => {
       if (item) setSkippedIds((ids) => [...ids, item.id]);
       setFocusId(null);
