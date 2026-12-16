@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { getDisplayName } from "@/entities/profile/model";
 import { EmptyState } from "@/shared/ui/empty-state";
 
 import type { UserListProps } from "./user-list.type";
@@ -42,7 +43,7 @@ export function UserList({ variant, entries, total }: UserListProps) {
       </p>
       <ul className="divide-y divide-border/50">
         {entries.map((entry) => {
-          const displayName = entry.name ?? entry.username ?? "Unknown";
+          const displayName = getDisplayName(entry, "Unknown");
           const initial = displayName.charAt(0).toUpperCase();
           const avatarSrc = entry.image ?? DEFAULT_AVATAR_SRC;
 

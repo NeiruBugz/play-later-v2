@@ -5,6 +5,7 @@ import type {
   FeedItem,
 } from "@/entities/activity-feed/model";
 import type { LibraryItemStatus } from "@/entities/library-item/model";
+import { getDisplayName } from "@/entities/profile/model";
 import { formatLocaleDate } from "@/shared/lib/date";
 import { getErrorMessage } from "@/shared/lib/errors";
 import { Button } from "@/shared/ui/button";
@@ -21,7 +22,7 @@ const ACTIVITY_PHRASE: Record<LibraryItemStatus, string> = {
 function activityLine(item: FeedItem): string {
   const handle = item.userUsername
     ? `@${item.userUsername}`
-    : (item.userName ?? "Someone");
+    : getDisplayName({ name: item.userName, username: null }, "Someone");
   return `${handle} ${ACTIVITY_PHRASE[item.status as LibraryItemStatus]} ${item.gameTitle}`;
 }
 

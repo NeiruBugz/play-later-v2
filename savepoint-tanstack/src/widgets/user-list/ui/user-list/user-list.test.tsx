@@ -100,4 +100,31 @@ describe("UserList", () => {
       expect(elements.queryList("followers")?.textContent).toContain("2");
     });
   });
+
+  describe("given an entry whose name is an email address", () => {
+    beforeEach(() => {
+      render(
+        <UserList
+          variant="followers"
+          entries={[
+            {
+              id: "user-dave",
+              name: "dave@example.com",
+              username: "dave",
+              image: null,
+            },
+          ]}
+          total={1}
+        />
+      );
+    });
+
+    it("does not show the email", () => {
+      expect(screen.queryByText("dave@example.com")).toBeNull();
+    });
+
+    it("falls back to the username", () => {
+      expect(screen.getByRole("link", { name: /dave/ })).toBeTruthy();
+    });
+  });
 });

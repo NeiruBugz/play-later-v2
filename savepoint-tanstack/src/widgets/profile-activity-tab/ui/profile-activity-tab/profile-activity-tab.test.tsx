@@ -93,6 +93,32 @@ describe("ProfileActivityTab", () => {
     });
   });
 
+  describe("given an item whose user has an email-shaped name and no username", () => {
+    beforeEach(() => {
+      render(
+        <ProfileActivityTab
+          initialItems={[
+            {
+              ...baseItem,
+              userName: "alice@example.com",
+              userUsername: null,
+            },
+          ]}
+          initialNextCursor={null}
+          loadMore={vi.fn()}
+        />
+      );
+    });
+
+    it("does not show the email", () => {
+      expect(screen.queryByText(/alice@example\.com/)).toBeNull();
+    });
+
+    it("refers to the user as Someone", () => {
+      expect(screen.getByText("Someone is playing Balatro")).toBeTruthy();
+    });
+  });
+
   describe("given a cursor and the user clicks Load more", () => {
     const loadMore = vi.fn();
 
