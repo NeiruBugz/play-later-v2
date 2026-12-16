@@ -137,6 +137,7 @@ describe("@spec: 030-background-storefront-import @regression a Steam library of
           userId: aliceId,
           gameId: game.id,
           status: "DONE",
+          createdAt: LONG_AGO,
         });
         await db.prisma.importedGame.create({
           data: {

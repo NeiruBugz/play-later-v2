@@ -200,11 +200,13 @@ const actions = {
       userId: aliceId,
       gameId: inLibraryBefore.id,
       status: "DONE",
+      createdAt: LONG_AGO,
     });
     await createLibraryItem(db.prisma, {
       userId: aliceId,
       gameId: addedByHand.id,
       status: "WANT",
+      createdAt: LONG_AGO,
     });
     await actions.seedImportedGame(STEAM_APP.alreadyOnTheList, {
       gameId: onTheList.id,
@@ -352,6 +354,7 @@ describe("a finished sync's summary", () => {
         userId: aliceId,
         gameId: inLibraryBefore.id,
         status: "DONE",
+        createdAt: LONG_AGO,
       });
       await actions.seedImportedGame(STEAM_APP.alreadyOnTheList, {
         gameId: onTheList.id,
