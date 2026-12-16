@@ -8,6 +8,7 @@ import {
   type FactoryDb,
 } from "../../factories/index.ts";
 import type { IsolatedDatabase } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 
 export const SPEC_TAG = "@spec: 029-release-days";
 
@@ -109,7 +110,7 @@ export async function seedLibraryGame(
   return { game, item };
 }
 
-export const igdbFetchMock = igdbFetch as ReturnType<typeof vi.fn>;
+export const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 type IgdbGame = Record<string, unknown> & { id: number };
 
@@ -136,23 +137,5 @@ export const igdbReportsToBeAnnounced = (igdbId: number): IgdbGame => ({
   id: igdbId,
   release_dates: [{ date_format: 7 }],
 });
-
-export function igdbAnswers(gamesById: Record<number, IgdbGame>): void {
-  igdbFetchMock.mockImplementation((_resource: string, query: string) => {
-    const askedIds = (/where id = \(([^)]*)\)/.exec(query)?.[1] ?? "")
-      .split(",")
-      .map((id) => Number(id.trim()));
-    return Promise.resolve(
-      askedIds.flatMap((id) => (id in gamesById ? [gamesById[id]] : []))
-    );
-  });
-}
-
-export const igdbIdsAskedAbout = (): number[] =>
-  igdbFetchMock.mock.calls.flatMap(([, query]: unknown[]) =>
-    (/where id = \(([^)]*)\)/.exec(String(query))?.[1] ?? "")
-      .split(",")
-      .map((id) => Number(id.trim()))
-  );
 
 export { SECONDS_PER_DAY };
