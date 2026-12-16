@@ -22,14 +22,9 @@
  *   Mirrors deleteLibraryItem — same rationale: optimistic-UI callers already
  *   hold the id and the stale state; returning the deleted row adds no value.
  *
- * Error ordering (deliberate divergence from canonical savepoint-app):
- *   Same two-step check as updateJournalEntry and updateLibraryItem:
- *     1. findUnique({ where: { id: entryId } }) → if null  → NotFoundError
- *     2. if row.userId !== userId               → UnauthorizedError
- *     3. proceed with delete
- *   This is NOT a combined findFirst({ where: { id, userId } }) — that
- *   collapses "not found" and "wrong owner" into a single NotFoundError and
- *   makes it impossible for callers to render correct copy.
+ * Ownership (privacy invariant, see CONTEXT.md):
+ *   A missing entry and an entry owned by someone else are indistinguishable:
+ *   both throw NotFoundError.
  *
  * Idempotency (locked — NOT idempotent):
  *   Deleting a non-existent entryId throws NotFoundError. This mirrors
@@ -53,7 +48,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 // RED import — this module does not exist until the GREEN step.
 import { deleteJournalEntry } from "@/entities/journal-entry/api/delete-journal-entry.server";
-import { NotFoundError, UnauthorizedError } from "@/shared/lib/errors";
+import { NotFoundError } from "@/shared/lib/errors";
 
 import {
   setupIsolatedDatabase,
@@ -183,16 +178,16 @@ describe("deleteJournalEntry", () => {
   // -------------------------------------------------------------------------
 
   describe("ownership enforcement", () => {
-    it("throws UnauthorizedError when the caller does not own the entry", async () => {
+    it("throws NotFoundError when the caller does not own the entry", async () => {
       await expect(
         deleteJournalEntry("dje-user-other", ENTRY_ID)
-      ).rejects.toThrow(UnauthorizedError);
+      ).rejects.toThrow(NotFoundError);
     });
 
-    it("leaves the row in the DB after UnauthorizedError", async () => {
+    it("leaves the row in the DB after the rejected delete", async () => {
       await expect(
         deleteJournalEntry("dje-user-other", ENTRY_ID)
-      ).rejects.toThrow(UnauthorizedError);
+      ).rejects.toThrow(NotFoundError);
 
       const row = await db.prisma.journalEntry.findUnique({
         where: { id: ENTRY_ID },
@@ -211,18 +206,6 @@ describe("deleteJournalEntry", () => {
       await expect(
         deleteJournalEntry("dje-user-owner", "dje-entry-nonexistent")
       ).rejects.toThrow(NotFoundError);
-    });
-
-    it("throws NotFoundError (not UnauthorizedError) when entry is completely absent", async () => {
-      // Existence is checked before ownership: a non-existent entry always
-      // throws NotFoundError regardless of which userId is supplied.
-      const error = await deleteJournalEntry(
-        "dje-user-other",
-        "dje-entry-nonexistent"
-      ).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(NotFoundError);
-      expect(error).not.toBeInstanceOf(UnauthorizedError);
     });
 
     it("throws NotFoundError on a second delete (not idempotent)", async () => {

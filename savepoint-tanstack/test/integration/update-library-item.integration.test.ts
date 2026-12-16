@@ -26,20 +26,9 @@
  *     platform?: string | null;
  *   };
  *
- * Error ordering (deliberate divergence from canonical savepoint-app):
- *   The canonical library-repository uses a combined `findFirst({ where: { id, userId } })`
- *   which collapses "item not found" and "wrong owner" into a single NotFoundError.
- *   This entity layer diverges: it does a TWO-STEP check so callers get a semantically
- *   correct error:
- *     1. findUnique({ where: { id: itemId } })  → if null  → NotFoundError
- *     2. if item.userId !== userId              → UnauthorizedError
- *     3. proceed with update
- *   Rationale: for write mutations, distinguishing "this item doesn't exist at all"
- *   from "you don't own this item" is useful for the feature-layer (e.g., the UI can
- *   show "gone" vs "forbidden" copy). Security note: we are revealing item existence to
- *   authenticated users calling the entity function directly, which is acceptable because
- *   the feature layer (createServerFn) already requires an authenticated userId via
- *   requireUserId() — an unauthenticated caller cannot reach the entity.
+ * Ownership (privacy invariant, see CONTEXT.md):
+ *   A missing item and an item owned by someone else are indistinguishable:
+ *   both throw NotFoundError.
  *
  * Empty-input behavior (locked):
  *   Calling updateLibraryItem(userId, itemId, {}) SUCCEEDS and returns the item.
@@ -62,7 +51,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 // RED import — this module does not exist until the GREEN step.
 import { updateLibraryItem } from "@/entities/library-item/api/update-library-item.server";
-import { NotFoundError, UnauthorizedError } from "@/shared/lib/errors";
+import { NotFoundError } from "@/shared/lib/errors";
 
 import {
   setupIsolatedDatabase,
@@ -162,17 +151,17 @@ describe("updateLibraryItem", () => {
   // -------------------------------------------------------------------------
 
   describe("ownership enforcement", () => {
-    it("throws UnauthorizedError when the caller does not own the item", async () => {
+    it("throws NotFoundError when the caller does not own the item", async () => {
       await expect(
         updateLibraryItem("uli-user-other", ITEM_ID, { rating: 8 })
-      ).rejects.toThrow(UnauthorizedError);
+      ).rejects.toThrow(NotFoundError);
     });
 
-    it("leaves the DB row unchanged after an UnauthorizedError", async () => {
+    it("leaves the DB row unchanged after the rejected update", async () => {
       // Attempt mutation as the wrong user.
       await expect(
         updateLibraryItem("uli-user-other", ITEM_ID, { rating: 8 })
-      ).rejects.toThrow(UnauthorizedError);
+      ).rejects.toThrow(NotFoundError);
 
       // Re-read the row and confirm it still has the seeded values.
       const row = await db.prisma.libraryItem.findUnique({
@@ -197,18 +186,6 @@ describe("updateLibraryItem", () => {
           rating: 8,
         })
       ).rejects.toThrow(NotFoundError);
-    });
-
-    it("throws NotFoundError (not UnauthorizedError) when the item is completely absent", async () => {
-      // Distinction matters: existence is checked before ownership.
-      const nonExistentId = 99_998;
-
-      const error = await updateLibraryItem("uli-user-other", nonExistentId, {
-        rating: 8,
-      }).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(NotFoundError);
-      expect(error).not.toBeInstanceOf(UnauthorizedError);
     });
   });
 

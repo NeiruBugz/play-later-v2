@@ -80,6 +80,7 @@ vi.mock("@/shared/lib/db.server", () => ({
     journalEntry: {
       create: vi.fn(),
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),

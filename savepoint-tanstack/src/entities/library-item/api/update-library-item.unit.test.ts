@@ -13,27 +13,10 @@ import { NotFoundError } from "@/shared/lib/errors";
 import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import { updateLibraryItem } from "./update-library-item.server";
 
-const mockedFindUnique = vi.mocked(prisma.libraryItem.findUnique);
 const mockedUpdate = vi.mocked(prisma.libraryItem.update);
 
 const OWNER_ID = "unit-owner";
 const ITEM_ID = 99;
-
-const STUB_ITEM = {
-  id: ITEM_ID,
-  userId: OWNER_ID,
-  gameId: "game-1",
-  status: "PLAYING" as const,
-  platform: null,
-  rating: null,
-  startedAt: null,
-  completedAt: null,
-  statusChangedAt: null,
-  acquisitionType: "DIGITAL" as const,
-  hasBeenPlayed: false,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
 
 function makePrismaError(
   code: string,
@@ -57,9 +40,7 @@ function makePrismaError(
 
 describe("updateLibraryItem — Prisma error mapping", () => {
   beforeEach(() => {
-    mockedFindUnique.mockReset();
     mockedUpdate.mockReset();
-    mockedFindUnique.mockResolvedValue(STUB_ITEM as never);
   });
 
   describe("given prisma.libraryItem.update throws P2025 (TOCTOU race)", () => {

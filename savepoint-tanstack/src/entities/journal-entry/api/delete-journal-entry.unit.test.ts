@@ -13,23 +13,10 @@ import { NotFoundError } from "@/shared/lib/errors";
 import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import { deleteJournalEntry } from "./delete-journal-entry.server";
 
-const mockedFindUnique = vi.mocked(prisma.journalEntry.findUnique);
 const mockedDelete = vi.mocked(prisma.journalEntry.delete);
 
 const OWNER_ID = "unit-owner";
 const ENTRY_ID = "entry-unit-42";
-
-const STUB_ENTRY = {
-  id: ENTRY_ID,
-  userId: OWNER_ID,
-  libraryItemId: 1,
-  content: "Test entry",
-  rating: null,
-  hoursPlayed: null,
-  platform: null,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
 
 function makePrismaError(
   code: string,
@@ -53,9 +40,7 @@ function makePrismaError(
 
 describe("deleteJournalEntry — Prisma error mapping", () => {
   beforeEach(() => {
-    mockedFindUnique.mockReset();
     mockedDelete.mockReset();
-    mockedFindUnique.mockResolvedValue(STUB_ENTRY as never);
   });
 
   describe("given prisma.journalEntry.delete throws P2025 (TOCTOU race)", () => {
