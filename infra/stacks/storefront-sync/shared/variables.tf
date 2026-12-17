@@ -16,3 +16,10 @@ variable "owner" {
   default     = "NeiruBugz"
   nullable    = false
 }
+
+variable "github_repository" {
+  description = "owner/repo whose GitHub Actions may assume the CI Terraform roles"
+  type        = string
+  default     = "NeiruBugz/play-later-v2"
+  nullable    = false
+}
