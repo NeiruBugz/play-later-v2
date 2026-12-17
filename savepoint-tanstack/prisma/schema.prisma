@@ -87,6 +87,7 @@ model user {
   SteamLastPlayed          SteamLastPlayed[]
   SteamAchievementUnlock   SteamAchievementUnlock[]
   SteamAchievementProbe    SteamAchievementProbe[]
+  SuggestionDay            SuggestionDay?
   followers                Follow[]                 @relation("UserIsFollowed")
   following                Follow[]                 @relation("UserFollows")
 }
@@ -108,8 +109,10 @@ model Game {
   slug         String         @unique
   franchiseId  Int?
   genres       GameGenre[]
+  themes       GameTheme[]
   platforms    GamePlatform[]
 
+  categoriesFetchedAt   DateTime?
   timeToCreditsSeconds  Int?
   timeToCompleteSeconds Int?
   timesToBeatFetchedAt  DateTime?
@@ -159,6 +162,8 @@ model LibraryItem {
   stayedPromptDismissedAt DateTime?
   JournalEntry            JournalEntry[]
   playthroughs            Playthrough[]
+  suggestionPicks         SuggestionPick[]
+  suggestionSnooze        SuggestionSnooze?
 
   @@unique([userId, gameId])
   @@unique([userId, upNextPosition])
@@ -394,6 +399,16 @@ model Genre {
   games     GameGenre[]
 }
 
+model Theme {
+  id        String      @id @default(cuid())
+  igdbId    Int         @unique
+  name      String      @unique
+  slug      String      @unique
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  games     GameTheme[]
+}
+
 model Platform {
   id              String         @id @default(cuid())
   igdbId          Int            @unique
@@ -418,6 +433,16 @@ model GameGenre {
 
   @@id([gameId, genreId])
   @@index([genreId])
+}
+
+model GameTheme {
+  gameId  String
+  themeId String
+  game    Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  theme   Theme  @relation(fields: [themeId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, themeId])
+  @@index([themeId])
 }
 
 model GamePlatform {
@@ -446,6 +471,35 @@ model Follow {
 // ----- Year in review (spec 033) ------//
 // CHECK constraints on these tables live in raw SQL in the add_year_in_review
 // migration; schema.prisma cannot express them (see FOOT-GUNS.md #13).
+
+enum SuggestionKind {
+  TASTE
+  FOLLOWED
+  SHORT
+}
+
+model SuggestionPick {
+  libraryItemId Int
+  libraryItem   LibraryItem    @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
+  kind          SuggestionKind
+  lastShownDay  DateTime       @db.Date
+  shownAt       DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@id([libraryItemId, kind])
+}
+
+model SuggestionDay {
+  userId       String   @id
+  User         user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          DateTime @db.Date
+  sectionShown Boolean
+}
+
+model SuggestionSnooze {
+  libraryItemId Int         @id
+  libraryItem   LibraryItem @relation(fields: [libraryItemId], references: [id], onDelete: Cascade)
+  hiddenUntil   DateTime    @db.Date
+}
 
 model YearReview {
   id            String                 @id @default(cuid())

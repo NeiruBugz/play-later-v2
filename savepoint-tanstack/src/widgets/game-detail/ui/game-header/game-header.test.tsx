@@ -46,6 +46,7 @@ const buildGame = (overrides: Partial<Game> = {}): Game => ({
   timeToCreditsSeconds: null,
   timeToCompleteSeconds: null,
   timesToBeatFetchedAt: null,
+  categoriesFetchedAt: null,
   coverHue: null,
   coverChroma: null,
   coverTintComputedAt: null,
