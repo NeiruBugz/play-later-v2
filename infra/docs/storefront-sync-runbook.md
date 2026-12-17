@@ -786,8 +786,11 @@ Both jobs skip until the steps below are done, so they are safe to merge first.
    SHARED="$(git rev-parse --show-toplevel)/infra/stacks/storefront-sync/shared"
    gh variable set AWS_TERRAFORM_PLAN_ROLE_ARN  --repo "$GH_REPO" --body "$(terraform -chdir=$SHARED output -raw ci_terraform_plan_role_arn)"
    gh variable set AWS_TERRAFORM_APPLY_ROLE_ARN --repo "$GH_REPO" --body "$(terraform -chdir=$SHARED output -raw ci_terraform_apply_role_arn)"
-   gh variable set VERCEL_TEAM_SLUG    --repo "$GH_REPO" --body "<vercel_team_slug from terraform.tfvars>"
-   gh variable set VERCEL_PROJECT_NAME --repo "$GH_REPO" --body "<vercel_project_name from prod/terraform.tfvars>"
+   PROD_TFVARS="$(git rev-parse --show-toplevel)/infra/stacks/storefront-sync/prod/terraform.tfvars"
+   tfvar() { sed -n "s/^$1 *= *\"\(.*\)\"/\1/p" "$PROD_TFVARS"; }
+   gh variable set VERCEL_TEAM_SLUG    --repo "$GH_REPO" --body "$(tfvar vercel_team_slug)"
+   gh variable set VERCEL_PROJECT_NAME --repo "$GH_REPO" --body "$(tfvar vercel_project_name)"
+   gh variable list --repo "$GH_REPO"   # check: no empty or <...> values
    ```
 
    Only if the state bucket is not the default `savepoint-tfstate-<account-id>`: set `TF_STATE_BUCKET` to its name, and set `state_bucket_name` in `shared/terraform.tfvars` before step 1 so the CI roles can reach it.
