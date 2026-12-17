@@ -49,6 +49,7 @@ const elements = {
     screen.queryByTestId(`user-list-${variant}`),
   getRows: () => screen.queryAllByTestId("user-list-item"),
   getBobLink: () => screen.getByRole("link", { name: /Bob/ }),
+  queryDisplayedName: (name: string) => screen.queryByText(name),
 };
 
 describe("UserList", () => {
@@ -124,7 +125,7 @@ describe("UserList", () => {
     });
 
     it("falls back to the username", () => {
-      expect(screen.getByRole("link", { name: /dave/ })).toBeTruthy();
+      expect(elements.queryDisplayedName("dave")).toBeInTheDocument();
     });
   });
 });
