@@ -1,7 +1,7 @@
 # Technical Specification: Suggestions from the Owned Backlog
 
 - **Functional Specification:** [functional-spec.md](./functional-spec.md)
-- **Status:** Draft
+- **Status:** Completed
 - **Author(s):** Nail Badiullin (with Claude; specialist input from prisma-database, tanstack-fullstack, react-frontend)
 
 Paths are relative to `savepoint-tanstack/` unless they start with `context/`. The raw inventory is in [research-notes.md](./research-notes.md). Choices marked **Confirmed** were settled with the owner on 2026-12-04; choices marked **Assumption** were not, and are listed again in §5.

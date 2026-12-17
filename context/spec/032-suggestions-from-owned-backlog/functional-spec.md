@@ -1,7 +1,7 @@
 # Functional Specification: Suggestions from the Owned Backlog
 
 - **Topic:** Home shows up to three games from the person's own backlog as suggestions for what to play next. Each one gives a plain reason: it matches the genres they rate highly, someone they follow is playing it, or it is short. From a suggestion they can put the game in Up Next, start playing it, or set it aside for now.
-- **Status:** Draft
+- **Status:** Completed
 - **Author:** Nail Badiullin
 
 ---
@@ -52,11 +52,11 @@ SavePoint will suggest a few games the person already has and hasn't started, ea
 - Suggestions appear **only on the signed-in person's own Home**. They never appear on a profile, to followers, or to anyone else.
 
 - **Acceptance Criteria:**
-  - [ ] Given the person has suggestions and at least two Playing games, when they open Home, then a section headed "Something else?" appears below "Also playing" and above "Coming soon".
-  - [ ] Given the person has suggestions and no Playing games, when they open Home, then the section appears below "Nothing playing right now" and above "Coming soon".
-  - [ ] Given the person has one Playing game, three Up Next games and suggestions, when they open Home on a 390×844 phone screen without scrolling, then the "Continue …?" question and the whole first Up Next cover are visible.
-  - [ ] Given at least two qualifying games exist for each kind of suggestion, when the person opens Home, then the section shows exactly three suggestions.
-  - [ ] Given another signed-in person views this person's public profile, when they look anywhere on it, then no suggestion of this person's is shown.
+  - [x] Given the person has suggestions and at least two Playing games, when they open Home, then a section headed "Something else?" appears below "Also playing" and above "Coming soon". _Verified: Home with 2 Playing games reads Also playing, Something else?, Coming soon from top to bottom (docs/screenshots/032-suggestions-from-owned-backlog-home-three-suggestions-390.png)._
+  - [x] Given the person has suggestions and no Playing games, when they open Home, then the section appears below "Nothing playing right now" and above "Coming soon". _Verified: order is Nothing playing right now, Something else?, Coming soon (docs/screenshots/032-suggestions-from-owned-backlog-nothing-playing-390.png)._
+  - [x] Given the person has one Playing game, three Up Next games and suggestions, when they open Home on a 390×844 phone screen without scrolling, then the "Continue …?" question and the whole first Up Next cover are visible. _Verified: at 390×844 without scrolling, the question sits at 88–113 px and the first cover ends at 652 px, above the bottom nav at 780 px (docs/screenshots/032-suggestions-from-owned-backlog-home-first-viewport-390x844.png)._
+  - [x] Given at least two qualifying games exist for each kind of suggestion, when the person opens Home, then the section shows exactly three suggestions. _Verified: two qualifying games per kind, exactly three cards (docs/screenshots/032-suggestions-from-owned-backlog-home-three-suggestions-390.png, docs/screenshots/032-suggestions-from-owned-backlog-home-three-suggestions-desktop-light.png, docs/screenshots/032-suggestions-from-owned-backlog-home-three-suggestions-desktop-dark.png)._
+  - [x] Given another signed-in person views this person's public profile, when they look anywhere on it, then no suggestion of this person's is shown. _Verified: the owner's Home had a suggestion; a second signed-in user saw none on the Overview, Library and Activity tabs (docs/screenshots/032-suggestions-from-owned-backlog-public-profile-no-suggestions-390.png)._
 
 #### 2.2 Which games can be suggested
 
@@ -70,11 +70,11 @@ A game can be suggested only if **all** of these are true:
 Playing games, Done games, not-owned games and unreleased games are never suggested.
 
 - **Acceptance Criteria:**
-  - [ ] Given a Want game marked "I don't own it yet" in a genre the person rates highly, when they open Home, then that game is not among the suggestions.
-  - [ ] Given a Want game in Up Next in a genre the person rates highly, when they open Home, then that game is not among the suggestions.
-  - [ ] Given an owned Want game in a genre the person rates highly whose release date is next month, when they open Home, then that game is not among the suggestions.
-  - [ ] Given an owned Want game whose release date is known only as the current year, when the person opens Home, then that game is not among the suggestions.
-  - [ ] Given a Done game in a genre the person rates highly, when they open Home, then that game is not among the suggestions.
+  - [x] Given a Want game marked "I don't own it yet" in a genre the person rates highly, when they open Home, then that game is not among the suggestions. _Verified: only the one eligible game was suggested, and hiding it left nothing to replace it._
+  - [x] Given a Want game in Up Next in a genre the person rates highly, when they open Home, then that game is not among the suggestions. _Verified: same run: the queued game never appeared, also after the eligible game was hidden._
+  - [x] Given an owned Want game in a genre the person rates highly whose release date is next month, when they open Home, then that game is not among the suggestions. _Verified: same run: the game dated next month never appeared, also after the eligible game was hidden._
+  - [x] Given an owned Want game whose release date is known only as the current year, when the person opens Home, then that game is not among the suggestions. _Verified: same run: the game dated only 2026 never appeared, also after the eligible game was hidden._
+  - [x] Given a Done game in a genre the person rates highly, when they open Home, then that game is not among the suggestions. _Verified: same run: the Done game never appeared, also after the eligible game was hidden._
 
 #### 2.3 The three kinds of suggestion and their reasons
 
@@ -105,19 +105,19 @@ Each suggestion belongs to one of three kinds. Each kind appears **at most once*
 - Its length ("One evening" / "About N evenings") when known and the reason doesn't already include it. With no known length, no length is shown, and there is no "unknown" label.
 
 - **Acceptance Criteria:**
-  - [ ] Given the person has rated three horror games 4, 4.5 and 5 stars, Horror is the only genre they rate highly, and exactly one owned, released Want horror game is in their backlog outside Up Next, when they open Home, then the first suggestion is that game with the reason "You rate Horror games highly".
-  - [ ] Given the person has rated exactly two horror games, both 5 stars, when they open Home, then no suggestion gives a horror-based reason.
-  - [ ] Given the person has rated three platform games 3, 3.5 and 4 stars, when they open Home, then no suggestion gives a platform-based reason.
-  - [ ] Given a backlog game is both Horror and Platform, and the person's horror ratings average 4.5 stars while their platform ratings average 4 stars, when that game is the taste suggestion, then its reason reads "You rate Horror games highly".
-  - [ ] Given a person they follow with a public profile started playing a game in the person's backlog 10 days ago, and no other followed-person activity exists, when the person opens Home, then one suggestion is that game with the reason "{that person's name} is playing this".
-  - [ ] Given a person they follow with a public profile marked a game in the person's backlog Done 20 days ago, and no other followed-person activity exists, when the person opens Home, then that suggestion reads "{that person's name} played this", with no rating, no "finished" or "let go", and no mention of ownership.
-  - [ ] Given the only followed-person activity on a backlog game happened 120 days ago, when the person opens Home, then no followed-person suggestion appears for it.
-  - [ ] Given a person they follow has a private profile and is playing a game in the person's backlog, when the person opens Home, then no suggestion mentions that person.
-  - [ ] Given the person's evening is 105 minutes and the only short game in their backlog takes 3 hours to the credits, when they open Home and a taste or followed-person suggestion also exists, then the short-game suggestion is that game with the reason "A short one: about 2 evenings".
-  - [ ] Given a backlog game with no known length is the taste suggestion, when the person looks at it, then no length and no "unknown" label appear under it.
-  - [ ] Given qualifying games exist for all three kinds and no game qualifies for more than one kind, when the person opens Home, then the section shows three suggestions in the order taste, followed person, short game, each with a different reason.
-  - [ ] Given the only short game in the backlog is also the taste suggestion, when the person opens Home, then it appears once, as the taste suggestion, and there is no short-game suggestion.
-  - [ ] Given no followed person qualifies and taste and short-game suggestions exist, when the person opens Home, then the section shows two suggestions and neither mentions a followed person.
+  - [x] Given the person has rated three horror games 4, 4.5 and 5 stars, Horror is the only genre they rate highly, and exactly one owned, released Want horror game is in their backlog outside Up Next, when they open Home, then the first suggestion is that game with the reason "You rate Horror games highly". _Verified: first card is the only Want horror game, 'You rate Horror games highly' (docs/screenshots/032-suggestions-from-owned-backlog-nothing-playing-390.png)._
+  - [x] Given the person has rated exactly two horror games, both 5 stars, when they open Home, then no suggestion gives a horror-based reason. _Verified: two 5-star horror ratings, no horror reason on Home._
+  - [x] Given the person has rated three platform games 3, 3.5 and 4 stars, when they open Home, then no suggestion gives a platform-based reason. _Verified: platform ratings 3, 3.5 and 4, no platform reason on Home._
+  - [x] Given a backlog game is both Horror and Platform, and the person's horror ratings average 4.5 stars while their platform ratings average 4 stars, when that game is the taste suggestion, then its reason reads "You rate Horror games highly". _Verified: a game in both categories reads 'You rate Horror games highly'._
+  - [x] Given a person they follow with a public profile started playing a game in the person's backlog 10 days ago, and no other followed-person activity exists, when the person opens Home, then one suggestion is that game with the reason "{that person's name} is playing this". _Verified: card reads 'Alex is playing this' (docs/screenshots/032-suggestions-from-owned-backlog-home-three-suggestions-390.png)._
+  - [x] Given a person they follow with a public profile marked a game in the person's backlog Done 20 days ago, and no other followed-person activity exists, when the person opens Home, then that suggestion reads "{that person's name} played this", with no rating, no "finished" or "let go", and no mention of ownership. _Verified: card text is 'Alex played this' and the length only; the followed person's entry was rated, let go and not owned._
+  - [x] Given the only followed-person activity on a backlog game happened 120 days ago, when the person opens Home, then no followed-person suggestion appears for it. _Verified: activity 120 days old, no suggestion._
+  - [x] Given a person they follow has a private profile and is playing a game in the person's backlog, when the person opens Home, then no suggestion mentions that person. _Verified: a private followed person's name appears nowhere on Home._
+  - [x] Given the person's evening is 105 minutes and the only short game in their backlog takes 3 hours to the credits, when they open Home and a taste or followed-person suggestion also exists, then the short-game suggestion is that game with the reason "A short one: about 2 evenings". _Verified: 3 hours at 105 minutes reads 'A short one: about 2 evenings'._
+  - [x] Given a backlog game with no known length is the taste suggestion, when the person looks at it, then no length and no "unknown" label appear under it. _Verified: the card has only the reason line (docs/screenshots/032-suggestions-from-owned-backlog-nothing-playing-390.png)._
+  - [x] Given qualifying games exist for all three kinds and no game qualifies for more than one kind, when the person opens Home, then the section shows three suggestions in the order taste, followed person, short game, each with a different reason. _Verified: taste, followed person, short game, in that order with three different reasons (docs/screenshots/032-suggestions-from-owned-backlog-home-three-suggestions-390.png)._
+  - [x] Given the only short game in the backlog is also the taste suggestion, when the person opens Home, then it appears once, as the taste suggestion, and there is no short-game suggestion. _Verified: one card, as the taste suggestion, with its length on its own line._
+  - [x] Given no followed person qualifies and taste and short-game suggestions exist, when the person opens Home, then the section shows two suggestions and neither mentions a followed person. _Verified: two cards, neither naming a person._
 
 #### 2.4 When the section appears
 
@@ -125,10 +125,10 @@ Each suggestion belongs to one of three kinds. Each kind appears **at most once*
 - When the section is hidden, Home shows **nothing in its place**: no heading, no empty message, no prompt to rate more games.
 
 - **Acceptance Criteria:**
-  - [ ] Given a new person who has rated no games and follows no one, when they open Home, then there is no suggestions section and no message about suggestions.
-  - [ ] Given a person with no taste or followed-person suggestion but with a short game in their backlog, when they open Home, then there is no suggestions section.
-  - [ ] Given a person has rated two horror games 5 stars each, has an owned, released Want horror game outside Up Next, and sees no suggestions section, when they rate a third horror game 4.5 stars and open Home the next day, then the suggestions section appears with "You rate Horror games highly".
-  - [ ] Given a person whose backlog is empty, when they open Home, then there is no suggestions section.
+  - [x] Given a new person who has rated no games and follows no one, when they open Home, then there is no suggestions section and no message about suggestions. _Verified: no section and no text about suggestions (docs/screenshots/032-suggestions-from-owned-backlog-new-person-no-section-390.png)._
+  - [x] Given a person with no taste or followed-person suggestion but with a short game in their backlog, when they open Home, then there is no suggestions section. _Verified: only a short game in the backlog, no section._
+  - [x] Given a person has rated two horror games 5 stars each, has an owned, released Want horror game outside Up Next, and sees no suggestions section, when they rate a third horror game 4.5 stars and open Home the next day, then the suggestions section appears with "You rate Horror games highly". _Verified: third rating of 4.5 set on the game page, section shown the next device day._
+  - [x] Given a person whose backlog is empty, when they open Home, then there is no suggestions section. _Verified: empty backlog with a highly rated genre, no section._
 
 #### 2.5 How suggestions change over time
 
@@ -140,14 +140,14 @@ Each suggestion belongs to one of three kinds. Each kind appears **at most once*
 - **Replacement.** When a suggestion leaves, the next game in that kind's turn order takes its place, if there is one. If not, the section shows one fewer suggestion. If no taste or followed-person suggestion remains, the section disappears. A replacement uses up its turn.
 
 - **Acceptance Criteria:**
-  - [ ] Given the person saw three suggestions this morning, when they open Home again this evening without having changed anything, then the same three suggestions appear in the same order.
-  - [ ] Given at least two games qualify for each kind, when the person opens Home on two consecutive days, then each kind shows a different game on the second day than on the first.
-  - [ ] Given exactly three backlog games qualify as short games, none of them qualifies for taste or followed person, and a taste suggestion exists every day, when the person opens Home on three consecutive days, then each of the three is the short-game suggestion exactly once.
-  - [ ] Given the person opened Home on Monday and not on Tuesday, when they open Home on Wednesday, then each kind shows the game that would have been shown on Tuesday.
-  - [ ] Given a game is suggested on Home, when the person marks it "I don't own it yet" from the library and returns to Home, then that game is no longer suggested.
-  - [ ] Given a taste suggestion is shown and another game qualifies for taste, when the person starts the suggested game from its game page and returns to Home, then the other game is now the taste suggestion.
-  - [ ] Given a followed-person suggestion names someone, when that person makes their profile private and the person reopens Home the same day, then no suggestion mentions them.
-  - [ ] Given a person had no suggestions section when they first opened Home today, when they rate games during the day so that a genre becomes highly rated and reopen Home the same day, then there is still no suggestions section.
+  - [x] Given the person saw three suggestions this morning, when they open Home again this evening without having changed anything, then the same three suggestions appear in the same order. _Verified: same three titles in the same order after reopening Home._
+  - [x] Given at least two games qualify for each kind, when the person opens Home on two consecutive days, then each kind shows a different game on the second day than on the first. _Verified: all three kinds showed a different game on the next device day._
+  - [x] Given exactly three backlog games qualify as short games, none of them qualifies for taste or followed person, and a taste suggestion exists every day, when the person opens Home on three consecutive days, then each of the three is the short-game suggestion exactly once. _Verified: over three device days the short suggestion was Short A, Short B, Short C._
+  - [x] Given the person opened Home on Monday and not on Tuesday, when they open Home on Wednesday, then each kind shows the game that would have been shown on Tuesday. _Verified: two identical accounts: the one that skipped the middle day saw on day 3 what the other saw on day 2._
+  - [x] Given a game is suggested on Home, when the person marks it "I don't own it yet" from the library and returns to Home, then that game is no longer suggested. _Verified: marked from the library card menu, gone when Home was reopened._
+  - [x] Given a taste suggestion is shown and another game qualifies for taste, when the person starts the suggested game from its game page and returns to Home, then the other game is now the taste suggestion. _Verified: started from its game page, the other horror game took its place._
+  - [x] Given a followed-person suggestion names someone, when that person makes their profile private and the person reopens Home the same day, then no suggestion mentions them. _Verified: the followed person turned off Public profile in Settings, no mention of them on the same day._
+  - [x] Given a person had no suggestions section when they first opened Home today, when they rate games during the day so that a genre becomes highly rated and reopen Home the same day, then there is still no suggestions section. _Verified: third rating set mid-day, no section on reopening Home the same day._
 
 #### 2.6 What the person can do with a suggestion
 
@@ -167,19 +167,19 @@ Each suggestion offers three actions. Tapping its cover or title opens the game'
   - If the person taps **Undo**, the game goes back to its old place, any game that replaced it leaves the section again, and the section reappears if it had disappeared.
 
 - **Acceptance Criteria:**
-  - [ ] Given Up Next holds 3 games, when the person taps "Put in Up Next" on a suggestion, then the game appears fourth on the Up Next shelf and is no longer among the suggestions.
-  - [ ] Given Up Next holds 5 games, when the person taps "Put in Up Next" on a suggestion, then they see "Up Next holds 5 games. Remove one to add this." and the suggestion stays in the section.
-  - [ ] When the person taps "Start playing" on a suggestion, then the game becomes Playing, leaves the suggestions, and the Undo message appears.
-  - [ ] Given the person just started a game from a suggestion and another game replaced it, when they tap Undo, then the started game is Want again and back in its old place, and the replacement is gone from the section.
-  - [ ] Given 3 games are already Playing, when the person taps "Start playing" on a suggestion, then the game becomes Playing and no extra question appears.
-  - [ ] When the person taps "Not now" on a suggestion, then it leaves the section immediately and the Undo message "Hidden for 2 weeks" appears.
-  - [ ] Given the person tapped "Not now" on a game, when they open the library, then that game's status, Up Next position and ownership are unchanged.
-  - [ ] Given the person tapped "Not now" on a taste suggestion and another game qualifies for taste, when they look at the section, then the other game has taken its place.
-  - [ ] Given the only taste or followed-person suggestion is hidden with "Not now", when the person looks at Home, then the section is gone and the Undo message "Hidden for 2 weeks" is still visible.
-  - [ ] Given the person tapped "Not now" on a game 13 days ago, when they open Home, then that game is not among the suggestions.
-  - [ ] Given the person tapped "Not now" on the only taste-qualifying game 14 days ago, and it still qualifies, when they open Home, then it is the taste suggestion.
-  - [ ] Given the person tapped "Not now" and then Undo, when they look at the section, then the game is back in its old place.
-  - [ ] When the person taps a suggestion's cover or title, then the game's page opens.
+  - [x] Given Up Next holds 3 games, when the person taps "Put in Up Next" on a suggestion, then the game appears fourth on the Up Next shelf and is no longer among the suggestions. _Verified: fourth on the shelf, and the other taste game replaced it (docs/screenshots/032-suggestions-from-owned-backlog-put-in-up-next-fourth-390.png)._
+  - [x] Given Up Next holds 5 games, when the person taps "Put in Up Next" on a suggestion, then they see "Up Next holds 5 games. Remove one to add this." and the suggestion stays in the section. _Verified: the message shows, the card stays and the game is not queued (docs/screenshots/032-suggestions-from-owned-backlog-up-next-full-390.png)._
+  - [x] When the person taps "Start playing" on a suggestion, then the game becomes Playing, leaves the suggestions, and the Undo message appears. _Verified: status is Playing, the card left and the message 'Amnesia: The Bunker is now Playing' offers Undo (docs/screenshots/032-suggestions-from-owned-backlog-start-playing-undo-390.png)._
+  - [x] Given the person just started a game from a suggestion and another game replaced it, when they tap Undo, then the started game is Want again and back in its old place, and the replacement is gone from the section. _Verified: after Undo the game is Want and back in its place, the replacement gone._
+  - [x] Given 3 games are already Playing, when the person taps "Start playing" on a suggestion, then the game becomes Playing and no extra question appears. _Verified: with 3 Playing games it started with no dialog._
+  - [x] When the person taps "Not now" on a suggestion, then it leaves the section immediately and the Undo message "Hidden for 2 weeks" appears. _Verified: the card left in about 0.2 s and 'Hidden for 2 weeks' with Undo appeared (docs/screenshots/032-suggestions-from-owned-backlog-not-now-replaced-390.png)._
+  - [x] Given the person tapped "Not now" on a game, when they open the library, then that game's status, Up Next position and ownership are unchanged. _Verified: the stored library entry is identical before and after; the library card still reads Want._
+  - [x] Given the person tapped "Not now" on a taste suggestion and another game qualifies for taste, when they look at the section, then the other game has taken its place. _Verified: the other taste game took its place (docs/screenshots/032-suggestions-from-owned-backlog-not-now-replaced-390.png)._
+  - [x] Given the only taste or followed-person suggestion is hidden with "Not now", when the person looks at Home, then the section is gone and the Undo message "Hidden for 2 weeks" is still visible. _Verified: the section is gone and the message is still on screen (docs/screenshots/032-suggestions-from-owned-backlog-not-now-section-gone-390.png)._
+  - [x] Given the person tapped "Not now" on a game 13 days ago, when they open Home, then that game is not among the suggestions. _Verified: hidden through the UI, then the stored dates moved back 13 days: not suggested._
+  - [x] Given the person tapped "Not now" on the only taste-qualifying game 14 days ago, and it still qualifies, when they open Home, then it is the taste suggestion. _Verified: same entry moved back 14 days: the taste suggestion again._
+  - [x] Given the person tapped "Not now" and then Undo, when they look at the section, then the game is back in its old place. _Verified: back in its old place after Undo._
+  - [x] When the person taps a suggestion's cover or title, then the game's page opens. _Verified: title and cover each opened /games/amnesia-the-bunker._
 
 #### 2.7 SavePoint knows every game's genres
 
@@ -188,9 +188,9 @@ Each suggestion offers three actions. Tapping its cover or title opens the game'
 - A game the game catalogue lists with no genres can't be a taste suggestion. It can still be suggested for another reason.
 
 - **Acceptance Criteria:**
-  - [ ] Given the person rates horror games highly, and their only horror game in the backlog was added by the Steam sync's "Also add all games" option and its page has never been opened, when they open Home, then that game is the taste suggestion with "You rate Horror games highly".
-  - [ ] Given the person rates horror games highly and has no horror game in their backlog, when they add a released horror game they own and open Home the next day, then that game is the taste suggestion.
-  - [ ] Given a backlog game the game catalogue lists with no genres, when the person opens Home, then it never appears with a "You rate … games highly" reason.
+  - [x] Given the person rates horror games highly, and their only horror game in the backlog was added by the Steam sync's "Also add all games" option and its page has never been opened, when they open Home, then that game is the taste suggestion with "You rate Horror games highly". _Verified: synced with 'Also add all games' on an isolated copy with stubbed Steam and IGDB answers, page never opened (docs/screenshots/032-suggestions-from-owned-backlog-steam-synced-game-390.png)._
+  - [x] Given the person rates horror games highly and has no horror game in their backlog, when they add a released horror game they own and open Home the next day, then that game is the taste suggestion. _Verified: Mouthwashing added through Add game with live IGDB data, the taste suggestion the next device day (docs/screenshots/032-suggestions-from-owned-backlog-added-game-next-day-390.png)._
+  - [x] Given a backlog game the game catalogue lists with no genres, when the person opens Home, then it never appears with a "You rate … games highly" reason. _Verified: no section while it was the only candidate; suggested only as 'Alex is playing this' once a followed person played it._
 
 ---
 
