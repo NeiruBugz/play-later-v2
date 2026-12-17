@@ -6,7 +6,7 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/pr-checks-infra.yml"
-      - ".github/workflows/infra-apply.yml"
+      - ".github/workflows/deploy.yml"
 
 concurrency:
   group: pr-checks-infra-${{ github.workflow }}-${{ github.ref }}

@@ -20,7 +20,7 @@ terraform output -json     # get values to copy into app .env.local
 terraform destroy
 ```
 
-CI: `.github/workflows/pr-checks-infra.yml` runs `terraform fmt -check -recursive`, `init -backend=false`, `validate` and `tflint` on all four roots (`envs/dev`, `envs/prod`, `stacks/storefront-sync/shared`, `stacks/storefront-sync/prod`) for PRs touching `infra/**`. Its `plan` job plans `stacks/storefront-sync/{shared,prod}` and `envs/dev` with the read-only `savepoint-ci-terraform-plan` role and posts a summary comment per root; `.github/workflows/infra-apply.yml` applies `stacks/storefront-sync/prod` and `envs/dev` on `main` with `savepoint-ci-terraform-apply` (environment `infra-production`). `envs/prod` is never planned or applied in CI.
+CI: `.github/workflows/pr-checks-infra.yml` runs `terraform fmt -check -recursive`, `init -backend=false`, `validate` and `tflint` on all four roots (`envs/dev`, `envs/prod`, `stacks/storefront-sync/shared`, `stacks/storefront-sync/prod`) for PRs touching `infra/**`. Its `plan` job plans `stacks/storefront-sync/{shared,prod}` and `envs/dev` with the read-only `savepoint-ci-terraform-plan` role and posts a summary comment per root; `.github/workflows/deploy.yml` (job `apply-infra`, only when a push touches those roots) applies `stacks/storefront-sync/prod` and `envs/dev` on `main` with `savepoint-ci-terraform-apply` (environment `infra-production`), then ships the Lambda code; a failed apply skips the Lambda deploy. `envs/prod` is never planned or applied in CI.
 
 ## Environment Structure
 ```
@@ -53,7 +53,7 @@ Both envs use identical module composition. Differences are only in variable val
 - `aws_scheduler_schedule` has no `tags` argument, so the sweep schedule is untagged; its role and DLQ carry the required tags. Scheduler writes to its DLQ with the execution role, so that role must be allowed `sqs:SendMessage` on the DLQ.
 - `prod/` reaches AWS through CI (plan on the PR, apply on `main`); `shared/` holds the CI roles (`shared/ci-roles.tf`) and is applied by hand. A new resource type in `prod/` needs a matching statement in `ci-roles.tf`, applied first, or the CI apply fails with `AccessDenied`. CI never prints the full plan: the repo is public.
 - Agents never run `terraform apply`, `aws ssm put-parameter` or any AWS mutation here; validate with `terraform fmt -check -recursive`, `terraform init -backend=false` and `terraform validate`. Apply, SSM values, Vercel and GitHub settings are owner steps in the runbook.
-- GitHub variable contract for `deploy.yml`: `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION`, `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`, `STEAM_SYNC_ACHIEVEMENTS_FUNCTION`, `YEAR_REVIEW_CLOSE_FUNCTION` (repo variables; the deploy job uses `environment: production`).
+- GitHub variable contract for `deploy.yml`: `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION` (CLI session default only; the Lambda deploy reads the stack region from `prod/production.auto.tfvars`), `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`, `STEAM_SYNC_ACHIEVEMENTS_FUNCTION`, `YEAR_REVIEW_CLOSE_FUNCTION` (repo variables; the deploy job uses `environment: production`).
 
 **State bootstrap.** The S3 state bucket (versioned, encrypted, private, TLS-only; suggested name `savepoint-tfstate-<account-id>`) is created once by hand with the AWS CLI, because Terraform cannot create the bucket that holds its own state. Locking uses `use_lockfile = true` (a `.tflock` object), no DynamoDB table. Commands and checks: runbook, step 1. Never delete the bucket while the stack exists.
 
