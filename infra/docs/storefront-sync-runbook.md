@@ -747,7 +747,13 @@ Goal: changes to `prod/` (and `modules/pipeline/`) reach AWS through a PR, not f
 | PR touching `infra/**` | `pr-checks-infra.yml`, job `plan` | `savepoint-ci-terraform-plan` (read-only, trusts `pull_request`) | Plans `shared/` and `prod/` without the state lock, posts one sticky comment per root (actions + addresses only; the repo is public, so the full plan never goes to the log) |
 | Push to `main` touching `prod/`, `modules/`, the plan script or the workflow; or run by hand | `infra-apply.yml` | `savepoint-ci-terraform-apply` (trusts the `infra-production` environment only) | Re-plans `prod/` against live state with the lock, applies that saved plan; one run at a time |
 
-The apply role writes only what `prod/` manages, by name: SQS queues, Lambdas, log groups and IAM roles `savepoint-prod-*`, SSM parameters under `/savepoint/prod/storefront-sync/`, schedules `savepoint-prod-*`, and `storefront-sync/prod/*` in the state bucket. `iam:PassRole` is limited to those roles and to Lambda and Scheduler. The CI roles are named `savepoint-ci-*`, outside that prefix. A new resource type in `prod/` needs a matching statement in `shared/ci-roles.tf` and a hand apply of `shared/` first, or the CI apply fails with `AccessDenied`.
+The apply role writes only what `prod/` manages, by name: SQS queues, Lambdas, log groups and IAM roles `savepoint-prod-*`, SSM parameters under `/savepoint/prod/storefront-sync/`, schedules `savepoint-prod-*`, and `storefront-sync/prod/*` in the state bucket. `iam:PassRole` is limited to those roles and to Lambda and Scheduler. The CI roles are named `savepoint-ci-*`, outside that prefix.
+
+A name prefix alone would not stop escalation: the apply role could create a `savepoint-prod-*` role that trusts GitHub OIDC with any inline policy, then assume it. So every `savepoint-prod-*` role carries the permissions boundary `savepoint-ci-prod-workload-boundary` (owned by `shared/`), and the apply role can create a role, change its inline policy, or set its boundary only when that boundary is the one attached. It cannot remove or replace it, attach managed policies, or edit the boundary itself. The boundary is the most any workload role may do: use the pipeline queues, write function logs, read the pipeline secrets, and ship function code. A new resource type in `prod/`, or a workload role that needs a new action, needs a matching statement in `shared/ci-roles.tf` and a hand apply of `shared/` first, or the CI apply fails with `AccessDenied`.
+
+Trust model: the plan job runs the PR's own code with the plan role. That role can read the prod state and the prod SSM secrets, because a plan refreshes them. Anyone who can push a branch here can read those secrets through a PR. That is the same group that can push to `main` and reach the `production` environment secrets today. Fork PRs get no OIDC token and skip the job. If `main` gets branch protection later, revisit this: limit the plan job to PRs from trusted authors or move it behind an environment.
+
+CI reads only what is committed, plus the repository variables below. A value set only in a local `prod/terraform.tfvars` (for example `max_receive_count`) does not reach CI, and the CI apply reverts it to the committed default. Change such a value in the variable's default in a PR instead.
 
 Both jobs skip until the steps below are done, so they are safe to merge first.
 
@@ -758,8 +764,9 @@ Both jobs skip until the steps below are done, so they are safe to merge first.
    ```bash
    cd infra/stacks/storefront-sync/shared
    terraform init -backend-config=backend.hcl
-   terraform plan -out=plan.tfplan   # expect: 5 to add, 0 to change, 0 to destroy
+   terraform plan -out=plan.tfplan   # expect: 6 to add, 0 to change, 0 to destroy
    terraform apply plan.tfplan
+   cd -
    ```
 
 2. Create the `infra-production` environment, deployable from `main` only (the apply role's trust matches `environment:infra-production`):
@@ -773,24 +780,26 @@ Both jobs skip until the steps below are done, so they are safe to merge first.
 
    Optional: add yourself as a required reviewer on that environment (Settings, Environments, `infra-production`) to approve each apply by hand.
 
-3. Set the repository variables (`AWS_REGION` already exists from step 7):
+3. Set the repository variables (`AWS_REGION` already exists from step 7). Run this from the repository root:
 
    ```bash
-   SHARED=infra/stacks/storefront-sync/shared
+   SHARED="$(git rev-parse --show-toplevel)/infra/stacks/storefront-sync/shared"
    gh variable set AWS_TERRAFORM_PLAN_ROLE_ARN  --repo "$GH_REPO" --body "$(terraform -chdir=$SHARED output -raw ci_terraform_plan_role_arn)"
    gh variable set AWS_TERRAFORM_APPLY_ROLE_ARN --repo "$GH_REPO" --body "$(terraform -chdir=$SHARED output -raw ci_terraform_apply_role_arn)"
    gh variable set VERCEL_TEAM_SLUG    --repo "$GH_REPO" --body "<vercel_team_slug from terraform.tfvars>"
    gh variable set VERCEL_PROJECT_NAME --repo "$GH_REPO" --body "<vercel_project_name from prod/terraform.tfvars>"
    ```
 
-4. Smoke-test: `gh workflow run infra-apply.yml --repo "$GH_REPO"`, then `gh run watch`. Expect the job summary to say "No changes." Then push any change under `infra/` on a branch and open a PR: two plan comments appear.
+   Only if the state bucket is not the default `savepoint-tfstate-<account-id>`: set `TF_STATE_BUCKET` to its name, and set `state_bucket_name` in `shared/terraform.tfvars` before step 1 so the CI roles can reach it.
+
+4. Smoke-test: `gh workflow run infra-apply.yml --repo "$GH_REPO"`, then `gh run watch`. The first run attaches the permissions boundary to the seven existing `savepoint-prod-*` roles: expect "7 to change". Every later run on an unchanged `prod/` says "No changes." Then push any change under `infra/` on a branch and open a PR: two plan comments appear.
 
 ### Day to day
 
 - Change `prod/` or `modules/pipeline/` in a PR, read the plan comment, merge. The apply runs on `main`.
 - Change `shared/` in a PR: the plan comment shows it, then apply it by hand after merge (step 1).
 - A failed apply prints only Terraform's `Error:` blocks. Fix forward in a PR, or rerun `infra-apply.yml` by hand once the cause is gone.
-- `deploy.yml` waits for each function to finish any in-flight update before shipping code, so a deploy and an apply on the same push do not collide.
+- `deploy.yml` waits out a function's in-progress update before shipping its code, and retries when an apply starts one in between, so a deploy and an apply on the same push do not collide.
 
 ## Secret rotation checklist
 
