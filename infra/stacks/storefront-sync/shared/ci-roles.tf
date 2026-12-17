@@ -5,16 +5,25 @@
 # apply: assumed only by jobs in the `infra-production` environment (main only).
 #
 # Both are named `savepoint-ci-*`, outside the `savepoint-prod-*` prefix the
-# apply role may write, so CI can never edit its own permissions. This root is
-# applied by hand; CI only applies storefront-sync/prod.
+# apply role may write. The apply role may only create or change roles that
+# carry the `savepoint-ci-prod-workload-boundary` permissions boundary, so a
+# role it creates (even one trusting GitHub OIDC) can never exceed what the
+# prod workload needs. This root is applied by hand; CI only applies
+# storefront-sync/prod.
+#
+# Trust model: the plan role runs PR code. The provider decrypts the SSM
+# secrets on refresh and the state holds them, so anyone who can open a
+# same-repo PR can read them. That equals push access, which already reaches
+# main and the `production` environment secrets. Fork PRs get no OIDC token.
 # =============================================================================
 
 data "aws_caller_identity" "current" {}
 
 locals {
-  github_oidc_host = "token.actions.githubusercontent.com"
-  account_id       = data.aws_caller_identity.current.account_id
-  state_bucket_arn = "arn:aws:s3:::savepoint-tfstate-${local.account_id}"
+  github_oidc_host  = "token.actions.githubusercontent.com"
+  account_id        = data.aws_caller_identity.current.account_id
+  state_bucket_name = coalesce(var.state_bucket_name, "savepoint-tfstate-${local.account_id}")
+  state_bucket_arn  = "arn:aws:s3:::${local.state_bucket_name}"
 
   prod_name_prefix = "savepoint-prod-"
   prod_ssm_prefix  = "savepoint/prod/storefront-sync/"
@@ -89,10 +98,11 @@ data "aws_iam_policy_document" "ci_terraform_read" {
     actions   = ["s3:ListBucket"]
     resources = [local.state_bucket_arn]
 
+    # The S3 backend also lists `env:/` to discover workspaces on every init.
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = ["storefront-sync/*"]
+      values   = ["storefront-sync/*", "env:/*"]
     }
   }
 
@@ -134,6 +144,12 @@ data "aws_iam_policy_document" "ci_terraform_read" {
   }
 
   statement {
+    sid       = "ReadEventSourceMappingTags"
+    actions   = ["lambda:ListTags"]
+    resources = ["arn:aws:lambda:*:${local.account_id}:event-source-mapping:*"]
+  }
+
+  statement {
     sid       = "ReadLogGroups"
     actions   = ["logs:ListTagsForResource", "logs:ListTagsLogGroup"]
     resources = [local.prod_log_group_arns]
@@ -153,6 +169,17 @@ data "aws_iam_policy_document" "ci_terraform_read" {
       local.prod_role_arns,
       "arn:aws:iam::${local.account_id}:role/savepoint-ci-*",
     ]
+  }
+
+  statement {
+    sid = "ReadCiPolicies"
+    actions = [
+      "iam:GetPolicy",
+      "iam:GetPolicyVersion",
+      "iam:ListPolicyVersions",
+      "iam:ListPolicyTags",
+    ]
+    resources = ["arn:aws:iam::${local.account_id}:policy/savepoint-ci-*"]
   }
 
   statement {
@@ -267,16 +294,31 @@ data "aws_iam_policy_document" "ci_terraform_write_prod" {
   }
 
   statement {
-    sid = "WriteProdRoles"
+    sid = "WriteProdRolesOnlyWithWorkloadBoundary"
     actions = [
       "iam:CreateRole",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+      "iam:PutRolePermissionsBoundary",
+    ]
+    resources = [local.prod_role_arns]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.prod_workload_boundary.arn]
+    }
+  }
+
+  # These actions do not support the iam:PermissionsBoundary condition key.
+  statement {
+    sid = "ManageProdRoles"
+    actions = [
       "iam:DeleteRole",
       "iam:UpdateRole",
       "iam:UpdateAssumeRolePolicy",
       "iam:TagRole",
       "iam:UntagRole",
-      "iam:PutRolePolicy",
-      "iam:DeleteRolePolicy",
     ]
     resources = [local.prod_role_arns]
   }
@@ -327,6 +369,68 @@ data "aws_iam_policy_document" "ci_terraform_write_prod" {
     ]
     resources = [local.prod_schedule_arns]
   }
+}
+
+# -----------------------------------------------------------------------------
+# Permissions boundary for every savepoint-prod-* role: the most any workload
+# role may do. Changing it is a hand apply of this root.
+# -----------------------------------------------------------------------------
+
+data "aws_iam_policy_document" "prod_workload_boundary" {
+  statement {
+    sid = "UsePipelineQueues"
+    actions = [
+      "sqs:ReceiveMessage",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:SendMessage",
+    ]
+    resources = [local.prod_queue_arns]
+  }
+
+  statement {
+    sid       = "WriteFunctionLogs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${local.prod_log_group_arns}:*"]
+  }
+
+  statement {
+    sid       = "ReadPipelineSecrets"
+    actions   = ["ssm:GetParameters"]
+    resources = [local.prod_ssm_parameter_arns]
+  }
+
+  statement {
+    sid       = "DecryptPipelineSecretsThroughSsm"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringLike"
+      variable = "kms:ViaService"
+      values   = ["ssm.*.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid = "ShipPipelineFunctionCode"
+    actions = [
+      "lambda:UpdateFunctionCode",
+      "lambda:GetFunction",
+      "lambda:GetFunctionConfiguration",
+    ]
+    resources = [local.prod_function_arns]
+  }
+}
+
+resource "aws_iam_policy" "prod_workload_boundary" {
+  name        = "savepoint-ci-prod-workload-boundary"
+  description = "Permissions boundary on every savepoint-prod-* role; the CI apply role can only create or change roles that carry it"
+  policy      = data.aws_iam_policy_document.prod_workload_boundary.json
+
+  tags = merge(local.required_tags, {
+    Name = "savepoint-ci-prod-workload-boundary"
+  })
 }
 
 # -----------------------------------------------------------------------------

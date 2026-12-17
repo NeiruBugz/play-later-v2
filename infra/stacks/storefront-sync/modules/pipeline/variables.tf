@@ -32,3 +32,9 @@ variable "max_receive_count" {
     error_message = "max_receive_count must be a positive integer."
   }
 }
+
+variable "permissions_boundary_arn" {
+  description = "Permissions boundary for the function roles (savepoint-ci-prod-workload-boundary, owned by shared/)"
+  type        = string
+  nullable    = false
+}

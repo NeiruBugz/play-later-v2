@@ -23,3 +23,9 @@ variable "github_repository" {
   default     = "NeiruBugz/play-later-v2"
   nullable    = false
 }
+
+variable "state_bucket_name" {
+  description = "Terraform state bucket the CI roles may read and write; null means the bootstrap default savepoint-tfstate-<account-id>"
+  type        = string
+  default     = null
+}

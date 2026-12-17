@@ -57,8 +57,9 @@ data "aws_iam_policy_document" "function" {
 resource "aws_iam_role" "function" {
   for_each = local.functions
 
-  name               = "${local.name_prefix}-${each.key}"
-  assume_role_policy = data.aws_iam_policy_document.lambda_trust.json
+  name                 = "${local.name_prefix}-${each.key}"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_trust.json
+  permissions_boundary = var.permissions_boundary_arn
 
   tags = merge(var.required_tags, {
     Name = "${local.name_prefix}-${each.key}"
