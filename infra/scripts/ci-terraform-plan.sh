@@ -2,8 +2,8 @@
 # CI plan for one storefront-sync root, shared by the PR plan job and the apply job.
 #
 # Usage: ci-terraform-plan.sh <root-dir> <lock:true|false>
-# Env:   STATE_REGION (state bucket region), TF_STATE_BUCKET (optional; defaults to the
-#        bootstrap's savepoint-tfstate-<account-id>), RUNNER_TEMP, GITHUB_OUTPUT, TF_VAR_*
+# Env:   TF_STATE_BUCKET (optional; defaults to the bootstrap's savepoint-tfstate-<account-id>),
+#        RUNNER_TEMP, GITHUB_OUTPUT, TF_VAR_*. The state bucket region is in each root's backend block.
 # Writes <root-dir>/ci.tfplan, $RUNNER_TEMP/plan-summary.md and `has_changes` to GITHUB_OUTPUT.
 #
 # The repo is public, so Actions logs are public: the full plan text never goes
@@ -23,8 +23,7 @@ account_id="$(aws sts get-caller-identity --query Account --output text)"
 state_bucket="${TF_STATE_BUCKET:-savepoint-tfstate-${account_id}}"
 
 if ! terraform init -input=false -no-color -lockfile=readonly \
-  -backend-config="bucket=${state_bucket}" \
-  -backend-config="region=${STATE_REGION}" >"$RUNNER_TEMP/init.log" 2>&1; then
+  -backend-config="bucket=${state_bucket}" >"$RUNNER_TEMP/init.log" 2>&1; then
   print_errors "$RUNNER_TEMP/init.log"
   exit 1
 fi

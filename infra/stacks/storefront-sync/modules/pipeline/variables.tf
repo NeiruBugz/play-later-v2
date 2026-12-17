@@ -1,3 +1,9 @@
+variable "region" {
+  description = "AWS region for every regional resource of the stack; changing it replaces the stack in the new region (IAM roles are global and stay)"
+  type        = string
+  nullable    = false
+}
+
 variable "project" {
   description = "Project name used as the resource name prefix and the SSM path root"
   type        = string

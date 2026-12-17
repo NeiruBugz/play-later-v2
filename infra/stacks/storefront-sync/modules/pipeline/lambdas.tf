@@ -7,6 +7,7 @@ data "archive_file" "stub" {
 resource "aws_cloudwatch_log_group" "function" {
   for_each = local.functions
 
+  region            = var.region
   name              = "/aws/lambda/${local.name_prefix}-${each.key}"
   retention_in_days = local.log_retention_days
 
@@ -18,6 +19,7 @@ resource "aws_cloudwatch_log_group" "function" {
 resource "aws_lambda_function" "function" {
   for_each = local.functions
 
+  region        = var.region
   function_name = "${local.name_prefix}-${each.key}"
   role          = aws_iam_role.function[each.key].arn
   runtime       = "nodejs22.x"
@@ -64,6 +66,7 @@ resource "aws_lambda_function" "function" {
 resource "aws_lambda_event_source_mapping" "function" {
   for_each = local.functions
 
+  region                  = var.region
   event_source_arn        = module.queue[each.key].queue_arn
   function_name           = aws_lambda_function.function[each.key].arn
   batch_size              = 1

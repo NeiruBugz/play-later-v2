@@ -1,6 +1,8 @@
 data "aws_caller_identity" "current" {}
 
-data "aws_region" "current" {}
+data "aws_region" "current" {
+  region = var.aws_region
+}
 
 locals {
   year_review_sweep_name = "${local.project}-${local.environment}-year-review-sweep"
@@ -19,6 +21,7 @@ module "year_review_sweep_schedule_dlq" {
   source  = "terraform-aws-modules/sqs/aws"
   version = "5.2.2"
 
+  region                    = var.aws_region
   name                      = "${local.project}-${local.environment}-storefront-year-review-sweep-schedule-dlq"
   message_retention_seconds = local.year_review_sweep_dlq_retention_seconds
   sqs_managed_sse_enabled   = true
@@ -30,6 +33,7 @@ module "year_review_sweep_schedule_dlq" {
 
 resource "aws_scheduler_schedule" "year_review_sweep" {
   #checkov:skip=CKV_AWS_297: the payload is the static string {"v":1,"kind":"sweep"} with no sensitive data; the AWS owned key avoids a $1/month CMK
+  region      = var.aws_region
   name        = local.year_review_sweep_name
   description = "Yearly sweep that closes every year-in-review recap (spec 033); sends one sweep message to the close queue on Jan 1-3 at 14:00 UTC"
 
