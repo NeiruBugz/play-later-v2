@@ -90,6 +90,7 @@ jobs:
         root:
           - infra/stacks/storefront-sync/shared
           - infra/stacks/storefront-sync/prod
+          - infra/envs/dev
     env:
       STATE_REGION: ${{ vars.AWS_REGION }}
       TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}

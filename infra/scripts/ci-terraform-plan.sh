@@ -56,8 +56,10 @@ echo "has_changes=$has_changes" >>"$GITHUB_OUTPUT"
     echo "| --- | --- |"
     terraform show -json ci.tfplan | jq -r '
       .resource_changes[]?
-      | select(.change.actions != ["no-op"] and .change.actions != ["read"])
-      | "| `\(.change.actions | join(" → "))` | `\(.address)` |"'
+      | ((.change.actions | map(select(. != "no-op" and . != "read")))
+          + (if .change.importing then ["import"] else [] end)) as $actions
+      | select($actions != [])
+      | "| `\($actions | join(" → "))` | `\(.address)` |"'
   fi
 } >"$RUNNER_TEMP/plan-summary.md"
 
