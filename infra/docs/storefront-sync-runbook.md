@@ -828,18 +828,18 @@ AWS provider 6 stores each resource's region in state. Changing only the provide
 
 Sync is unavailable from the apply until step 6. The steps take about 15 minutes when run in one sitting. Anything left in the old queues and DLQs is lost, and so are the old logs. Do not move during the year-review sweep window (Jan 1 to 3).
 
-Run from the repository root with an admin profile. Agents do not run these steps.
+Run from the repository root with an admin profile, in bash or zsh (lists are arrays, because zsh does not split `$VAR` on spaces). Agents do not run these steps.
 
 ```bash
 export OLD_REGION=eu-central-1 NEW_REGION=us-east-1 GH_REPO=NeiruBugz/play-later-v2
 SSM_PREFIX=/savepoint/prod/storefront-sync
 STAGING_PREFIX=/savepoint/tmp/storefront-sync
-SECRETS="POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY"
+SECRETS=(POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY)
 VERCEL_TEAM_SLUG=$(gh variable get VERCEL_TEAM_SLUG --repo "$GH_REPO")
 VERCEL_PROJECT_NAME=$(gh variable get VERCEL_PROJECT_NAME --repo "$GH_REPO")
-QUEUES="gather gather-dlq enrich enrich-dlq achievements achievements-dlq year-review-close year-review-close-dlq year-review-sweep-schedule-dlq"
+QUEUES=(gather gather-dlq enrich enrich-dlq achievements achievements-dlq year-review-close year-review-close-dlq year-review-sweep-schedule-dlq)
 queue_depths() {
-  for q in $QUEUES; do
+  for q in "${QUEUES[@]}"; do
     url=$(aws sqs get-queue-url --region "$1" --queue-name "savepoint-prod-storefront-$q" --query QueueUrl --output text) || continue
     printf '%s ' "$q"
     aws sqs get-queue-attributes --region "$1" --queue-url "$url" \
@@ -861,10 +861,11 @@ queue_depths() {
 The apply deletes the old SSM parameters. Copy their values first, to a staging path outside the stack (encrypted, never on disk):
 
 ```bash
-for name in $SECRETS; do
-  aws ssm put-parameter --region "$NEW_REGION" --name "$STAGING_PREFIX/$name" --type SecureString --overwrite \
-    --value "$(aws ssm get-parameter --region "$OLD_REGION" --name "$SSM_PREFIX/$name" --with-decryption --query Parameter.Value --output text)" >/dev/null
+for name in "${SECRETS[@]}"; do
+  value=$(aws ssm get-parameter --region "$OLD_REGION" --name "$SSM_PREFIX/$name" --with-decryption --query Parameter.Value --output text) || { echo "read failed: $name"; break; }
+  aws ssm put-parameter --region "$NEW_REGION" --name "$STAGING_PREFIX/$name" --type SecureString --overwrite --value "$value" >/dev/null
 done
+unset value
 aws ssm get-parameters-by-path --region "$NEW_REGION" --path "$STAGING_PREFIX" --query 'length(Parameters)'
 ```
 
@@ -889,19 +890,21 @@ The same push also runs `Deploy to Production`. Its `deploy-lambdas` job still t
 ### Step 4: restore the secrets
 
 ```bash
-for name in $SECRETS; do
-  aws ssm put-parameter --region "$NEW_REGION" --name "$SSM_PREFIX/$name" --type SecureString --overwrite \
-    --value "$(aws ssm get-parameter --region "$NEW_REGION" --name "$STAGING_PREFIX/$name" --with-decryption --query Parameter.Value --output text)" >/dev/null
+for name in "${SECRETS[@]}"; do
+  value=$(aws ssm get-parameter --region "$NEW_REGION" --name "$STAGING_PREFIX/$name" --with-decryption --query Parameter.Value --output text) || { echo "read failed: $name"; break; }
+  aws ssm put-parameter --region "$NEW_REGION" --name "$SSM_PREFIX/$name" --type SecureString --overwrite --value "$value" >/dev/null
 done
-aws ssm get-parameters --region "$NEW_REGION" --with-decryption \
-  --names $(for name in $SECRETS; do printf '%s ' "$SSM_PREFIX/$name"; done) \
+unset value
+STACK_NAMES=(); STAGING_NAMES=()
+for name in "${SECRETS[@]}"; do STACK_NAMES+=("$SSM_PREFIX/$name"); STAGING_NAMES+=("$STAGING_PREFIX/$name"); done
+aws ssm get-parameters --region "$NEW_REGION" --with-decryption --names "${STACK_NAMES[@]}" \
   --query "Parameters[?Value=='placeholder-set-with-aws-ssm-put-parameter'].Name"
 ```
 
 Check: `[]` (no parameter still holds the placeholder). Then delete the staging copies:
 
 ```bash
-aws ssm delete-parameters --region "$NEW_REGION" --names $(for name in $SECRETS; do printf '%s ' "$STAGING_PREFIX/$name"; done)
+aws ssm delete-parameters --region "$NEW_REGION" --names "${STAGING_NAMES[@]}"
 ```
 
 ### Step 5: ship the Lambda code
