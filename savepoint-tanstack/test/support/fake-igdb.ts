@@ -28,8 +28,6 @@ export interface FakeIgdbRequest {
 }
 
 const STEAM_EXTERNAL_GAME_SOURCE_ID = 1;
-const STEAM_STORE_APP_URL =
-  /where external_games\.url = "https:\/\/store\.steampowered\.com\/app\/(\d+)"/;
 const DEFAULT_LIMIT = 10;
 
 interface SteamExternalGame {
@@ -57,14 +55,6 @@ export function createFakeIgdb() {
 
   function answerGames(query: string): unknown[] {
     const limit = limitOf(query);
-
-    const steamAppId = STEAM_STORE_APP_URL.exec(query)?.[1];
-    if (steamAppId !== undefined) {
-      const gameIds = steamExternalGames
-        .filter((row) => row.uid === steamAppId && row.gameId !== null)
-        .map((row) => row.gameId as number);
-      return gamesWithIds(gameIds).slice(0, limit);
-    }
 
     const ids = idsOf(query, "id");
     if (ids) return gamesWithIds(ids).slice(0, limit);

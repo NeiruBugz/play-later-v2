@@ -9,7 +9,6 @@ import { igdbFetch } from "./fetch";
 import { getGameByIgdbId } from "./get-game-by-id";
 import { getGameDetailsFromIgdb } from "./get-game-details-by-slug";
 import { getGamesReleaseInfoByIgdbIds } from "./get-games-release-info";
-import { matchSteamGameByAppId } from "./match-steam-game";
 import { matchSteamGamesByAppIds } from "./match-steam-games";
 import { queryIgdb } from "./query-igdb";
 import { searchGames } from "./search";
@@ -133,13 +132,6 @@ describe("the fake IGDB answering the app's endpoint functions", () => {
     const releaseInfo = await getGamesReleaseInfoByIgdbIds([hades.id, 1]);
 
     expect([...releaseInfo.keys()]).toEqual([hades.id]);
-  });
-
-  it("matches one Steam app id through the game's external_games url", async () => {
-    expect(await matchSteamGameByAppId("1145360")).toMatchObject({
-      id: hades.id,
-    });
-    expect(await matchSteamGameByAppId("999")).toBeNull();
   });
 
   it("matches many Steam app ids through /external_games, skipping ids with no game", async () => {

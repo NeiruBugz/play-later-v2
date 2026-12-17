@@ -1,7 +1,6 @@
 import { env } from "@env";
 
-import { setGameSteamAppIds } from "@/entities/game/api/set-game-steam-app-ids.server";
-import { upsertGamesFromIgdbBatch } from "@/entities/game/api/upsert-games-from-igdb-batch.server";
+import { bringSteamGamesIn } from "@/entities/game/api/bring-games-in.server";
 import { finalizeImportJobIfComplete } from "@/entities/import-job/api/finalize-import-job-if-complete.server";
 import { recordChunkDone } from "@/entities/import-job/api/record-chunk-done.server";
 import { calculateSmartStatus } from "@/entities/imported-game";
@@ -12,21 +11,20 @@ import {
   type ImportableRow,
 } from "@/entities/imported-game/api/find-importable-rows-in-chunk.server";
 import { findLookupCandidates } from "@/entities/imported-game/api/find-lookup-candidates.server";
-import { markImportedGameMatchedIfUnchangedInTx } from "@/entities/imported-game/api/mark-imported-game-matched.server";
-import { createWantLibraryItem } from "@/entities/library-item/api/add-game-to-library.server";
-import { setLibraryItemStatusInTx } from "@/entities/library-item/api/set-library-item-status.server";
-import { lockUserQueue } from "@/entities/library-item/api/up-next-queue.server";
-import { matchSteamGamesByAppIds } from "@/shared/api/igdb/match-steam-games";
+import {
+  addImportedGameToLibrary,
+  MATCHED_SINCE_READ,
+} from "@/entities/library-item/api/add-imported-game-to-library.server";
 import { igdbPacer } from "@/shared/api/igdb/pacer";
 import { createLogger } from "@/shared/lib";
 import { prisma } from "@/shared/lib/db.server";
+import { ConflictError } from "@/shared/lib/errors";
 import { isUniqueViolationOn } from "@/shared/lib/prisma";
 
 import type { EnrichMessage } from "../model/messages";
 
 const logger = createLogger({ service: "storefront-sync-enrich" });
 
-const STEAM_LIBRARY_PLATFORM = "PC (Microsoft Windows)";
 const USER_GAME_UNIQUE_FIELDS = ["userId", "gameId"];
 
 type LookupResult = { id: string; gameId: string | null };
@@ -103,40 +101,26 @@ async function addGameInOwnTransaction(
   row: ImportableRow
 ): Promise<void> {
   try {
-    await prisma.$transaction(async (tx) => {
-      await lockUserQueue(tx, userId);
-
-      const existing = await tx.libraryItem.findUnique({
-        where: { userId_gameId: { userId, gameId: row.gameId } },
-        select: { id: true },
-      });
-      if (existing) return;
-
-      const stillUnmatched = await markImportedGameMatchedIfUnchangedInTx(
-        tx,
-        row.id,
-        row.gameId
-      );
-      if (!stillUnmatched) {
-        logger.info(
-          { importedGameId: row.id },
-          "The row was matched since the sync read it; skipping it"
-        );
-        return;
-      }
-
-      const item = await createWantLibraryItem(tx, userId, row.gameId, {
-        platform: STEAM_LIBRARY_PLATFORM,
-      });
-      if (calculateSmartStatus(row) === "PLAYING") {
-        await setLibraryItemStatusInTx(tx, userId, item.id, "PLAYING");
-      }
+    await addImportedGameToLibrary({
+      userId,
+      importedGameId: row.id,
+      gameId: row.gameId,
+      status: calculateSmartStatus(row),
+      unlessMatchedSinceRead: true,
     });
   } catch (error) {
-    if (!isUniqueViolationOn(error, USER_GAME_UNIQUE_FIELDS)) throw error;
+    if (
+      !isUniqueViolationOn(error, USER_GAME_UNIQUE_FIELDS) &&
+      !(
+        error instanceof ConflictError &&
+        error.context?.code === MATCHED_SINCE_READ
+      )
+    ) {
+      throw error;
+    }
     logger.info(
       { importedGameId: row.id },
-      "Another writer added the game first; skipping it"
+      "Another writer added or matched the game first; skipping it"
     );
   }
 }
@@ -153,24 +137,13 @@ async function lookUpInIgdb(
     return rows.map((row) => ({ id: row.id, gameId: null }));
 
   await igdbPacer.waitForTurn();
-  const matches = await matchSteamGamesByAppIds(appIds);
-  const gameIdByIgdbId = await upsertGamesFromIgdbBatch([...matches.values()]);
-
-  const gameIdByAppId = new Map<string, string>();
-  for (const [appId, igdbGame] of matches) {
-    const gameId = gameIdByIgdbId.get(igdbGame.id);
-    if (gameId) gameIdByAppId.set(appId, gameId);
-  }
-  await setGameSteamAppIds(
-    [...gameIdByAppId].map(([appId, gameId]) => ({
-      gameId,
-      steamAppId: Number(appId),
-    }))
-  );
+  const gamesBySteamAppId = await bringSteamGamesIn(appIds);
 
   return rows.map((row) => ({
     id: row.id,
     gameId:
-      (row.storefrontGameId && gameIdByAppId.get(row.storefrontGameId)) || null,
+      (row.storefrontGameId &&
+        gamesBySteamAppId.get(row.storefrontGameId)?.id) ||
+      null,
   }));
 }

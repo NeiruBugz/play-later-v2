@@ -13,6 +13,7 @@ const logger = createLogger({ service: "ensure-game-enrichment" });
 const TIMES_REFRESH_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 const TIMES_BATCH_SIZE = 10;
 const COVER_TINT_CONCURRENCY = 4;
+const ENRICHMENT_CAP_MS = 1_500;
 
 export type EnrichableGame = Pick<
   Game,
@@ -175,9 +176,26 @@ export async function ensureGamesEnrichment(
   return enrichments;
 }
 
+/**
+ * Enrich one game a person is waiting on. Resolves with whatever the game has
+ * once enrichment finishes or `ENRICHMENT_CAP_MS` passes, whichever is first;
+ * a slow or failed enrichment is retried the next time the game is shown.
+ */
 export async function ensureGameEnrichment(
   game: EnrichableGame
 ): Promise<GameEnrichment> {
-  const enrichments = await ensureGamesEnrichment([game]);
-  return enrichments.get(game.id) ?? game;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const capReached = new Promise<GameEnrichment>((resolve) => {
+    timer = setTimeout(() => resolve(game), ENRICHMENT_CAP_MS);
+  });
+  try {
+    return await Promise.race([
+      ensureGamesEnrichment([game]).then(
+        (enrichments) => enrichments.get(game.id) ?? game
+      ),
+      capReached,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
