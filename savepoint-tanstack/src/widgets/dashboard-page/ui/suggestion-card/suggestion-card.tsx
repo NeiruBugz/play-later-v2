@@ -45,69 +45,74 @@ export function SuggestionCard({ suggestion }: SuggestionCardProps) {
   if (status !== "WANT" || upNext.isQueued) return null;
 
   return (
-    <li className="flex items-start gap-3 rounded-xl border bg-card p-3 shadow-md">
-      <Link
-        to="/games/$slug"
-        params={{ slug: game.slug }}
-        aria-hidden="true"
-        tabIndex={-1}
-      >
-        <GameCover src={game.coverImage} name={game.title} size="xs" />
-      </Link>
-      <div className="min-w-0 flex-1">
+    <li className="@container min-w-0 rounded-xl border bg-card p-3 shadow-md">
+      <div className="flex flex-col gap-2 @3xs:flex-row @3xs:items-start @3xs:gap-3">
         <Link
           to="/games/$slug"
           params={{ slug: game.slug }}
-          className="-my-3.5 line-clamp-2 py-3.5 text-sm leading-tight font-medium hover:underline md:my-0 md:py-0"
+          aria-hidden="true"
+          tabIndex={-1}
+          className="self-start"
         >
-          {game.title}
+          <GameCover src={game.coverImage} name={game.title} size="xs" />
         </Link>
-        <p
-          title={[subject, phrase].filter(Boolean).join(" ")}
-          className="mt-0.5 flex gap-1 text-xs text-muted-foreground"
-        >
-          {subject ? (
-            <>
-              <span className="min-w-0 truncate">{subject}</span>{" "}
-            </>
-          ) : null}
-          <span className={subject ? "shrink-0" : "truncate"}>{phrase}</span>
-        </p>
-        {length ? (
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {length}
+        <div className="min-w-0 flex-1">
+          <Link
+            to="/games/$slug"
+            params={{ slug: game.slug }}
+            className="-my-3.5 line-clamp-2 py-3.5 text-sm leading-tight font-medium hover:underline md:my-0 md:py-0"
+          >
+            {game.title}
+          </Link>
+          <p
+            title={[subject, phrase].filter(Boolean).join(" ")}
+            className="mt-0.5 flex gap-1 text-xs text-muted-foreground"
+          >
+            {subject ? (
+              <>
+                <span className="min-w-0 truncate">{subject}</span>{" "}
+              </>
+            ) : null}
+            <span className={subject ? "shrink-0" : "break-words"}>
+              {phrase}
+            </span>
           </p>
-        ) : null}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            disabled={isPending}
-            aria-label={`Start playing ${game.title}`}
-            onClick={() => void setStatus("PLAYING")}
-          >
-            Start playing
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isPending}
-            aria-label={`Put in Up Next: ${game.title}`}
-            onClick={() => void upNext.put()}
-          >
-            Put in Up Next
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isPending}
-            aria-label={`Not now: ${game.title}`}
-            onClick={() => void hideSuggestion.hide(libraryItemId)}
-          >
-            Not now
-          </Button>
+          {length ? (
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {length}
+            </p>
+          ) : null}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={isPending}
+              aria-label={`Start playing ${game.title}`}
+              onClick={() => void setStatus("PLAYING")}
+            >
+              Start playing
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isPending}
+              aria-label={`Put in Up Next: ${game.title}`}
+              onClick={() => void upNext.put()}
+            >
+              Put in Up Next
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isPending}
+              aria-label={`Not now: ${game.title}`}
+              onClick={() => void hideSuggestion.hide(libraryItemId)}
+            >
+              Not now
+            </Button>
+          </div>
         </div>
       </div>
     </li>
