@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -22,6 +23,15 @@ vi.mock("@/features/manage-library-entry/api/set-status-fn", () => ({
 }));
 vi.mock("@/features/manage-library-entry/api/undo-status-fn", () => ({
   undoStatusFn: undoStatusFnMock,
+}));
+vi.mock("@/features/home-suggestions/api/get-home-suggestions-fn", () => ({
+  getHomeSuggestionsFn: vi.fn(),
+}));
+vi.mock("@/features/home-suggestions/api/hide-suggestion-fn", () => ({
+  hideSuggestionFn: vi.fn(),
+}));
+vi.mock("@/features/home-suggestions/api/unhide-suggestion-fn", () => ({
+  unhideSuggestionFn: vi.fn(),
 }));
 vi.mock("@/features/up-next/api/add-to-up-next-fn", () => ({
   addToUpNextFn: addToUpNextFnMock,
@@ -112,12 +122,14 @@ const elements = {
   queryUnknown: () => screen.queryByText(/unknown/i),
 };
 
+const queryClient = new QueryClient();
+
 function Tree({ suggestion }: { suggestion: HomeSuggestion | null }) {
   return (
-    <>
+    <QueryClientProvider client={queryClient}>
       <ul>{suggestion ? <SuggestionCard suggestion={suggestion} /> : null}</ul>
       <Toaster />
-    </>
+    </QueryClientProvider>
   );
 }
 

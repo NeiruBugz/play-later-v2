@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { useEveningMinutes } from "@/entities/session/model";
+import { useHideSuggestion } from "@/features/home-suggestions";
 import { useSetStatus } from "@/features/manage-library-entry/model/use-set-status";
 import { useUpNextMembership } from "@/features/up-next/model/use-up-next-membership";
 import { formatEvenings } from "@/shared/lib/evenings";
@@ -37,7 +38,9 @@ export function SuggestionCard({ suggestion }: SuggestionCardProps) {
     kind === "SHORT"
       ? null
       : formatEvenings(game.timeToCreditsSeconds, eveningMinutes);
-  const isPending = isStatusPending || upNext.isPending;
+  const hideSuggestion = useHideSuggestion();
+  const isPending =
+    isStatusPending || upNext.isPending || hideSuggestion.isPending;
 
   if (status !== "WANT" || upNext.isQueued) return null;
 
@@ -94,6 +97,16 @@ export function SuggestionCard({ suggestion }: SuggestionCardProps) {
             onClick={() => void upNext.put()}
           >
             Put in Up Next
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={isPending}
+            aria-label={`Not now: ${game.title}`}
+            onClick={() => void hideSuggestion.hide(libraryItemId)}
+          >
+            Not now
           </Button>
         </div>
       </div>

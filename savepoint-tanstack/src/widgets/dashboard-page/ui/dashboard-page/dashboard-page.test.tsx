@@ -79,6 +79,7 @@ vi.mock("@/features/up-next/api/remove-from-up-next-fn", () => ({
 }));
 vi.mock("@/features/home-suggestions", () => ({
   useHomeSuggestions: () => homeSuggestions.current,
+  useHideSuggestion: () => ({ hide: vi.fn(), isPending: false }),
 }));
 vi.mock("@/features/command-palette", () => ({
   openCommandPalette: vi.fn(),
