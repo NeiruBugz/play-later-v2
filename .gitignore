@@ -117,6 +117,7 @@ context/spec/028-continue-identity-stand-out/review/
 context/spec/029-release-days/review/
 
 # Design review screenshots (spec 033, kept locally)
+context/spec/032-suggestions-from-owned-backlog/review/
 context/spec/033-year-in-review/review/
 
 # Verification screenshots (/awos:verify evidence, kept locally)
