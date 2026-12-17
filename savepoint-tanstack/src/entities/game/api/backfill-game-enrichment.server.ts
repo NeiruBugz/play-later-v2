@@ -3,11 +3,20 @@ import { prisma } from "@/shared/lib/db.server";
 import { ensureGamesEnrichment } from "./ensure-game-enrichment.server";
 
 const REQUEST_SIZE = 10;
-const DEFAULT_DELAY_BETWEEN_REQUESTS_MS = 300;
+/**
+ * Each batch of 10 games can send two IGDB requests at once (times to beat and
+ * categories), and IGDB allows 4 requests per second, so batches start at least
+ * 600 ms apart: at most 2 requests per 600 ms.
+ */
+const DEFAULT_DELAY_BETWEEN_REQUESTS_MS = 600;
 
 export type EnrichmentCoverage = {
   totalGames: number;
   gamesWithCreditsTime: number;
+  /** Games whose genres and themes were asked of IGDB, including games IGDB filed under none. */
+  gamesWithCategoriesChecked: number;
+  /** Checked games with at least one genre or theme. */
+  gamesWithAnyCategory: number;
 };
 
 type BackfillOptions = { delayBetweenRequestsMs?: number };
@@ -17,11 +26,28 @@ function pause(milliseconds: number): Promise<void> {
 }
 
 async function countCoverage(): Promise<EnrichmentCoverage> {
-  const [totalGames, gamesWithCreditsTime] = await Promise.all([
+  const [
+    totalGames,
+    gamesWithCreditsTime,
+    gamesWithCategoriesChecked,
+    gamesWithAnyCategory,
+  ] = await Promise.all([
     prisma.game.count(),
     prisma.game.count({ where: { timeToCreditsSeconds: { not: null } } }),
+    prisma.game.count({ where: { categoriesFetchedAt: { not: null } } }),
+    prisma.game.count({
+      where: {
+        categoriesFetchedAt: { not: null },
+        OR: [{ genres: { some: {} } }, { themes: { some: {} } }],
+      },
+    }),
   ]);
-  return { totalGames, gamesWithCreditsTime };
+  return {
+    totalGames,
+    gamesWithCreditsTime,
+    gamesWithCategoriesChecked,
+    gamesWithAnyCategory,
+  };
 }
 
 export function countGamesWithCoverTint(): Promise<number> {
@@ -33,7 +59,11 @@ export async function backfillGameEnrichment({
 }: BackfillOptions = {}): Promise<EnrichmentCoverage> {
   const unenrichedGames = await prisma.game.findMany({
     where: {
-      OR: [{ timesToBeatFetchedAt: null }, { coverTintComputedAt: null }],
+      OR: [
+        { timesToBeatFetchedAt: null },
+        { coverTintComputedAt: null },
+        { categoriesFetchedAt: null },
+      ],
     },
     select: {
       id: true,
