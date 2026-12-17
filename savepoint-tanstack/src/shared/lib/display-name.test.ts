@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getDisplayName } from "./display-name";
+import { getDisplayName, getSafeName } from "./display-name";
 
 describe("getDisplayName", () => {
   describe("given a chosen name", () => {
@@ -39,5 +39,20 @@ describe("getDisplayName", () => {
         "nail"
       );
     });
+  });
+});
+
+describe("getSafeName", () => {
+  it("returns the trimmed name", () => {
+    expect(getSafeName("  Nail ")).toBe("Nail");
+  });
+
+  it.each([
+    ["an email-shaped name", "nail@example.com"],
+    ["a blank name", "   "],
+    ["a null name", null],
+    ["an undefined name", undefined],
+  ])("returns null for %s", (_case, name) => {
+    expect(getSafeName(name)).toBeNull();
   });
 });

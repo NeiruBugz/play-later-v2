@@ -21,6 +21,7 @@ export type FeedItem = {
   activityTimestamp: Date;
   userId: string;
   gameId: string;
+  /** Chosen display name; `null` when unset or when the stored name is email-shaped. */
   userName: string | null;
   userUsername: string | null;
   userImage: string | null;

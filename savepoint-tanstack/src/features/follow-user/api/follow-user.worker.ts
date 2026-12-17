@@ -6,6 +6,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from "@/shared/lib/errors";
+import { isProfileVisibleById } from "@/shared/lib/profile-visibility.server";
 
 /**
  * Worker for `followUserFn`.
@@ -18,7 +19,7 @@ import {
  *     We use `upsert` so client retry storms surface no error. Mirrors the
  *     Slice 10 `addGameToLibrary` idempotency precedent.
  *
- * Privacy invariant: target must exist AND be public. Missing target and
+ * Privacy invariant: target must exist AND be visible to the follower. Missing target and
  * non-public target collapse to the same `NotFoundError` to prevent profile
  * enumeration attacks.
  */
@@ -40,11 +41,7 @@ export async function followUserWorker(
     throw new ValidationError("You cannot follow yourself");
   }
 
-  const target = await prisma.user.findUnique({
-    where: { id: targetUserId },
-    select: { isPublicProfile: true },
-  });
-  if (!target || !target.isPublicProfile) {
+  if (!(await isProfileVisibleById(targetUserId, userId))) {
     throw new NotFoundError("User not found");
   }
 

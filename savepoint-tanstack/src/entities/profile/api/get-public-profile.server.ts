@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError } from "@/shared/lib/errors";
+import { isProfileVisible } from "@/shared/lib/profile-visibility.server";
 
 import type { Profile } from "../model/types";
 
@@ -37,8 +38,7 @@ export async function getPublicProfile(
     throw new NotFoundError("Profile not found", { username });
   }
 
-  const isOwner = viewerId !== undefined && viewerId === profile.id;
-  if (!profile.isPublicProfile && !isOwner) {
+  if (!isProfileVisible(profile, viewerId)) {
     throw new NotFoundError("Profile not found", { username });
   }
 

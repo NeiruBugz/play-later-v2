@@ -14,11 +14,11 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { getDisplayName } from "@/entities/profile/model";
 import { openCommandPalette } from "@/features/command-palette";
 import { ThemeToggle } from "@/features/toggle-theme";
 import { authClient } from "@/shared/api/auth-client";
 import { PRODUCT_NAME } from "@/shared/config/site";
+import { getDisplayName } from "@/shared/lib/display-name";
 import {
   readMigratingItem,
   writeMigratingItem,

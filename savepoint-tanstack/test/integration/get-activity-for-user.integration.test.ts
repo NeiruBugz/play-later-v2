@@ -292,6 +292,25 @@ describe("getActivityForUser — privacy gate", () => {
   });
 });
 
+describe("getActivityForUser — display name", () => {
+  it("returns a chosen name as the item's userName", async () => {
+    const result = await getActivityForUser("gafu-user-alice", undefined);
+
+    expect(result.items[0]!.userName).toBe("GAFU User alice");
+  });
+
+  it("returns null userName when the stored name is the user's email", async () => {
+    await db.prisma.user.update({
+      where: { id: "gafu-user-alice" },
+      data: { name: "alice@example.com" },
+    });
+
+    const result = await getActivityForUser("gafu-user-alice", undefined);
+
+    expect(result.items.map((item) => item.userName)).toEqual([null, null]);
+  });
+});
+
 // ---- Worker smoke test ---------------------------------------------------
 
 describe("getActivityForUserWorker", () => {

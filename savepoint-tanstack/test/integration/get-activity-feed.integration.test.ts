@@ -316,6 +316,22 @@ describe("getActivityFeedWorker", () => {
     });
   });
 
+  describe("given a followee whose stored name is their email", () => {
+    it("returns null userName so the email never reaches the client", async () => {
+      await db.prisma.user.update({
+        where: { id: "gaf-user-bob" },
+        data: { name: "bob@example.com" },
+      });
+
+      const result = await getActivityFeedWorker("gaf-user-alice", {});
+
+      expect(result.items.length).toBeGreaterThan(0);
+      expect(result.items.map((item) => item.userName)).toEqual(
+        result.items.map(() => null)
+      );
+    });
+  });
+
   // -------------------------------------------------------------------------
   // Return shape
   // -------------------------------------------------------------------------
