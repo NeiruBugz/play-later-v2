@@ -11,6 +11,12 @@ export function describeSuggestionReason(
         subject: null,
         phrase: `You rate ${reason.categoryName} games highly`,
       };
+    case "FOLLOWED":
+      return {
+        subject: reason.personName,
+        phrase:
+          reason.personStatus === "PLAYING" ? "is playing this" : "played this",
+      };
     default:
       return { subject: null, phrase: "" };
   }

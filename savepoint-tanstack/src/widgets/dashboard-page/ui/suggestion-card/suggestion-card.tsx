@@ -38,7 +38,11 @@ export function SuggestionCard({ suggestion }: SuggestionCardProps) {
           title={[subject, phrase].filter(Boolean).join(" ")}
           className="mt-0.5 flex gap-1 text-xs text-muted-foreground"
         >
-          {subject ? <span className="truncate">{subject}</span> : null}
+          {subject ? (
+            <>
+              <span className="min-w-0 truncate">{subject}</span>{" "}
+            </>
+          ) : null}
           <span className={subject ? "shrink-0" : "truncate"}>{phrase}</span>
         </p>
         {length ? (

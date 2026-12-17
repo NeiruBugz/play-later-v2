@@ -54,12 +54,26 @@ function tasteSuggestion(
   };
 }
 
+function followedSuggestion(
+  personName: string,
+  personStatus: "PLAYING" | "DONE"
+): HomeSuggestion {
+  return {
+    ...tasteSuggestion(),
+    kind: "FOLLOWED",
+    reason: { kind: "FOLLOWED", personName, personStatus },
+  };
+}
+
 const elements = {
+  getSentence: (text: string) => screen.getByTitle(text),
+  getSubject: (name: string) => screen.getByText(name),
+  getPhrase: (text: string) => screen.getByText(text),
+  getCard: () => screen.getByRole("listitem"),
   getGameLink: () => screen.getByRole("link", { name: "Hollow Knight" }),
   queryLinks: () => screen.queryAllByRole("link"),
   getReason: () => screen.getByText("You rate Horror games highly"),
   getLength: () => screen.getByText("About 3 evenings"),
-  getCard: () => screen.getByRole("listitem"),
   queryUnknown: () => screen.queryByText(/unknown/i),
 };
 
@@ -108,6 +122,42 @@ describe("SuggestionCard", () => {
 
     it("does not say the length is unknown", () => {
       expect(elements.queryUnknown()).toBeNull();
+    });
+  });
+
+  describe("given a followed person who is playing the game", () => {
+    beforeEach(() => {
+      renderCard(followedSuggestion("Alex", "PLAYING"));
+    });
+
+    it("reads as one sentence with a space after the name", () => {
+      expect(elements.getSentence("Alex is playing this").textContent).toBe(
+        "Alex is playing this"
+      );
+    });
+
+    it("lets a long name shrink without cutting the phrase", () => {
+      expect(elements.getSubject("Alex")).toHaveClass("min-w-0", "truncate");
+      expect(elements.getPhrase("is playing this")).toHaveClass("shrink-0");
+    });
+  });
+
+  describe("given a followed person who finished the game", () => {
+    beforeEach(() => {
+      renderCard(followedSuggestion("Alex", "DONE"));
+    });
+
+    it("says they played it", () => {
+      expect(elements.getSentence("Alex played this").textContent).toBe(
+        "Alex played this"
+      );
+    });
+
+    it("tells nothing about how it went", () => {
+      const card = elements.getCard();
+      expect(card).not.toHaveTextContent("rating");
+      expect(card).not.toHaveTextContent("finished");
+      expect(card).not.toHaveTextContent("let go");
     });
   });
 });
