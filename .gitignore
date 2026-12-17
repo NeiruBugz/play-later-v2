@@ -75,6 +75,7 @@ terraform.tfvars
 *.tfvars
 *.auto.tfvars
 !infra/envs/dev/production.auto.tfvars
+!infra/stacks/storefront-sync/*/production.auto.tfvars
 override.tf
 override.tf.json
 *_override.tf

@@ -1,6 +1,8 @@
 module "pipeline" {
   source = "../modules/pipeline"
 
+  region = var.aws_region
+
   project           = local.project
   environment       = local.environment
   required_tags     = local.required_tags

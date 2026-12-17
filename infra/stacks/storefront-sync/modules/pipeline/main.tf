@@ -1,7 +1,10 @@
-data "aws_region" "current" {}
+data "aws_region" "current" {
+  region = var.region
+}
 
 data "aws_kms_alias" "ssm" {
-  name = "alias/aws/ssm"
+  region = var.region
+  name   = "alias/aws/ssm"
 }
 
 locals {
@@ -61,6 +64,7 @@ module "queue" {
 
   for_each = local.functions
 
+  region                     = var.region
   name                       = "${local.name_prefix}-${each.key}"
   visibility_timeout_seconds = each.value.timeout_seconds * local.visibility_timeout_multiplier
   message_retention_seconds  = local.queue_retention_seconds
