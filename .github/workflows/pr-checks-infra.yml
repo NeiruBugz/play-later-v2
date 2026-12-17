@@ -92,9 +92,7 @@ jobs:
           - infra/stacks/storefront-sync/prod
           - infra/envs/dev
     env:
-      STATE_REGION: ${{ vars.AWS_REGION }}
       TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
-      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
       TF_VAR_vercel_team_slug: ${{ vars.VERCEL_TEAM_SLUG }}
       TF_VAR_vercel_project_name: ${{ vars.VERCEL_PROJECT_NAME }}
     steps:
