@@ -1,5 +1,6 @@
 resource "aws_cognito_user_pool" "this" {
-  name = "${var.name_prefix}-${var.environment}"
+  name                = "${var.name_prefix}-${var.environment}"
+  deletion_protection = "ACTIVE"
 
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
@@ -25,7 +26,7 @@ resource "aws_cognito_user_pool" "this" {
 }
 
 locals {
-  enable_google       = length(var.google_client_id) > 0 && length(var.google_client_secret) > 0
+  enable_google       = length(var.google_client_id) > 0
   enable_cognito_auth = var.enable_cognito_native
 }
 
@@ -35,15 +36,30 @@ resource "aws_cognito_identity_provider" "google" {
   provider_name = "Google"
   provider_type = "Google"
 
+  # Cognito fills in Google's endpoints and the username mapping itself;
+  # declaring them keeps plans empty.
   provider_details = {
-    client_id        = var.google_client_id
-    client_secret    = var.google_client_secret
-    authorize_scopes = "openid email profile"
+    client_id                     = var.google_client_id
+    client_secret                 = var.google_client_secret
+    authorize_scopes              = "openid email profile"
+    attributes_url                = "https://people.googleapis.com/v1/people/me?personFields="
+    attributes_url_add_attributes = "true"
+    authorize_url                 = "https://accounts.google.com/o/oauth2/v2/auth"
+    oidc_issuer                   = "https://accounts.google.com"
+    token_request_method          = "POST"
+    token_url                     = "https://www.googleapis.com/oauth2/v4/token"
   }
 
   attribute_mapping = {
-    email = "email"
-    name  = "name"
+    email    = "email"
+    name     = "name"
+    username = "sub"
+  }
+
+  # The secret is only sent when the provider is created. Rotate it in the
+  # Cognito console; plans and CI never need it.
+  lifecycle {
+    ignore_changes = [provider_details["client_secret"]]
   }
 }
 
@@ -73,6 +89,12 @@ resource "aws_cognito_user_pool_client" "web" {
     access_token  = "minutes"
     id_token      = "minutes"
     refresh_token = "days"
+  }
+
+  # Cognito never reports generate_secret, so an imported client reads it as
+  # null; without this the plan replaces the client and its ID and secret.
+  lifecycle {
+    ignore_changes = [generate_secret]
   }
 }
 

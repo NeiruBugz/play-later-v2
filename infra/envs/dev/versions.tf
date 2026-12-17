@@ -6,5 +6,11 @@ terraform {
       version = "= 6.75.0"
     }
   }
+
+  backend "s3" {
+    key          = "envs/dev/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 

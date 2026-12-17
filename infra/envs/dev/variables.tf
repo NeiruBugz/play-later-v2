@@ -32,8 +32,12 @@ variable "enable_cognito_native" {
 
 variable "google_client_id" {
   type        = string
-  description = "Google OAuth client ID for Cognito federation"
-  default     = ""
+  description = "Google OAuth client ID for Cognito federation; production signs in only through Google"
+
+  validation {
+    condition     = length(var.google_client_id) > 0
+    error_message = "google_client_id is required: without it the plan removes the Google identity provider and nobody can sign in."
+  }
 }
 
 variable "google_client_secret" {
@@ -58,6 +62,12 @@ variable "s3_ecs_task_role_name" {
   type        = string
   description = "Optional ECS task role name to attach S3 access policy"
   default     = ""
+}
+
+variable "extra_callback_urls" {
+  type        = list(string)
+  description = "Full callback URLs registered as-is, for paths other than /api/auth/callback/cognito"
+  default     = []
 }
 
 variable "additional_callback_urls" {

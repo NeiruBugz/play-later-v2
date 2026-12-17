@@ -14,7 +14,8 @@ module "cognito" {
 
   callback_urls = concat(
     ["${var.app_url}/api/auth/callback/cognito"],
-    [for url in var.additional_callback_urls : "${url}/api/auth/callback/cognito"]
+    [for url in var.additional_callback_urls : "${url}/api/auth/callback/cognito"],
+    var.extra_callback_urls,
   )
 
   logout_urls = concat(
