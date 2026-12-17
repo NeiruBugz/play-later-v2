@@ -10,7 +10,11 @@ import { describeSuggestionReason } from "./suggestion-card.utility";
 export function SuggestionCard({ suggestion }: SuggestionCardProps) {
   const eveningMinutes = useEveningMinutes();
   const { game, kind, reason } = suggestion;
-  const { subject, phrase } = describeSuggestionReason(reason);
+  const { subject, phrase } = describeSuggestionReason(
+    reason,
+    game.timeToCreditsSeconds,
+    eveningMinutes
+  );
   const length =
     kind === "SHORT"
       ? null

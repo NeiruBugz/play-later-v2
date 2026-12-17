@@ -1,9 +1,12 @@
 import type { HomeSuggestion } from "@/entities/suggestion";
+import { formatEvenings } from "@/shared/lib/evenings";
 
 import type { SuggestionReasonText } from "./suggestion-card.type";
 
 export function describeSuggestionReason(
-  reason: HomeSuggestion["reason"]
+  reason: HomeSuggestion["reason"],
+  timeToCreditsSeconds: number | null,
+  eveningMinutes: number
 ): SuggestionReasonText {
   switch (reason.kind) {
     case "TASTE":
@@ -17,7 +20,14 @@ export function describeSuggestionReason(
         phrase:
           reason.personStatus === "PLAYING" ? "is playing this" : "played this",
       };
-    default:
-      return { subject: null, phrase: "" };
+    case "SHORT": {
+      const evenings = formatEvenings(timeToCreditsSeconds, eveningMinutes);
+      return {
+        subject: null,
+        phrase: evenings
+          ? `A short one: ${evenings.toLowerCase()}`
+          : "A short one",
+      };
+    }
   }
 }
