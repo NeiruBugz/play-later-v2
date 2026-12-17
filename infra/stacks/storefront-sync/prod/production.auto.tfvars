@@ -4,4 +4,4 @@ aws_account_id = "957991210274"
 # Next to the database (Neon). Changing it replaces the queues, Lambdas, SSM
 # parameters and schedule in the new region: runbook, "Move the stack to
 # another AWS region".
-aws_region = "eu-central-1"
+aws_region = "us-east-1"
