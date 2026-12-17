@@ -1,7 +1,8 @@
 import { prisma } from "@/shared/lib/db.server";
-import { parseTimeZone } from "@/shared/lib/time-zone";
+import { DEFAULT_TIME_ZONE } from "@/shared/lib/time-zone";
 
 import { resolveYearReviewAvailability } from "../model/availability";
+import { resolveRecapTimeZone } from "../model/recap-time-zone";
 
 export const SWEEP_PAGE_SIZE = 200;
 
@@ -46,7 +47,9 @@ export async function listUsersToClose({
         resolveYearReviewAvailability({
           year,
           now,
-          timeZone: parseTimeZone(user.timeZone),
+          timeZone:
+            resolveRecapTimeZone({ storedTimeZone: user.timeZone }) ??
+            DEFAULT_TIME_ZONE,
           accountCreatedAt: user.createdAt,
         }) === "CLOSED"
     )

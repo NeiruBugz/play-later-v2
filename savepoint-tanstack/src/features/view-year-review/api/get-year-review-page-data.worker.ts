@@ -65,7 +65,7 @@ async function resolveContent({
     const closed = await closeYearReview({
       userId,
       year,
-      fallbackTimeZone: timeZone,
+      requestTimeZone: timeZone,
       source: "READ",
       now,
     });

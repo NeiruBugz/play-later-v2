@@ -243,7 +243,7 @@ All additive. New tables FK only to `user` (`onDelete: Cascade`). Nothing refere
   4. Compare-and-set: insert the row if missing, then update with `WHERE status='OPEN'`.
   5. Drop a game-of-the-year key that is not in the content.
 
-  If two closes race, the loser re-reads the winner's content. The tz used is `user.timeZone`, else the cookie, else UTC.
+  If two closes race, the loser re-reads the winner's content. ~~The tz used is `user.timeZone`, else the cookie, else UTC.~~ The tz used is the request's device zone (cookie), else `user.timeZone`, else UTC, the same order every other recap surface uses (`resolveRecapTimeZone`).
 - **Trigger: scheduled sweep** (owner decision; it amends ADR-008's no-scheduler stance, so it gets a new ADR):
   - **Schedule.** An EventBridge Scheduler schedule, `cron(0 14 1-3 1 ? *)` in UTC. Jan 1 14:00 UTC is after midnight in every time zone, including UTC−12. The Jan 2 and Jan 3 runs are catch-ups, and they're cheap because the sweep is idempotent.
     - It targets a new SQS queue `year-review-close-q` (with a DLQ), sending a static message `{ v:1, kind:"sweep" }`.

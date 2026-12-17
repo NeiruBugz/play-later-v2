@@ -3,6 +3,7 @@ import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { DEFAULT_TIME_ZONE } from "@/shared/lib/time-zone";
 
 import { buildYearReview } from "../model/build-year-review";
+import { resolveRecapTimeZone } from "../model/recap-time-zone";
 import { closeYearReview } from "./close-year-review.server";
 import { getYearReview, type YearReviewViewer } from "./get-year-review.server";
 import { loadYearFacts } from "./load-year-facts.server";
@@ -32,7 +33,11 @@ async function resolveOwnedYear({
   timeZone,
   now,
 }: GameOfTheYearInput): Promise<OwnedYear> {
-  const zone = timeZone ?? (await findStoredTimeZone(viewerId));
+  const zone =
+    resolveRecapTimeZone({
+      requestTimeZone: timeZone,
+      storedTimeZone: await findStoredTimeZone(viewerId),
+    }) ?? DEFAULT_TIME_ZONE;
   const review = await getYearReview({
     viewerId,
     handle,
@@ -60,12 +65,12 @@ async function resolveOwnedYear({
   };
 }
 
-async function findStoredTimeZone(userId: string): Promise<string> {
+async function findStoredTimeZone(userId: string): Promise<string | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { timeZone: true },
   });
-  return user?.timeZone ?? DEFAULT_TIME_ZONE;
+  return user?.timeZone ?? null;
 }
 
 async function findGameKeyCandidates(
@@ -77,7 +82,7 @@ async function findGameKeyCandidates(
     const closed = await closeYearReview({
       userId: viewer.id,
       year,
-      fallbackTimeZone: timeZone,
+      requestTimeZone: timeZone,
       source: "READ",
       now,
     });

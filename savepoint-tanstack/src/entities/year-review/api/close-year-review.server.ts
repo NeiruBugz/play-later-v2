@@ -1,12 +1,13 @@
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError, NotFoundError } from "@/shared/lib/errors";
-import { DEFAULT_TIME_ZONE, isValidTimeZone } from "@/shared/lib/time-zone";
+import { DEFAULT_TIME_ZONE } from "@/shared/lib/time-zone";
 
 import {
   Prisma,
   type YearReviewCloseSource,
 } from "../../../../shared/lib/prisma/client.ts";
 import { buildYearReview } from "../model/build-year-review";
+import { resolveRecapTimeZone } from "../model/recap-time-zone";
 import {
   yearReviewContentSchema,
   type YearReviewContent,
@@ -20,7 +21,7 @@ import {
 type CloseYearReviewInput = {
   userId: string;
   year: number;
-  fallbackTimeZone?: string | null;
+  requestTimeZone?: string | null;
   source: YearReviewCloseSource;
   now?: Date;
 };
@@ -31,7 +32,7 @@ const SNAPSHOT_TIMEOUT_MS = 20_000;
 export async function closeYearReview({
   userId,
   year,
-  fallbackTimeZone,
+  requestTimeZone,
   source,
   now = new Date(),
 }: CloseYearReviewInput): Promise<ClosedYearReview> {
@@ -48,7 +49,11 @@ export async function closeYearReview({
     throw new NotFoundError("Year in review not found");
   }
 
-  const timeZone = pickTimeZone(user.timeZone, fallbackTimeZone);
+  const timeZone =
+    resolveRecapTimeZone({
+      requestTimeZone,
+      storedTimeZone: user.timeZone,
+    }) ?? DEFAULT_TIME_ZONE;
   const yearEnd = await findLocalYearEnd(year, timeZone);
   if (now < yearEnd) {
     throw new ConflictError("This year in review is not over yet", {
@@ -93,18 +98,6 @@ export async function closeYearReview({
     throw new ConflictError("Year in review could not be closed", { year });
   }
   return winnersSnapshot;
-}
-
-function pickTimeZone(
-  userTimeZone: string | null,
-  fallbackTimeZone: string | null | undefined
-): string {
-  return (
-    [userTimeZone, fallbackTimeZone].find(
-      (candidate): candidate is string =>
-        typeof candidate === "string" && isValidTimeZone(candidate)
-    ) ?? DEFAULT_TIME_ZONE
-  );
 }
 
 async function findLocalYearEnd(year: number, timeZone: string): Promise<Date> {

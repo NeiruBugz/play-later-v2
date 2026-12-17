@@ -327,7 +327,7 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     - Build and Zod-parse the content.
     - Compare-and-set: `createMany({ skipDuplicates })`, then `updateMany` `WHERE status='OPEN'`; the loser re-reads the winner.
     - Drop a dangling `gotyKey`.
-    - The tz is `user.timeZone`, else the cookie, else UTC.
+    - ~~The tz is `user.timeZone`, else the cookie, else UTC.~~ The tz is the request's device zone (cookie), else `user.timeZone`, else UTC (`resolveRecapTimeZone`).
     - Imports only Prisma and `@env`: no `@tanstack/*`, `getRequest` or auth, so the Lambda in slice 8 can bundle it.
     - Integration tests with a pinned `now`:
       - two concurrent closes give one winner and identical content;

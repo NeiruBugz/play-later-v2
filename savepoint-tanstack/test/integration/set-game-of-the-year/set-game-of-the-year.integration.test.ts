@@ -340,3 +340,26 @@ describe("setGameOfTheYearWorker: after the year closed", () => {
     expect((await storedRow(user.id))?.gotyKey).toBe(keyA);
   });
 });
+
+describe("setGameOfTheYearWorker: device and stored time zones disagree at the new year", () => {
+  it("closes the year in the device time zone the request says it is over in", async () => {
+    const kiritimati = "Pacific/Kiritimati";
+    const newYearInKiritimatiOnly = new Date("2026-12-31T10:30:00.000Z");
+    const { user, handle, keyA } = await seedOwner({
+      timeZone: "America/Los_Angeles",
+    });
+
+    const result = await setGameOfTheYearWorker(
+      user.id,
+      { handle, year: YEAR, gameKey: keyA },
+      { timeZone: kiritimati, now: newYearInKiritimatiOnly }
+    );
+
+    expect(result).toEqual({ gotyKey: keyA });
+    expect(await storedRow(user.id)).toMatchObject({
+      status: "CLOSED",
+      timeZone: kiritimati,
+      gotyKey: keyA,
+    });
+  });
+});

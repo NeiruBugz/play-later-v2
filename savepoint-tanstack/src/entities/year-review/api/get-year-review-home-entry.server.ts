@@ -2,8 +2,8 @@ import { prisma } from "@/shared/lib/db.server";
 
 import { resolveYearReviewAvailability } from "../model/availability";
 import { buildYearReview } from "../model/build-year-review";
-import { localYearOf } from "../model/local-day";
 import { recapHandle } from "../model/recap-handle";
+import { resolveRecapNow } from "../model/recap-time-zone";
 import type { YearReviewHomeEntry } from "../model/year-review-entry.type";
 import { loadYearFacts } from "./load-year-facts.server";
 
@@ -28,12 +28,18 @@ export async function getYearReviewHomeEntry({
       generatedHandle: true,
     },
   });
-  const zone = timeZone ?? user?.timeZone;
-  if (!user || !zone) {
+  const recapNow = user
+    ? resolveRecapNow({
+        requestTimeZone: timeZone,
+        storedTimeZone: user.timeZone,
+        now,
+      })
+    : null;
+  if (!user || !recapNow) {
     return null;
   }
 
-  const year = localYearOf(now, zone);
+  const { timeZone: zone, year } = recapNow;
   const availability = resolveYearReviewAvailability({
     year,
     now,

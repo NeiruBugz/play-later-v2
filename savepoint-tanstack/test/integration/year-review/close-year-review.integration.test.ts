@@ -158,22 +158,30 @@ describe("closeYearReview: refuses before the local year end", () => {
 });
 
 describe("closeYearReview: which time zone is used", () => {
-  it("prefers the user's stored zone over the caller's fallback", async () => {
+  it("prefers the request's zone over the user's stored zone", async () => {
     const user = await createUser(db.prisma, { timeZone: "Europe/Paris" });
 
     const { content } = await closeAt(user.id, {
-      fallbackTimeZone: "Asia/Tokyo",
+      requestTimeZone: "Asia/Tokyo",
     });
 
-    expect(content.timeZone).toBe("Europe/Paris");
-    expect((await storedRow(user.id)).timeZone).toBe("Europe/Paris");
+    expect(content.timeZone).toBe("Asia/Tokyo");
+    expect((await storedRow(user.id)).timeZone).toBe("Asia/Tokyo");
   });
 
-  it("uses the fallback when the user has no stored zone", async () => {
+  it("uses the stored zone when the request has none", async () => {
+    const user = await createUser(db.prisma, { timeZone: "Europe/Paris" });
+
+    const { content } = await closeAt(user.id);
+
+    expect(content.timeZone).toBe("Europe/Paris");
+  });
+
+  it("uses the request's zone when the user has no stored zone", async () => {
     const user = await createUser(db.prisma, { timeZone: null });
 
     const { content } = await closeAt(user.id, {
-      fallbackTimeZone: "Asia/Tokyo",
+      requestTimeZone: "Asia/Tokyo",
     });
 
     expect(content.timeZone).toBe("Asia/Tokyo");
@@ -183,7 +191,7 @@ describe("closeYearReview: which time zone is used", () => {
     const user = await createUser(db.prisma, { timeZone: "Not/AZone" });
 
     const { content } = await closeAt(user.id, {
-      fallbackTimeZone: "Also/Not",
+      requestTimeZone: "Also/Not",
     });
 
     expect(content.timeZone).toBe("UTC");
@@ -245,7 +253,7 @@ describe("closeYearReview: the stored snapshot", () => {
     const second = await closeAt(user.id, {
       source: "READ",
       now: new Date("2027-01-20T12:00:00.000Z"),
-      fallbackTimeZone: "Asia/Tokyo",
+      requestTimeZone: "Asia/Tokyo",
     });
 
     expect(second).toEqual(first);
@@ -283,9 +291,9 @@ describe("closeYearReview: concurrent closes", () => {
     ];
 
     const results = await Promise.all(
-      zones.map((fallbackTimeZone, index) =>
+      zones.map((requestTimeZone, index) =>
         closeAt(user.id, {
-          fallbackTimeZone,
+          requestTimeZone,
           now: new Date(JANUARY_10_2027.getTime() + index * 1000),
           source: index % 2 === 0 ? "READ" : "SCHEDULED",
         })
