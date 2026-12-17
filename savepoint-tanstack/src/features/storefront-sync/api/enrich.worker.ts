@@ -12,7 +12,7 @@ import {
   type ImportableRow,
 } from "@/entities/imported-game/api/find-importable-rows-in-chunk.server";
 import { findLookupCandidates } from "@/entities/imported-game/api/find-lookup-candidates.server";
-import { markImportedGameMatchedInTx } from "@/entities/imported-game/api/mark-imported-game-matched.server";
+import { markImportedGameMatchedIfUnchangedInTx } from "@/entities/imported-game/api/mark-imported-game-matched.server";
 import { createWantLibraryItem } from "@/entities/library-item/api/add-game-to-library.server";
 import { setLibraryItemStatusInTx } from "@/entities/library-item/api/set-library-item-status.server";
 import { matchSteamGamesByAppIds } from "@/shared/api/igdb/match-steam-games";
@@ -109,13 +109,25 @@ async function addGameInOwnTransaction(
       });
       if (existing) return;
 
+      const stillUnmatched = await markImportedGameMatchedIfUnchangedInTx(
+        tx,
+        row.id,
+        row.gameId
+      );
+      if (!stillUnmatched) {
+        logger.info(
+          { importedGameId: row.id },
+          "The row was matched since the sync read it; skipping it"
+        );
+        return;
+      }
+
       const item = await createWantLibraryItem(tx, userId, row.gameId, {
         platform: STEAM_LIBRARY_PLATFORM,
       });
       if (calculateSmartStatus(row) === "PLAYING") {
         await setLibraryItemStatusInTx(tx, userId, item.id, "PLAYING");
       }
-      await markImportedGameMatchedInTx(tx, row.id, row.gameId);
     });
   } catch (error) {
     if (!isUniqueViolationOn(error, USER_GAME_UNIQUE_FIELDS)) throw error;
