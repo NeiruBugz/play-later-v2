@@ -98,7 +98,11 @@ describe(bringGameIn, () => {
 
   describe("given a payload IGDB already answered with", () => {
     it("stores the game without asking IGDB for it again", async () => {
-      const game = await bringGameIn(ELDEN_RING);
+      const game = await bringGameIn({
+        ...ELDEN_RING,
+        genres: [],
+        themes: [],
+      });
 
       expect(game.igdbId).toBe(ELDEN_RING.id);
       expect(igdb.gameIdsRequested()).toEqual([]);
@@ -112,6 +116,7 @@ describe(bringGameIn, () => {
         title: "Elden Ring (curated)",
         slug: "elden-ring-curated",
         timesToBeatFetchedAt: new Date(),
+        categoriesFetchedAt: new Date(),
         coverImage: null,
       });
     });

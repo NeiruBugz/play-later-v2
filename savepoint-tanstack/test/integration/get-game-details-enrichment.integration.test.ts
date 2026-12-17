@@ -50,6 +50,28 @@ beforeEach(async () => {
   await db.prisma.game.deleteMany();
 });
 
+const elements = {
+  storedGame: (igdbId: number) =>
+    db.prisma.game.findUniqueOrThrow({ where: { igdbId } }),
+  linkedCategoryNames: async (igdbId: number) => {
+    const { id: gameId } = await elements.storedGame(igdbId);
+    const [genres, themes] = await Promise.all([
+      db.prisma.gameGenre.findMany({
+        where: { gameId },
+        include: { genre: true },
+      }),
+      db.prisma.gameTheme.findMany({
+        where: { gameId },
+        include: { theme: true },
+      }),
+    ]);
+    return {
+      genres: genres.map(({ genre }) => genre.name),
+      themes: themes.map(({ theme }) => theme.name),
+    };
+  },
+};
+
 describe(getGameDetails, () => {
   describe("given a signed-out viewer opens a game IGDB has times for", () => {
     it("returns the time to credits and the time to 100%", async () => {
@@ -102,6 +124,102 @@ describe(getGameDetails, () => {
         timeToCreditsSeconds: null,
         timeToCompleteSeconds: null,
       });
+    });
+  });
+
+  describe("given IGDB's page payload lists genres and themes", () => {
+    beforeEach(() => {
+      igdb.seedGame({
+        ...IGDB_GAME,
+        genres: [{ id: 31, name: "Adventure", slug: "adventure" }],
+        themes: [{ id: 19, name: "Horror", slug: "horror" }],
+      });
+    });
+
+    it("stores them from the payload without asking IGDB for categories", async () => {
+      igdb.clearRequests();
+
+      await getGameDetails({ slug: GAME_SLUG });
+
+      expect(igdb.gameIdsRequested()).toEqual([]);
+      expect(await elements.linkedCategoryNames(IGDB_ID)).toEqual({
+        genres: ["Adventure"],
+        themes: ["Horror"],
+      });
+    });
+
+    it("marks the categories fetched on the returned game and the stored one", async () => {
+      const result = await getGameDetails({ slug: GAME_SLUG });
+
+      expect(result.game.categoriesFetchedAt).toEqual(expect.any(Date));
+      expect((await elements.storedGame(IGDB_ID)).categoriesFetchedAt).toEqual(
+        expect.any(Date)
+      );
+    });
+
+    it("stores them even when the times request is slower than the cap", async () => {
+      igdb.answerSlowly("/game_time_to_beats", SLOW_IGDB_MS);
+
+      await getGameDetails({ slug: GAME_SLUG });
+
+      expect(await elements.linkedCategoryNames(IGDB_ID)).toEqual({
+        genres: ["Adventure"],
+        themes: ["Horror"],
+      });
+    });
+  });
+
+  describe("given IGDB's page payload lists no genres or themes", () => {
+    it("marks the categories fetched with none, without asking IGDB for them", async () => {
+      igdb.clearRequests();
+
+      await getGameDetails({ slug: GAME_SLUG });
+
+      expect(igdb.gameIdsRequested()).toEqual([]);
+      expect((await elements.storedGame(IGDB_ID)).categoriesFetchedAt).toEqual(
+        expect.any(Date)
+      );
+      expect(await elements.linkedCategoryNames(IGDB_ID)).toEqual({
+        genres: [],
+        themes: [],
+      });
+    });
+  });
+
+  describe("given the game's categories were fetched earlier", () => {
+    it("keeps the stored links when the payload lists others", async () => {
+      await getGameDetails({ slug: GAME_SLUG });
+      const storedAt = (await elements.storedGame(IGDB_ID)).categoriesFetchedAt;
+      igdb.seedGame({
+        ...IGDB_GAME,
+        genres: [{ id: 12, name: "Shooter", slug: "shooter" }],
+      });
+
+      await getGameDetails({ slug: GAME_SLUG });
+
+      expect(await elements.linkedCategoryNames(IGDB_ID)).toEqual({
+        genres: [],
+        themes: [],
+      });
+      expect((await elements.storedGame(IGDB_ID)).categoriesFetchedAt).toEqual(
+        storedAt
+      );
+    });
+  });
+
+  describe("given IGDB's page payload has a genre without a slug", () => {
+    it("returns the page and leaves the categories unfetched for a later view", async () => {
+      igdb.seedGame({
+        ...IGDB_GAME,
+        genres: [{ id: 31, name: "Adventure" }],
+      });
+
+      const result = await getGameDetails({ slug: GAME_SLUG });
+
+      expect(result.game.slug).toBe(GAME_SLUG);
+      expect(
+        (await elements.storedGame(IGDB_ID)).categoriesFetchedAt
+      ).toBeNull();
     });
   });
 });

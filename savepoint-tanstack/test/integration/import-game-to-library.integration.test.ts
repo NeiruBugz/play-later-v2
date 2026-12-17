@@ -207,12 +207,15 @@ describe("importGameToLibraryWorker", () => {
       expect(row?.gameId).toBe(result.gameId);
     });
 
-    it("does NOT look the game up by IGDB id — auto-match payload is sufficient", async () => {
+    it("does NOT look the game up by IGDB id for its details — auto-match payload is sufficient", async () => {
       await importGameToLibraryWorker(ALICE_ID, {
         importedGameId: importedId,
         status: "DONE",
       });
-      expect(igdb.gameIdsRequested()).toEqual([]);
+      const lookupsOtherThanCategories = igdb
+        .requestsTo("/games")
+        .filter(({ query }) => !query.includes("genres.id"));
+      expect(lookupsOtherThanCategories).toEqual([]);
     });
   });
 
@@ -280,6 +283,7 @@ describe("importGameToLibraryWorker", () => {
           igdbId: 555,
           title: "Cached Title",
           slug: "cached-title",
+          categoriesFetchedAt: new Date(),
         },
       });
     });

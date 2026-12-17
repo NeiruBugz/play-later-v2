@@ -10,6 +10,6 @@ export {
   GameDetailsResponseItemSchema,
 } from "./get-game-details-by-slug";
 export type { GameDetailsResponseItem } from "./get-game-details-by-slug";
-export type { SearchResponseItem } from "./schemas";
+export type { IgdbCategory, SearchResponseItem } from "./schemas";
 export { DATE_FORMAT_PRECISION, mapIgdbReleaseDate } from "./release-date";
 export type { IgdbReleasePrecision } from "./release-date";

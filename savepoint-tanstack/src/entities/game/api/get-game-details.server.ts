@@ -2,6 +2,7 @@ import {
   getGameDetailsFromIgdb,
   mapIgdbReleaseDate,
   type GameDetailsResponseItem,
+  type IgdbCategory,
 } from "@/shared/api/igdb";
 import type { CoverTint } from "@/shared/lib/cover-tint";
 import { prisma } from "@/shared/lib/db.server";
@@ -42,6 +43,29 @@ function resolveReleaseDate(
     };
   }
   return { releaseDate: game.releaseDate, releaseDatePrecision: null };
+}
+
+function hasSlug<T extends { slug?: string }>(
+  category: T
+): category is T & { slug: string } {
+  return category.slug !== undefined;
+}
+
+/**
+ * The details request always asks for genres and themes, so IGDB leaving them
+ * out means "none". A payload with a category lacking its slug cannot be
+ * stored, and carries no categories: the enrichment step fetches them instead.
+ */
+function categoriesFromDetails(igdbDetails: GameDetailsResponseItem): {
+  genres: IgdbCategory[] | undefined;
+  themes: IgdbCategory[] | undefined;
+} {
+  const all = [...(igdbDetails.genres ?? []), ...(igdbDetails.themes ?? [])];
+  if (!all.every(hasSlug)) return { genres: undefined, themes: undefined };
+  return {
+    genres: (igdbDetails.genres ?? []).filter(hasSlug),
+    themes: (igdbDetails.themes ?? []).filter(hasSlug),
+  };
 }
 
 const NO_PROMPTS: GameDetailsPrompts = { why: false, stayed: false };
@@ -109,7 +133,10 @@ export async function getGameDetails(params: {
     throw new NotFoundError("Game not found", { slug });
   }
 
-  const game = await bringGameIn(igdbDetails);
+  const game = await bringGameIn({
+    ...igdbDetails,
+    ...categoriesFromDetails(igdbDetails),
+  });
 
   let libraryEntry: LibraryItem | null = null;
   let notes: GameDetailsNote[] = [];

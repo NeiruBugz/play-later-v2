@@ -45,6 +45,7 @@ export async function backfillGameEnrichment({
       coverHue: true,
       coverChroma: true,
       coverTintComputedAt: true,
+      categoriesFetchedAt: true,
     },
     orderBy: { id: "asc" },
   });
