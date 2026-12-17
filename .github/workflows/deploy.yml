@@ -5,6 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Back-to-back merges must not race on UpdateFunctionCode (ResourceConflictException).
+# A newer pending run replaces an older pending one: the latest main contains both.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   migrate:
     name: Run Database Migrations
@@ -91,6 +97,14 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_LAMBDA_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
+
+      # A Terraform apply (infra-apply.yml) may still be updating a function's configuration.
+      - name: Wait for in-flight function updates
+        run: |
+          aws lambda wait function-updated --function-name "$GATHER_FUNCTION"
+          aws lambda wait function-updated --function-name "$ENRICH_FUNCTION"
+          aws lambda wait function-updated --function-name "$ACHIEVEMENTS_FUNCTION"
+          aws lambda wait function-updated --function-name "$YEAR_REVIEW_CLOSE_FUNCTION"
 
       - name: Update Lambda function code
         working-directory: savepoint-tanstack
