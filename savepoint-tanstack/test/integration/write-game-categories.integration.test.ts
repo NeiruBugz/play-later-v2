@@ -192,4 +192,41 @@ describe(writeGameCategories, () => {
       expect(await db.prisma.genre.count()).toBe(1);
     });
   });
+
+  describe("given batches that overlap on new categories and run at once", () => {
+    const CATEGORY_COUNT = 4000;
+    const categoryNumbers = Array.from(
+      { length: CATEGORY_COUNT },
+      (_, index) => index + 1
+    );
+    const asCategory = (id: number) => ({
+      id,
+      name: `Category ${id}`,
+      slug: `category-${id}`,
+    });
+
+    it("all succeed when one lists the categories in the opposite order", async () => {
+      const games = await Promise.all(
+        Array.from({ length: 2 }, () => createGame(db.prisma))
+      );
+      const ascending = categoryNumbers.map(asCategory);
+      const descending = [...ascending].reverse();
+
+      const writes = games.map(({ id: gameId }, index) =>
+        writeGameCategories([
+          {
+            gameId,
+            genres: index % 2 === 0 ? ascending : descending,
+            themes: index % 2 === 0 ? descending : ascending,
+          },
+        ])
+      );
+
+      await expect(Promise.all(writes)).resolves.toHaveLength(games.length);
+      expect(await db.prisma.genre.count()).toBe(CATEGORY_COUNT);
+      expect(await elements.genreNamesOf(games[0]!.id)).toHaveLength(
+        CATEGORY_COUNT
+      );
+    });
+  });
 });

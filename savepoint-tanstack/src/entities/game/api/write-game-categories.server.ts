@@ -11,7 +11,9 @@ export interface GameCategoriesToStore extends GameCategories {
 }
 
 function uniqueByIgdbId(categories: IgdbCategory[]): IgdbCategory[] {
-  return [...new Map(categories.map((c) => [c.id, c])).values()];
+  return [...new Map(categories.map((c) => [c.id, c])).values()].sort(
+    (a, b) => a.id - b.id
+  );
 }
 
 function toCatalogueRows(categories: IgdbCategory[]) {
@@ -24,14 +26,22 @@ function toCatalogueRows(categories: IgdbCategory[]) {
  * `categoriesFetchedAt` on every game, including games with no categories
  * ("checked, none"). Returns the stamp so callers can update games they hold.
  *
+ * Categories and games are written in a fixed order (IGDB id, game id), so two
+ * overlapping batches running at once queue behind each other on the unique
+ * indexes instead of deadlocking.
+ *
  * A category whose name or slug already belongs to a legacy row under another
  * IGDB id is skipped with a warning; the game keeps its other links.
  */
 export async function writeGameCategories(
-  rows: GameCategoriesToStore[]
+  unorderedRows: GameCategoriesToStore[]
 ): Promise<Date> {
   const categoriesFetchedAt = new Date();
-  if (rows.length === 0) return categoriesFetchedAt;
+  if (unorderedRows.length === 0) return categoriesFetchedAt;
+
+  const rows = [...unorderedRows].sort((a, b) =>
+    a.gameId < b.gameId ? -1 : a.gameId > b.gameId ? 1 : 0
+  );
 
   const gameIds = rows.map((row) => row.gameId);
   const genres = uniqueByIgdbId(rows.flatMap((row) => row.genres));
