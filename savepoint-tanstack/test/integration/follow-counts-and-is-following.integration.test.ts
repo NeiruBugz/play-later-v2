@@ -228,3 +228,40 @@ describe("isFollowing", () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// owner viewing their own private profile
+// ---------------------------------------------------------------------------
+
+describe("follow counts for the owner of a private profile", () => {
+  beforeEach(async () => {
+    await db.prisma.follow.createMany({
+      data: [
+        makeFollow("fcif-user-alice", "fcif-user-private-dan"),
+        makeFollow("fcif-user-private-dan", "fcif-user-bob"),
+      ],
+    });
+  });
+
+  it("countFollowers returns the real count for the owner", async () => {
+    expect(
+      await countFollowers("fcif-user-private-dan", "fcif-user-private-dan")
+    ).toBe(1);
+  });
+
+  it("countFollowing returns the real count for the owner", async () => {
+    expect(
+      await countFollowing("fcif-user-private-dan", "fcif-user-private-dan")
+    ).toBe(1);
+  });
+
+  it("countFollowers still returns 0 for another viewer", async () => {
+    expect(
+      await countFollowers("fcif-user-private-dan", "fcif-user-carol")
+    ).toBe(0);
+  });
+
+  it("countFollowing still returns 0 for an anonymous viewer", async () => {
+    expect(await countFollowing("fcif-user-private-dan")).toBe(0);
+  });
+});

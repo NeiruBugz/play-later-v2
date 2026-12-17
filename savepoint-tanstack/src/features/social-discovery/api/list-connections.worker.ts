@@ -30,10 +30,10 @@ export async function listConnectionsWorker(
   const profile = await getPublicProfile(username, viewerId);
 
   if (kind === "followers") {
-    const { followers, total } = await getFollowers(profile.id);
+    const { followers, total } = await getFollowers(profile.id, viewerId);
     return { profile, entries: followers, total };
   }
 
-  const { following, total } = await getFollowing(profile.id);
+  const { following, total } = await getFollowing(profile.id, viewerId);
   return { profile, entries: following, total };
 }

@@ -7,11 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { getJournalTimeline } from "@/entities/journal-entry/api/get-journal.server";
 import { updateJournalEntry } from "@/entities/journal-entry/api/update-journal-entry.server";
-import {
-  NotFoundError,
-  UnauthorizedError,
-  ValidationError,
-} from "@/shared/lib/errors";
+import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
 import { createGame, createNote, createUser } from "../factories/index.ts";
 import {
@@ -151,7 +147,7 @@ describe("given a note without a game", () => {
 });
 
 describe("given ownership", () => {
-  it("then a missing note is NotFound and someone else's is Unauthorized", async () => {
+  it("then a missing note and someone else's note are both NotFound", async () => {
     const owner = await createUser(db.prisma);
     const other = await createUser(db.prisma);
     const note = await createNote(db.prisma, { userId: owner.id });
@@ -161,6 +157,6 @@ describe("given ownership", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
       updateJournalEntry(other.id, note.id, { content: "x" })
-    ).rejects.toBeInstanceOf(UnauthorizedError);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 });

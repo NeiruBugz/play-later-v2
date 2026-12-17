@@ -19,7 +19,8 @@ Entities compose `shared/` only.
 - **Rule:** privacy invariants are encoded inside the entity query that throws `NotFoundError` for both "missing" and "denied". **Why:** prevents enumeration attacks; prevents callers from accidentally exposing the distinction.
 - **Rule:** UX-hint queries (e.g., `getUsernameAvailability`) carry a docstring stating they are NOT for enforcement. **Why:** prevents misuse as a precondition in feature handlers.
 - **Rule:** no specialized subset queries. If query B's result is a field of aggregate A's result, delete B and read from A. **Why:** avoids "god aggregate vs. tiny query" drift.
-- **Rule:** ownership checks are two-step: `findUnique({ id })` + `if (row.userId !== userId) throw NotFoundError(...)`. **Why:** features can render correct copy ("not found" vs. "forbidden") while entities throw uniformly.
+- ~~**Rule:** ownership checks are two-step: `findUnique({ id })` + `if (row.userId !== userId) throw NotFoundError(...)`. **Why:** features can render correct copy ("not found" vs. "forbidden") while entities throw uniformly.~~ — superseded 2026-12-16 (architecture-review bug fixes):
+- **Rule:** ownership checks are owner-scoped: look the row up or write it `where: { id, userId }` and throw `NotFoundError` when nothing matches (map `P2025` via `mapP2025ToNotFound` on update/delete). Never throw `UnauthorizedError` for someone else's row. **Why:** "missing" and "someone else's" must be indistinguishable (privacy invariant), and a single scoped call is atomic. `UnauthorizedError` means "no session" only.
 - **Rule:** query functions are async even when not awaiting anything. **Why:** signature consistency at the call site.
 
 ### Models (`model/`)

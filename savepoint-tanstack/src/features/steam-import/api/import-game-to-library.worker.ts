@@ -5,6 +5,8 @@ import {
   upsertGameFromIgdb,
   upsertGameFromIgdbPayload,
 } from "@/entities/game/api/upsert-game.server";
+import { markImportedGameMatchedInTx } from "@/entities/imported-game/api/mark-imported-game-matched.server";
+import { markImportedGameUnmatched } from "@/entities/imported-game/api/mark-imported-game-unmatched.server";
 import { createWantLibraryItem } from "@/entities/library-item/api/add-game-to-library.server";
 import { setLibraryItemStatusInTx } from "@/entities/library-item/api/set-library-item-status.server";
 import { lockUserQueue } from "@/entities/library-item/api/up-next-queue.server";
@@ -87,10 +89,7 @@ export async function importGameToLibraryWorker(
     });
     // Flip the imported-game status either way so the row leaves the
     // "needs work" tab — the import intent already succeeded once.
-    await tx.importedGame.update({
-      where: { id: importedGameId },
-      data: { igdbMatchStatus: "MATCHED" },
-    });
+    await markImportedGameMatchedInTx(tx, importedGameId, game.id);
     if (existing) return { alreadyInLibrary: true } as const;
 
     let item = await createWantLibraryItem(tx, userId, game.id, {
@@ -153,10 +152,7 @@ async function resolveGame(
   if (!match) {
     // Persist UNMATCHED so the row surfaces in the filter, then signal
     // the modal to switch to manual search.
-    await prisma.importedGame.update({
-      where: { id: importedGameId },
-      data: { igdbMatchStatus: "UNMATCHED" },
-    });
+    await markImportedGameUnmatched(importedGameId);
     throw new NeedsManualMatchError(
       "No IGDB match found for this Steam game — pick manually.",
       { importedGameId, steamAppId: importedGame.storefrontGameId }

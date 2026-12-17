@@ -49,6 +49,7 @@ const elements = {
     screen.queryByTestId(`user-list-${variant}`),
   getRows: () => screen.queryAllByTestId("user-list-item"),
   getBobLink: () => screen.getByRole("link", { name: /Bob/ }),
+  queryDisplayedName: (name: string) => screen.queryByText(name),
 };
 
 describe("UserList", () => {
@@ -98,6 +99,33 @@ describe("UserList", () => {
 
     it("shows the total count", () => {
       expect(elements.queryList("followers")?.textContent).toContain("2");
+    });
+  });
+
+  describe("given an entry whose name is an email address", () => {
+    beforeEach(() => {
+      render(
+        <UserList
+          variant="followers"
+          entries={[
+            {
+              id: "user-dave",
+              name: "dave@example.com",
+              username: "dave",
+              image: null,
+            },
+          ]}
+          total={1}
+        />
+      );
+    });
+
+    it("does not show the email", () => {
+      expect(screen.queryByText("dave@example.com")).toBeNull();
+    });
+
+    it("falls back to the username", () => {
+      expect(elements.queryDisplayedName("dave")).toBeInTheDocument();
     });
   });
 });

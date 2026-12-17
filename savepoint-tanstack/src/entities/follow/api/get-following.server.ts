@@ -1,6 +1,7 @@
 import { prisma } from "@/shared/lib/db.server";
 
 import type { ListFollowingResult } from "../model/types";
+import { isSocialGraphVisible } from "./is-social-graph-visible.server";
 
 /**
  * List the public accounts that `targetUserId` follows.
@@ -9,18 +10,17 @@ import type { ListFollowingResult } from "../model/types";
  *   - Only entries where the FOLLOWED account has `isPublicProfile = true`
  *     appear in the result. Private followed-accounts are silently excluded.
  *   - If the target user itself is non-public (or does not exist), the result
- *     is `{ following: [], total: 0 }` rather than `NotFoundError`.
+ *     is `{ following: [], total: 0 }` rather than `NotFoundError`. Exception:
+ *     when `viewerId === targetUserId` the owner sees their own graph (see
+ *     `isSocialGraphVisible`).
  *
  * Anonymous-readable: no auth gate at the entity layer.
  */
 export async function getFollowing(
-  targetUserId: string
+  targetUserId: string,
+  viewerId?: string
 ): Promise<ListFollowingResult> {
-  const target = await prisma.user.findUnique({
-    where: { id: targetUserId },
-    select: { isPublicProfile: true },
-  });
-  if (!target || !target.isPublicProfile) {
+  if (!(await isSocialGraphVisible(targetUserId, viewerId))) {
     return { following: [], total: 0 };
   }
 

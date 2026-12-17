@@ -1,9 +1,5 @@
 import { prisma } from "@/shared/lib/db.server";
-import {
-  NotFoundError,
-  UnauthorizedError,
-  ValidationError,
-} from "@/shared/lib/errors";
+import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { mapP2025ToNotFound } from "@/shared/lib/prisma";
 
 import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
@@ -28,18 +24,11 @@ export async function updateJournalEntry(
   entryId: string,
   input: UpdateJournalEntryInput
 ): Promise<JournalTimelineEntry> {
-  const existing = await prisma.journalEntry.findUnique({
-    where: { id: entryId },
+  const existing = await prisma.journalEntry.findFirst({
+    where: { id: entryId, userId },
   });
-
   if (!existing) {
     throw new NotFoundError("Note not found", { entryId });
-  }
-
-  if (existing.userId !== userId) {
-    throw new UnauthorizedError("Not the owner of this journal entry", {
-      entryId,
-    });
   }
 
   const content =

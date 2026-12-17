@@ -1,8 +1,6 @@
 /**
- * Unit tests for deleteLibraryItem — exercises the Prisma P2025 TOCTOU catch
- * and the "throw error" re-throw for other Prisma errors. These branches
- * require concurrent transactions in integration tests, so we cover them here
- * via mocked Prisma.
+ * Unit tests for deleteLibraryItem — owner-scoped lookup and queue compaction
+ * gating, with the transaction invoked against a stub client.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,75 +8,58 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError } from "@/shared/lib/errors";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import { deleteLibraryItem } from "./delete-library-item.server";
 
-const mockedFindUnique = vi.mocked(prisma.libraryItem.findUnique);
-const mockedDelete = vi.mocked(prisma.libraryItem.delete);
+const mockedTransaction = vi.mocked(prisma.$transaction);
 
 const OWNER_ID = "unit-owner";
 const ITEM_ID = 42;
 
-const STUB_ITEM = {
-  id: ITEM_ID,
-  userId: OWNER_ID,
-  gameId: "game-1",
-  status: "PLAYING" as const,
-  platform: null,
-  rating: null,
-  startedAt: null,
-  completedAt: null,
-  statusChangedAt: null,
-  acquisitionType: "DIGITAL" as const,
-  hasBeenPlayed: false,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
-
-function makePrismaError(
-  code: string,
-  meta: Record<string, unknown> = {}
-): Prisma.PrismaClientKnownRequestError {
-  const err = Object.create(
-    Prisma.PrismaClientKnownRequestError.prototype
-  ) as Prisma.PrismaClientKnownRequestError;
-  Object.defineProperties(err, {
-    code: { value: code, writable: false, enumerable: true },
-    meta: { value: meta, writable: false, enumerable: true },
-    message: { value: `Prisma ${code}`, writable: false, enumerable: true },
-    clientVersion: { value: "0.0.0", writable: false, enumerable: true },
-  });
-  return err;
+function stubTransaction(found: { upNextPosition: number | null } | null) {
+  const tx = {
+    $executeRaw: vi.fn(),
+    libraryItem: {
+      findFirst: vi.fn().mockResolvedValue(found),
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+  };
+  mockedTransaction.mockImplementation((async (
+    callback: (client: typeof tx) => Promise<unknown>
+  ) => callback(tx)) as never);
+  return tx;
 }
 
-describe("deleteLibraryItem — Prisma error mapping", () => {
+describe("deleteLibraryItem", () => {
   beforeEach(() => {
-    mockedFindUnique.mockReset();
-    mockedDelete.mockReset();
-    mockedFindUnique.mockResolvedValue(STUB_ITEM as never);
+    mockedTransaction.mockReset();
   });
 
-  describe("given prisma.libraryItem.delete throws P2025 (TOCTOU race)", () => {
-    beforeEach(() => {
-      mockedDelete.mockRejectedValue(makePrismaError("P2025", {}));
-    });
+  describe("given the item is not owned by the caller", () => {
+    it("throws NotFoundError without deleting", async () => {
+      const tx = stubTransaction(null);
 
-    it("re-throws as NotFoundError", async () => {
       await expect(deleteLibraryItem(OWNER_ID, ITEM_ID)).rejects.toBeInstanceOf(
         NotFoundError
       );
+      expect(tx.libraryItem.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: ITEM_ID, userId: OWNER_ID } })
+      );
+      expect(tx.libraryItem.delete).not.toHaveBeenCalled();
     });
   });
 
-  describe("given prisma.libraryItem.delete throws a non-P2025 Prisma error", () => {
-    beforeEach(() => {
-      mockedDelete.mockRejectedValue(makePrismaError("P2003", {}));
-    });
+  describe("given an item that is not queued", () => {
+    it("deletes it without compacting the queue", async () => {
+      const tx = stubTransaction({ upNextPosition: null });
 
-    it("re-throws the raw Prisma error without wrapping", async () => {
-      await expect(deleteLibraryItem(OWNER_ID, ITEM_ID)).rejects.toMatchObject({
-        code: "P2003",
+      await deleteLibraryItem(OWNER_ID, ITEM_ID);
+
+      expect(tx.libraryItem.delete).toHaveBeenCalledWith({
+        where: { id: ITEM_ID },
       });
+      expect(tx.libraryItem.findMany).not.toHaveBeenCalled();
     });
   });
 });

@@ -13,7 +13,7 @@ import { NotFoundError } from "@/shared/lib/errors";
 import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import { updateJournalEntry } from "./update-journal-entry.server";
 
-const mockedFindUnique = vi.mocked(prisma.journalEntry.findUnique);
+const mockedFindFirst = vi.mocked(prisma.journalEntry.findFirst);
 const mockedUpdate = vi.mocked(prisma.journalEntry.update);
 
 const OWNER_ID = "unit-owner";
@@ -52,9 +52,9 @@ function makePrismaError(
 
 describe("updateJournalEntry — Prisma error mapping", () => {
   beforeEach(() => {
-    mockedFindUnique.mockReset();
+    mockedFindFirst.mockReset();
     mockedUpdate.mockReset();
-    mockedFindUnique.mockResolvedValue(STUB_ENTRY as never);
+    mockedFindFirst.mockResolvedValue(STUB_ENTRY as never);
   });
 
   describe("given prisma.journalEntry.update throws P2025 (TOCTOU race)", () => {

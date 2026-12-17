@@ -1,18 +1,19 @@
 import { prisma } from "@/shared/lib/db.server";
 
+import { isSocialGraphVisible } from "./is-social-graph-visible.server";
+
 /**
  * Count the public followers of `targetUserId`.
  *
  * Mirrors `getFollowers`'s visibility rule: only counts followers with
  * `isPublicProfile = true`. Returns `0` (not an error) when the target is
- * non-public or missing — see `getFollowers` for the rationale.
+ * non-public or missing and the viewer is not the owner — see `getFollowers` for the rationale.
  */
-export async function countFollowers(targetUserId: string): Promise<number> {
-  const target = await prisma.user.findUnique({
-    where: { id: targetUserId },
-    select: { isPublicProfile: true },
-  });
-  if (!target || !target.isPublicProfile) {
+export async function countFollowers(
+  targetUserId: string,
+  viewerId?: string
+): Promise<number> {
+  if (!(await isSocialGraphVisible(targetUserId, viewerId))) {
     return 0;
   }
 

@@ -516,6 +516,11 @@ describe("ContinuePanel", () => {
         expect(elements.queryQuestion("Start Not Out Yet?")).toBeNull();
       });
 
+      it("calls the released game the first one out in Up Next", () => {
+        expect(elements.getText("First out in Up Next")).toBeVisible();
+        expect(elements.queryText("First in Up Next")).toBeNull();
+      });
+
       describe("when the user taps Not tonight", () => {
         beforeEach(async () => {
           await actions.notTonight();

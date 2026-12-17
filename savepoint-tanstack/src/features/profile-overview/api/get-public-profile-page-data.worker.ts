@@ -80,8 +80,8 @@ export async function getPublicProfilePageDataWorker(
     // `getPublicProfile` already enforced the privacy invariant, so reading
     // the owner's library here is safe.
     getLibrary(profile.id, {}),
-    countFollowers(profile.id),
-    countFollowing(profile.id),
+    countFollowers(profile.id, viewerId),
+    countFollowing(profile.id, viewerId),
     viewerId && !isOwnProfile
       ? isFollowing(viewerId, profile.id)
       : Promise.resolve(false),
