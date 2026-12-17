@@ -366,7 +366,7 @@ Part B, the variables. Set the six variables. They are repository variables, not
 | Variable | Value | Source |
 |---|---|---|
 | `AWS_LAMBDA_DEPLOY_ROLE_ARN` | deploy role ARN | `terraform output -raw github_lambda_deploy_role_arn` |
-| `AWS_REGION` | stack region | `terraform output -raw aws_region` |
+| `AWS_REGION` | stack region at setup; CI uses it only as the AWS CLI session default (the Lambda deploy reads the region from `prod/production.auto.tfvars`) | `terraform output -raw aws_region` |
 | `STEAM_SYNC_GATHER_FUNCTION` | `savepoint-prod-storefront-gather` | `terraform output -raw gather_function_name` |
 | `STEAM_SYNC_ENRICH_FUNCTION` | `savepoint-prod-storefront-enrich` | `terraform output -raw enrich_function_name` |
 | `STEAM_SYNC_ACHIEVEMENTS_FUNCTION` | `savepoint-prod-storefront-achievements` | `terraform output -raw achievements_function_name` |
@@ -390,7 +390,7 @@ gh variable list --repo "$GH_REPO"
 
 Expect the six names with the values from the table. No AWS secret (`AWS_ACCESS_KEY_ID` and the like) is needed or should be added: the role is assumed through OIDC.
 
-How the workflow uses it (for reference): the `deploy-lambdas` job (runs on `main` only, after `migrate`) declares `environment: production` and `permissions: { id-token: write, contents: read }`, then builds and smoke-checks the four Lambda bundles (`pnpm build:lambdas`, `pnpm smoke:lambdas`), then `aws-actions/configure-aws-credentials` with `role-to-assume: ${{ vars.AWS_LAMBDA_DEPLOY_ROLE_ARN }}` and `aws-region: ${{ vars.AWS_REGION }}`, then `aws lambda update-function-code` on `vars.STEAM_SYNC_GATHER_FUNCTION`, `vars.STEAM_SYNC_ENRICH_FUNCTION` `vars.STEAM_SYNC_ACHIEVEMENTS_FUNCTION` and `vars.YEAR_REVIEW_CLOSE_FUNCTION`. If you only set the variables as environment-scoped (`--env production`), the steps still work but the job-level skip condition does not.
+How the workflow uses it (for reference): the `deploy-lambdas` job (runs on `main` only, after `migrate` and, when infra changed, after a successful `apply-infra`) declares `environment: production` and `permissions: { id-token: write, contents: read }`, then builds and smoke-checks the four Lambda bundles (`pnpm build:lambdas`, `pnpm smoke:lambdas`), then `aws-actions/configure-aws-credentials` with `role-to-assume: ${{ vars.AWS_LAMBDA_DEPLOY_ROLE_ARN }}` and the `aws_region` from `prod/production.auto.tfvars`, then `aws lambda update-function-code` on `vars.STEAM_SYNC_GATHER_FUNCTION`, `vars.STEAM_SYNC_ENRICH_FUNCTION` `vars.STEAM_SYNC_ACHIEVEMENTS_FUNCTION` and `vars.YEAR_REVIEW_CLOSE_FUNCTION`. If you only set the variables as environment-scoped (`--env production`), the steps still work but the job-level skip condition does not.
 
 ## Step 8: smoke-test OIDC
 
@@ -746,7 +746,7 @@ Goal: changes to `prod/` (and `modules/pipeline/`) reach AWS through a PR, not f
 | When | Workflow | Role | What it does |
 |---|---|---|---|
 | PR touching `infra/**` | `pr-checks-infra.yml`, job `plan` | `savepoint-ci-terraform-plan` (read-only, trusts `pull_request`) | Plans `shared/`, `prod/` and `infra/envs/dev` (production Cognito and the avatar bucket) without the state lock, posts one sticky comment per root (actions + addresses only; the repo is public, so the full plan never goes to the log) |
-| Push to `main` touching `prod/`, `modules/`, `infra/envs/dev/`, `infra/envs/modules/`, the plan script or the workflow; or run by hand | `infra-apply.yml` | `savepoint-ci-terraform-apply` (trusts the `infra-production` environment only) | Re-plans `prod/` and `infra/envs/dev` against live state with the lock, applies each saved plan that has changes; one run at a time |
+| Push to `main` touching `prod/`, `modules/`, `infra/envs/dev/`, `infra/envs/modules/`, the plan script or the workflow; or run by hand | `deploy.yml`, job `apply-infra` (before the Lambda deploy) | `savepoint-ci-terraform-apply` (trusts the `infra-production` environment only) | Re-plans `prod/` and `infra/envs/dev` against live state with the lock, applies each saved plan that has changes; one run at a time |
 
 The apply role writes only what `prod/` manages, by name: SQS queues, Lambdas, log groups and IAM roles `savepoint-prod-*`, SSM parameters under `/savepoint/prod/storefront-sync/`, schedules `savepoint-prod-*`, and `storefront-sync/prod/*` in the state bucket. `iam:PassRole` is limited to those roles and to Lambda and Scheduler. The CI roles are named `savepoint-ci-*`, outside that prefix.
 
@@ -754,7 +754,7 @@ A name prefix alone would not stop escalation: the apply role could create a `sa
 
 Trust model: the plan job runs the PR's own code with the plan role. That role can read the prod state and the prod SSM secrets, because a plan refreshes them. Anyone who can push a branch here can read those secrets through a PR. That is the same group that can push to `main` and reach the `production` environment secrets today. Fork PRs get no OIDC token and skip the job. If `main` gets branch protection later, revisit this: limit the plan job to PRs from trusted authors or move it behind an environment.
 
-CI reads only what is committed (`production.auto.tfvars` in `prod/` and `shared/` hold the account ID and region), plus the repository variables below. `AWS_REGION` is not a Terraform input: it tells `deploy.yml` where the Lambdas are. A value set only in a local `prod/terraform.tfvars` (for example `max_receive_count`) does not reach CI, and the CI apply reverts it to the committed default. Change such a value in the variable's default in a PR instead.
+CI reads only what is committed (`production.auto.tfvars` in `prod/` and `shared/` hold the account ID and region), plus the repository variables below. `AWS_REGION` is not a Terraform input and does not say where the stack is: CI uses it only as the AWS CLI session default, and the Lambda deploy reads the region from `prod/production.auto.tfvars`. A value set only in a local `prod/terraform.tfvars` (for example `max_receive_count`) does not reach CI, and the CI apply reverts it to the committed default. Change such a value in the variable's default in a PR instead.
 
 Both jobs skip until the steps below are done, so they are safe to merge first.
 
@@ -796,14 +796,14 @@ Both jobs skip until the steps below are done, so they are safe to merge first.
 
    Only if the state bucket is not the default `savepoint-tfstate-<account-id>`: set `TF_STATE_BUCKET` to its name, and set `state_bucket_name` in `shared/terraform.tfvars` before step 1 so the CI roles can reach it.
 
-4. Smoke-test: `gh workflow run infra-apply.yml --repo "$GH_REPO"`, then `gh run watch`. The first run attaches the permissions boundary to the seven existing `savepoint-prod-*` roles: expect "7 to change". Every later run on an unchanged `prod/` says "No changes." Then push any change under `infra/` on a branch and open a PR: two plan comments appear.
+4. Smoke-test: `gh workflow run deploy.yml --repo "$GH_REPO"`, then `gh run watch`. A manual run applies both roots, reruns the migrations (a no-op) and ships the Lambda code again. The first run attaches the permissions boundary to the seven existing `savepoint-prod-*` roles: expect "7 to change". Every later run on an unchanged `prod/` says "No changes." Then push any change under `infra/` on a branch and open a PR: two plan comments appear.
 
 ### Day to day
 
 - Change `prod/` or `modules/pipeline/` in a PR, read the plan comment, merge. The apply runs on `main`.
 - Change `shared/` in a PR: the plan comment shows it, then apply it by hand after merge (step 1).
-- A failed apply prints only Terraform's `Error:` blocks. Fix forward in a PR, or rerun `infra-apply.yml` by hand once the cause is gone.
-- `deploy.yml` waits out a function's in-progress update before shipping its code, and retries when an apply starts one in between, so a deploy and an apply on the same push do not collide.
+- A failed apply prints only Terraform's `Error:` blocks. The Lambda deploy is skipped after a failed apply. Fix forward in a PR, or rerun `deploy.yml` by hand once the cause is gone.
+- `deploy.yml` applies infra before it ships Lambda code, and one run goes at a time, so an apply and a code deploy never overlap. The code deploy still waits out an update started outside CI.
 
 ## Move the stack to another AWS region
 
@@ -821,10 +821,9 @@ AWS provider 6 stores each resource's region in state. Changing only the provide
 |---|---|
 | Queue URLs, Lambda ARNs, log groups | New, in the new region |
 | SSM secrets | Recreated with the placeholder value; step 4 restores them |
-| Lambda code | Stub until step 5 ships it |
+| Lambda code | Shipped into the new functions by the same `deploy.yml` run, right after the apply |
 | Vercel `STEAM_SYNC_GATHER_QUEUE_URL` | Changes (step 6) |
-| GitHub variable `AWS_REGION` | Changes (step 5); only `deploy.yml` reads it |
-| Role ARNs (`AWS_SYNC_ROLE_ARN`, `AWS_LAMBDA_DEPLOY_ROLE_ARN`), function names, Vercel `AWS_REGION`, state bucket, `shared/` | Unchanged |
+| Role ARNs (`AWS_SYNC_ROLE_ARN`, `AWS_LAMBDA_DEPLOY_ROLE_ARN`), function names, GitHub and Vercel `AWS_REGION`, state bucket, `shared/` | Unchanged |
 
 Sync is unavailable from the apply until step 6. The steps take about 15 minutes when run in one sitting. Anything left in the old queues and DLQs is lost, and so are the old logs. Do not move during the year-review sweep window (Jan 1 to 3).
 
@@ -882,9 +881,9 @@ The other two roots say "No changes".
 
 ### Step 3: merge and watch the apply
 
-Merge the PR, then `gh run watch` the `Apply Infra` run. Check that the `storefront-sync/prod` job summary says `Apply complete! Resources: 34 added, 8 changed, 34 destroyed.`
+Merge the PR, then `gh run watch` the `Deploy to Production` run. Check that the `Apply Infra (infra/stacks/storefront-sync/prod)` job summary says `Apply complete! Resources: 34 added, 8 changed, 34 destroyed.` The `Deploy Storefront Sync Lambdas` job then ships the code into the new region.
 
-The same push also runs `Deploy to Production`. Its `deploy-lambdas` job still targets the old region, so it fails or ships to functions about to be deleted. Either is harmless, because step 5 ships the code again.
+The new functions start with the placeholder secrets. Nothing invokes them yet: their queues are new and empty, and Vercel still points at the old queue until step 6.
 
 ### Step 4: restore the secrets
 
@@ -904,17 +903,14 @@ Check: `[]` (no parameter still holds the placeholder). Then delete the staging 
 aws ssm delete-parameters --region "$NEW_REGION" --names $(for name in $SECRETS; do printf '%s ' "$STAGING_PREFIX/$name"; done)
 ```
 
-### Step 5: ship the Lambda code
+### Step 5: check the Lambda code
 
 ```bash
-gh variable set AWS_REGION --repo "$GH_REPO" --body "$NEW_REGION"
-gh workflow run deploy.yml --repo "$GH_REPO" --ref main
-sleep 10   # let the new run register before picking it
-gh run watch --repo "$GH_REPO" "$(gh run list --repo "$GH_REPO" --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
-aws lambda get-function --region "$NEW_REGION" --function-name savepoint-prod-storefront-gather --query Configuration.CodeSize
+aws lambda list-functions --region "$NEW_REGION" \
+  --query "Functions[?starts_with(FunctionName,'savepoint-prod-storefront')].[FunctionName,CodeSize]" --output text
 ```
 
-Check: the run succeeds, and `CodeSize` is in the hundreds of kilobytes, not the few hundred bytes of the stub. The rerun also reruns the migrate job, which is a no-op.
+Check: four functions, each a few megabytes, not the 208-byte stub. If the code deploy failed, rerun it with `gh workflow run deploy.yml --repo "$GH_REPO" --ref main`.
 
 ### Step 6: point Vercel at the new queue
 
