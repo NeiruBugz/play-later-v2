@@ -1,8 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { LucideIcon } from "lucide-react";
+import { forwardRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EmptyState } from "./empty-state";
+
+const ShelfIcon = forwardRef<SVGSVGElement>((props, ref) => (
+  <svg ref={ref} data-testid="shelf-icon" {...props} />
+)) as LucideIcon;
+ShelfIcon.displayName = "ShelfIcon";
 
 const elements = {
   getHeading: () => screen.getByRole("heading", { name: "Nothing here yet" }),
@@ -52,6 +59,14 @@ describe("EmptyState", () => {
 
     it("renders the description text", () => {
       expect(elements.queryDescription()).not.toBeNull();
+    });
+  });
+
+  describe("given a Lucide icon", () => {
+    it("draws the icon", () => {
+      render(<EmptyState title="Nothing here yet" icon={ShelfIcon} />);
+
+      expect(screen.getByTestId("shelf-icon")).toBeInTheDocument();
     });
   });
 

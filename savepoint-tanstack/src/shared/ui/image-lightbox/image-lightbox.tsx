@@ -53,7 +53,7 @@ export function ImageLightbox({
 
           <DialogPrimitive.Close
             aria-label="Close"
-            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex size-11 items-center justify-center rounded-full bg-foreground/15 text-background transition-colors hover:bg-foreground/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+            className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex size-11 items-center justify-center rounded-full bg-scrim-foreground/15 text-scrim-foreground transition-colors hover:bg-scrim-foreground/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
           >
             <X className="h-5 w-5" />
           </DialogPrimitive.Close>
@@ -112,7 +112,7 @@ function NavArrow({
       aria-label={side === "left" ? "Previous screenshot" : "Next screenshot"}
       onClick={onClick}
       className={cn(
-        "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-foreground/40 text-background transition-colors hover:bg-foreground/60 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
+        "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-scrim/40 text-scrim-foreground transition-colors hover:bg-scrim/60 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
         side === "left" ? "left-3" : "right-3"
       )}
     >
