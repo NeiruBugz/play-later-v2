@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suggestions from the Owned Backlog</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f6f7f9; --ink: #1c2430; --muted: #5b6572;
+    --line: #e3e7ec; --accent: #2563eb;
+    --src-interview: #2563eb; --src-code: #7c3aed; --src-web: #0f766e; --src-kb: #b45309;
+    --ok: #15803d; --pending: #9aa3ad; --warn: #b45309; --chip-ink: #ffffff;
+}
+  @media (prefers-color-scheme: dark) {
+    :root {
+    --bg: #10151c; --panel: #171e27; --ink: #e8edf3; --muted: #9aa7b5;
+    --line: #26303c; --accent: #60a5fa;
+    --src-interview: #60a5fa; --src-code: #bda6f5; --src-web: #4fd1c0; --src-kb: #f0b26b;
+    --ok: #4ade80; --pending: #64748b; --warn: #f0b26b; --chip-ink: #10151c;
+}
+  }
+  :root[data-theme='dark'] {
+    --bg: #10151c; --panel: #171e27; --ink: #e8edf3; --muted: #9aa7b5;
+    --line: #26303c; --accent: #60a5fa;
+    --src-interview: #60a5fa; --src-code: #bda6f5; --src-web: #4fd1c0; --src-kb: #f0b26b;
+    --ok: #4ade80; --pending: #64748b; --warn: #f0b26b; --chip-ink: #10151c;
+}
+  :root[data-theme='light'] {
+    --bg: #ffffff; --panel: #f6f7f9; --ink: #1c2430; --muted: #5b6572;
+    --line: #e3e7ec; --accent: #2563eb;
+    --src-interview: #2563eb; --src-code: #7c3aed; --src-web: #0f766e; --src-kb: #b45309;
+    --ok: #15803d; --pending: #9aa3ad; --warn: #b45309; --chip-ink: #ffffff;
+}
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 36px 28px 80px; }
+  @media (max-width: 700px) { main { padding: 20px 16px 60px; } }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 42px 0 12px; }
+  h4 { margin: 14px 0 6px; font-size: 14px; }
+  .meta { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  .statusbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 6px; }
+  .status-chip { font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--warn); color: var(--chip-ink); }
+  .progress { font-size: 13px; color: var(--muted); }
+  .bar { display: inline-block; width: 140px; height: 7px; border-radius: 4px; background: var(--line); vertical-align: middle; margin: 0 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--ok); }
+  .src { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: var(--chip-ink); white-space: nowrap; }
+  .src.interview { background: var(--src-interview); }
+  .src.code { background: var(--src-code); }
+  .src.web { background: var(--src-web); }
+  .src.kb { background: var(--src-kb); }
+  .glance { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; margin-top: 14px; }
+  .glance ul { margin: 8px 0 0; padding-left: 20px; }
+  .glance li { margin: 6px 0; }
+  table.decisions { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+  table.decisions th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px; border-bottom: 2px solid var(--line); }
+  table.decisions td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.decisions td:first-child { font-weight: 600; width: 26%; }
+  .why { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; }
+  .diagram-wrap { overflow-x: auto; margin-top: 12px; }
+  .diagram-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .diagram-wrap svg { max-width: 100%; height: auto; display: block; }
+  .d-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  .d-label { fill: var(--ink); font-size: 13px; font-weight: 600; }
+  .d-sublabel { fill: var(--muted); font-size: 11.5px; }
+  .d-arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .d-arrow.dashed { stroke-dasharray: 5 4; }
+  .d-head { fill: var(--muted); }
+  .tabs { margin-top: 12px; }
+  .tabbar { display: flex; gap: 4px; border-bottom: 2px solid var(--line); }
+  .tabbar button { appearance: none; border: none; background: none; color: var(--muted); font: 600 14px/1.4 inherit; padding: 8px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .tabbar button.active { color: var(--ink); border-bottom-color: var(--accent); }
+  .tabbar button .count { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+  .tabpanel { display: none; padding: 6px 2px 0; }
+  .tabpanel.active { display: block; }
+  ul.findings { list-style: none; margin: 10px 0 0; padding: 0; }
+  ul.findings li { margin: 0; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  ul.findings li:last-child { border-bottom: none; }
+  .impact { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .impact a { color: var(--accent); text-decoration: none; }
+  .impact a:hover { text-decoration: underline; }
+  .empty { color: var(--muted); font-size: 14px; padding: 16px 4px; }
+  .req { border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; margin: 16px 0; }
+  .req h3 { margin: 0 0 4px; font-size: 16.5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .req h3 .provrow { display: flex; gap: 5px; }
+  .req .oneliner { margin: 2px 0 6px; }
+  .req .prose { color: var(--muted); font-size: 14px; margin: 0 0 4px; }
+  details.ac { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  details.ac summary { cursor: pointer; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+  details.ac ul { list-style: none; padding-left: 4px; margin: 10px 0 2px; }
+  details.ac li { margin: 10px 0; padding-left: 26px; position: relative; font-size: 14.5px; }
+  details.ac li::before { content: "☐"; position: absolute; left: 2px; top: 0; color: var(--pending); font-size: 15px; }
+  details.ac li.done::before { content: "☑"; color: var(--ok); }
+  details.ac li b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .cols h4 { margin: 0 0 6px; }
+  .cols ul { margin: 0; padding-left: 20px; font-size: 14px; }
+  .cols li { margin: 5px 0; }
+  footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  code { background: var(--panel); border-radius: 4px; padding: 1px 5px; font-size: .92em; }
+  .tablewrap { overflow-x: auto; margin: 12px 0; }
+  table.md { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+  table.md th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 12px; border-bottom: 2px solid var(--line); white-space: nowrap; }
+  table.md td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.md tr:last-child td { border-bottom: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Suggestions from the Owned Backlog</h1>
+<div class="meta">Topic: Home shows up to three games from the person's own backlog as suggestions for what to play next. Each one gives a plain reason: it matches the genres they rate highly, someone they follow is playing it, or it is short. From a suggestion they can put the game in Up Next, start playing it, or set it aside for now. &nbsp;·&nbsp; Author: Nail Badiullin</div>
+<div class="statusbar">
+  <span class="status-chip">Draft</span>
+  <span class="progress">Verification: <span class="bar"><i style="width:0%"></i></span> 0 of 51 criteria verified</span>
+</div>
+<h2 id="glance">At a glance</h2>
+<div class="glance"><ul><li>Home gains a &quot;Something else?&quot; section with up to three games from your own backlog: owned, released Want games not already in Up Next.</li>
+<li>Each suggestion has one plain reason: you rate its genre highly, someone you follow is playing or played it, or it's short (3 evenings or less).</li>
+<li>The section stays hidden until SavePoint knows something about you: at least one taste or followed-person suggestion. A short game never appears alone.</li>
+<li>Picks are chosen once a day and take turns. A pick leaves immediately when its game or its reason stops qualifying, and the next game in line replaces it.</li>
+<li>From a suggestion you can Put in Up Next, Start playing or say Not now (hidden for 14 days), with the app's usual Undo.</li></ul></div>
+<h2 id="decisions">Decisions to approve</h2>
+<p class="meta">These are the judgment calls in this spec — the things a reviewer might want to challenge. Everything else follows from them.</p>
+<table class="decisions">
+  <tr><th>Decision</th><th>Choice</th><th>Source</th></tr>
+<tr>
+    <td>Why build this</td>
+    <td>To solve choice paralysis when the current game doesn't fit tonight<span class="why">The author browses the library or doesn't play at all; the product metric is 'next game picked from Up Next or a suggestion'</span></td>
+    <td><span class="src interview">Interview</span></td>
+  </tr>
+<tr>
+    <td>Where suggestions live</td>
+    <td>Home only, after Also playing and before Coming soon<span class="why">Your own choices stay on top, and the first Up Next cover stays visible on a phone</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>How many</td>
+    <td>Up to 3, one of each kind<span class="why">Research shows short, varied lists are easier to choose from than long ones</span></td>
+    <td><span class="src interview">Interview</span> <span class="src web">Web</span></td>
+  </tr>
+<tr>
+    <td>Taste by genre</td>
+    <td>Included: SavePoint starts keeping every game's genres, including games already in libraries<span class="why">Genres are the core taste signal, but today they're only shown on a game's page and never kept</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Highly rated genre</td>
+    <td>3 or more rated games averaging 4 stars or more<span class="why">Raised from the assumed 2, to avoid weak 'you like X' claims</span></td>
+    <td><span class="src interview">Interview</span></td>
+  </tr>
+<tr>
+    <td>Followed-person signal</td>
+    <td>Playing or played in the last 90 days, public profiles only, never their rating<span class="why">Keeps the privacy promises of earlier specs; 'praise' is out</span></td>
+    <td><span class="src interview">Interview</span> <span class="src code">Codebase</span></td>
+  </tr>
+<tr>
+    <td>Short game</td>
+    <td>3 evenings or less at your own evening length<span class="why">Fits a weekend; research shows 'short' alone is a weak reason, so it's never the only pick</span></td>
+    <td><span class="src interview">Interview</span> <span class="src web">Web</span></td>
+  </tr>
+<tr>
+    <td>Hidden until enough signal</td>
+    <td>Show the section only when a taste or followed-person pick exists<span class="why">No generic picks for a brand-new person</span></td>
+    <td><span class="src interview">Interview</span></td>
+  </tr>
+<tr>
+    <td>Rotation</td>
+    <td>Picks chosen once a day, taking turns, with Not now hiding a game for 14 days<span class="why">Calm and predictable; avoids the 'suggests games I already finished' complaint other apps get</span></td>
+    <td><span class="src interview">Interview</span> <span class="src web">Web</span></td>
+  </tr>
+<tr>
+    <td>Out of scope</td>
+    <td>Urgency, a time input, settings for individual reasons, suggestions outside Home, the soft Playing limit<span class="why">No subscription data yet; scope kept small; the soft limit gets its own spec</span></td>
+    <td><span class="src interview">Interview</span></td>
+  </tr>
+</table>
+
+<h2 id="findings">Findings that shaped this spec</h2>
+<p class="meta">What the research phase discovered and where it landed. The technical detail behind each finding lives in <code>research-notes.md</code>.</p>
+<div class="tabs">
+  <div class="tabbar" role="tablist">
+<button class="active" role="tab" onclick="tab(0, this)">Codebase exploration <span class="count">· 5</span></button>
+<button class="" role="tab" onclick="tab(1, this)">Web research <span class="count">· 5</span></button>
+<button class="" role="tab" onclick="tab(2, this)">Knowledge base <span class="count">· 0</span></button>
+  </div>
+<div class="tabpanel active"><ul class="findings"><li>Home has no space for suggestions; the last Home redesign (spec 028) left them out on purpose.<span class="impact">→ New section placed below the existing rules for what stays on screen</span></li>
+<li>Genres are shown on a game's page but never kept.<span class="impact">→ New requirement: SavePoint keeps every game's genres</span></li>
+<li>Games added in bulk by the Steam sync have no length until their page is opened.<span class="impact">→ Short-game picks need a known length; games without one show no length</span></li>
+<li>Following is one-way; profiles are private by default; ratings are never shared.<span class="impact">→ Followed-person reason is status only, from public profiles</span></li>
+<li>Games are 'owned' unless switched off; Up Next accepts not-owned and unreleased games.<span class="impact">→ Suggestions define their own eligibility rules</span></li></ul></div>
+<div class="tabpanel "><ul class="findings"><li>Short, varied lists (about 5 items) satisfy people as much as long ones, with less difficulty choosing.<span class="impact">→ At most 3 picks, one per reason</span></li>
+<li>Grouvee's random picker is criticised for suggesting games people already played.<span class="impact">→ Done games are never suggested; picks take turns</span></li>
+<li>Very short backlog games (5 hours or less) are finished least often.<span class="impact">→ A short game never appears on its own</span></li>
+<li>Users expect a dismissed recommendation to disappear immediately.<span class="impact">→ Not now removes the pick at once, with Undo</span></li>
+<li>Another app called 'SavePoint' (Two Average Gamers) sells a paid 'pick from what you own' feature.<span class="impact">→ No change to the spec; relevant to naming (spec 027)</span></li></ul></div>
+<div class="tabpanel "><div class="empty">Not configured: the owner turned off knowledge-source discovery on 2026-11-10.</div></div>
+</div>
+<h2>Requirements</h2>
+<section class="req" id="r-terms-used-below">
+  <h3><span>Terms used below</span><span class="provrow"></span></h3>
+  
+  <p class="prose"><strong>Library:</strong> every game a person has added to SavePoint, by hand or from Steam.</p>
+<p class="prose"><strong>Statuses:</strong> each library game is <strong>Want</strong> (not started), <strong>Playing</strong> or <strong>Done</strong>. A Done game may carry a private reason, <strong>Finished</strong> or <strong>Let go</strong> (stopped playing it, which is a normal ending). Only its owner sees that reason.</p>
+<p class="prose"><strong>Owned:</strong> a library game the person has not marked &quot;I don't own it yet&quot;. Games are owned by default.</p>
+<p class="prose"><strong>Backlog:</strong> the person's owned Want games.</p>
+<p class="prose"><strong>Up Next:</strong> the person's short, ordered queue of up to 5 games to play soon.</p>
+<p class="prose"><strong>Home:</strong> the first screen after signing in. In order, it shows the &quot;Continue …?&quot; question, the Up Next shelf, &quot;Also playing&quot; (or &quot;Nothing playing right now&quot; when no game is Playing), &quot;Coming soon&quot;, and a one-line count of games by status.</p>
+<p class="prose"><strong>Phone layout / desktop layout:</strong> SavePoint's two layouts. Screens narrower than 768 pixels use the phone layout; wider screens use the desktop layout.</p>
+<p class="prose"><strong>Today:</strong> the calendar day on the person's device, in the device's time zone.</p>
+<p class="prose"><strong>Game catalogue:</strong> the outside game database SavePoint gets each game's cover, release date, genres and length from.</p>
+<p class="prose"><strong>Genre:</strong> a category of game from the game catalogue, such as &quot;Roguelike&quot;, &quot;Platform&quot; or &quot;Role-playing (RPG)&quot;. A game can have several, or none.</p>
+<p class="prose"><strong>Evening:</strong> the person's usual play-session length, set in Settings (default 1¾ hours). A game's length is the time the game catalogue gives for reaching the credits, divided by the evening length. It is rounded to the nearest whole evening (halves round up), and is never less than one. It reads &quot;One evening&quot; or &quot;About N evenings&quot;. A game with no time in the game catalogue has no known length.</p>
+<p class="prose"><strong>Rating:</strong> the person's own score for a game, shown as half-stars from 0.5 to 5.</p>
+<p class="prose"><strong>Followed person:</strong> someone the person follows. Following is one-way. A followed person's activity is visible only while their profile is public. Their <strong>name</strong> is the display name shown on their profile, or their username when they have no display name.</p>
+<p class="prose"><strong>Steam sync:</strong> connecting a Steam account and pressing Sync brings the Steam library into SavePoint. Its &quot;Also add all games&quot; option adds every found game to the library at once, without opening each game's page.</p>
+<p class="prose"><strong>Undo message:</strong> the short message with an <strong>Undo</strong> button that SavePoint already shows at the bottom of the screen after a status change. Suggestions use the same message, with the same placement and duration.</p>
+<p class="prose"><strong>Suggestion:</strong> a backlog game that Home puts forward as a possible next game, with a reason.</p>
+<p class="prose">#### 2.1 Where suggestions appear</p>
+<p class="prose">Home gains a <strong>suggestions section</strong>. It sits after &quot;Also playing&quot; (or after &quot;Nothing playing right now&quot; when no game is Playing) and before &quot;Coming soon&quot;.</p>
+<p class="prose">The section's heading is &quot;<strong>Something else?</strong>&quot;</p>
+<p class="prose">It holds <strong>at most three suggestions</strong>. They sit side by side in the desktop layout and stacked one above another in the phone layout.</p>
+<p class="prose">Nothing above the section moves. In the phone layout, the &quot;Continue …?&quot; question and the first Up Next cover stay fully visible without scrolling, as they are without the section.</p>
+<p class="prose">Suggestions appear <strong>only on the signed-in person's own Home</strong>. They never appear on a profile, to followers, or to anyone else.</p>
+<p class="prose">#### 2.2 Which games can be suggested</p>
+<p class="prose">A game can be suggested only if <strong>all</strong> of these are true:</p>
+<p class="prose">it is in the person's library with the status <strong>Want</strong>;</p>
+<p class="prose">it is <strong>owned</strong> (not marked &quot;I don't own it yet&quot;);</p>
+<p class="prose">it is <strong>not in Up Next</strong>;</p>
+<p class="prose">it is <strong>already released</strong>, as of today. A game with no release date (&quot;TBA&quot;) is not released. A game whose release date is known only to the month or year counts as released only once that month or year has ended. These are the same rules the &quot;Continue …?&quot; question and &quot;Coming soon&quot; use.</p>
+<p class="prose">Playing games, Done games, not-owned games and unreleased games are never suggested.</p>
+<p class="prose">#### 2.3 The three kinds of suggestion and their reasons</p>
+<p class="prose">Each suggestion belongs to one of three kinds. Each kind appears <strong>at most once</strong>, so the section holds up to three suggestions, each for a different reason. They appear, and are chosen, in this order: <strong>taste</strong>, then <strong>followed person</strong>, then <strong>short game</strong>. A kind with no qualifying game is simply absent.</p>
+<p class="prose"><strong>A game appears at most once.</strong> If the game that would be a kind's suggestion is already shown for an earlier kind, that kind skips it and takes its next qualifying game (2.5). If it has none, the kind is absent.</p>
+<p class="prose"><strong>1. Taste: &quot;You rate {genre} games highly&quot;</strong></p>
+<p class="prose">A genre counts as one the person <strong>rates highly</strong> when they have rated at least <strong>3</strong> games in their library in it, and those ratings average <strong>4 stars or more</strong>.</p>
+<p class="prose">Ratings on every game in the person's library count, whatever its status and whether or not it is owned. Ratings on games removed from the library don't count.</p>
+<p class="prose">A game qualifies for taste when at least one of its genres is rated highly. All qualifying games share one turn order (2.5), whatever their genre.</p>
+<p class="prose">The reason names one of the game's highly rated genres: the one with the highest average rating, then the one with more rated games, then the first alphabetically.</p>
+<p class="prose"><strong>2. Followed person: &quot;{name} is playing this&quot; / &quot;{name} played this&quot;</strong></p>
+<p class="prose">A game qualifies when a followed person with a public profile <strong>currently</strong> has it as Playing or Done, and moved it to that status in the <strong>last 90 days</strong>. If that person later moves the game back to Want or removes it, it no longer qualifies because of them.</p>
+<p class="prose">The reason reads &quot;{name} is playing this&quot; when that person's game is Playing, and &quot;{name} played this&quot; when it is Done.</p>
+<p class="prose">When several followed people qualify for the same game, the reason names the one whose change was most recent.</p>
+<p class="prose">A name too long for one line is shortened with &quot;…&quot;.</p>
+<p class="prose">The reason <strong>never</strong> reveals the followed person's rating, notes, whether they finished or let go of the game, or whether they own it.</p>
+<p class="prose"><strong>3. Short game: &quot;A short one: {length}&quot;</strong></p>
+<p class="prose">A game qualifies when its length, in the person's evenings and rounded as described in Terms, is <strong>3 evenings or less</strong>.</p>
+<p class="prose">The reason reads &quot;A short one: one evening&quot; or &quot;A short one: about N evenings&quot;.</p>
+<p class="prose">A game with no known length never qualifies.</p>
+<p class="prose"><strong>What every suggestion shows</strong></p>
+<p class="prose">The game's cover, its title, and the reason in one line.</p>
+<p class="prose">Its length (&quot;One evening&quot; / &quot;About N evenings&quot;) when known and the reason doesn't already include it. With no known length, no length is shown, and there is no &quot;unknown&quot; label.</p>
+<p class="prose">#### 2.4 When the section appears</p>
+<p class="prose">The section appears only when at least one <strong>taste</strong> or <strong>followed-person</strong> suggestion exists. A short-game suggestion is never shown on its own: SavePoint doesn't yet know enough about the person, so nothing is suggested.</p>
+<p class="prose">When the section is hidden, Home shows <strong>nothing in its place</strong>: no heading, no empty message, no prompt to rate more games.</p>
+<p class="prose">#### 2.5 How suggestions change over time</p>
+<p class="prose"><strong>Chosen once a day.</strong> The suggestions are chosen the first time the person opens Home each day. They stay the same for the rest of the day, however often Home is opened. If the section is hidden at that first visit, it stays hidden until the next day. Changes during the day only remove and replace suggestions, as described below.</p>
+<p class="prose"><strong>Taking turns.</strong> Within each kind, the qualifying game that has gone longest without being shown as that kind's suggestion is chosen next. Games never shown for that kind come first, oldest-added to the library first. A game uses its turn only on a day it is actually shown. A day the person doesn't open Home uses no turns. A game hidden with &quot;Not now&quot; is skipped while hidden, then rejoins in its usual place.</p>
+<p class="prose"><strong>Leaving immediately.</strong> A suggestion leaves the section as soon as either of these happens, from Home or anywhere else:</p>
+<p class="prose"><strong>Replacement.</strong> When a suggestion leaves, the next game in that kind's turn order takes its place, if there is one. If not, the section shows one fewer suggestion. If no taste or followed-person suggestion remains, the section disappears. A replacement uses up its turn.</p>
+<p class="prose">#### 2.6 What the person can do with a suggestion</p>
+<p class="prose">Each suggestion offers three actions. Tapping its cover or title opens the game's page.</p>
+<p class="prose"><strong>Put in Up Next</strong></p>
+<p class="prose"><strong>Start playing</strong></p>
+<p class="prose"><strong>Not now</strong></p>
+<p class="prose">#### 2.7 SavePoint knows every game's genres</p>
+<p class="prose">For taste suggestions to work, SavePoint keeps the genres of every game in every library, from the game catalogue. This includes games added before this change, and games added by the Steam sync's &quot;Also add all games&quot; option whose pages have never been opened.</p>
+<p class="prose">Nothing changes in how genres are shown on a game's page.</p>
+<p class="prose">A game the game catalogue lists with no genres can't be a taste suggestion. It can still be suggested for another reason.</p>
+  <details class="ac"><summary>Acceptance criteria — 51 (0 verified)</summary><ul>
+<li class="">Given the person has suggestions and at least two Playing games, when they open Home, then a section headed &quot;Something else?&quot; appears below &quot;Also playing&quot; and above &quot;Coming soon&quot;.</li>
+<li class="">Given the person has suggestions and no Playing games, when they open Home, then the section appears below &quot;Nothing playing right now&quot; and above &quot;Coming soon&quot;.</li>
+<li class="">Given the person has one Playing game, three Up Next games and suggestions, when they open Home on a 390×844 phone screen without scrolling, then the &quot;Continue …?&quot; question and the whole first Up Next cover are visible.</li>
+<li class="">Given at least two qualifying games exist for each kind of suggestion, when the person opens Home, then the section shows exactly three suggestions.</li>
+<li class="">Given another signed-in person views this person's public profile, when they look anywhere on it, then no suggestion of this person's is shown.</li>
+<li class="">Given a Want game marked &quot;I don't own it yet&quot; in a genre the person rates highly, when they open Home, then that game is not among the suggestions.</li>
+<li class="">Given a Want game in Up Next in a genre the person rates highly, when they open Home, then that game is not among the suggestions.</li>
+<li class="">Given an owned Want game in a genre the person rates highly whose release date is next month, when they open Home, then that game is not among the suggestions.</li>
+<li class="">Given an owned Want game whose release date is known only as the current year, when the person opens Home, then that game is not among the suggestions.</li>
+<li class="">Given a Done game in a genre the person rates highly, when they open Home, then that game is not among the suggestions.</li>
+<li class="">Given the person has rated three roguelike games 4, 4.5 and 5 stars, Roguelike is the only genre they rate highly, and exactly one owned, released Want roguelike is in their backlog outside Up Next, when they open Home, then the first suggestion is that game with the reason &quot;You rate Roguelike games highly&quot;.</li>
+<li class="">Given the person has rated exactly two roguelike games, both 5 stars, when they open Home, then no suggestion gives a roguelike-based reason.</li>
+<li class="">Given the person has rated three platform games 3, 3.5 and 4 stars, when they open Home, then no suggestion gives a platform-based reason.</li>
+<li class="">Given a backlog game is both Roguelike and Platform, and the person's roguelike ratings average 4.5 stars while their platform ratings average 4 stars, when that game is the taste suggestion, then its reason reads &quot;You rate Roguelike games highly&quot;.</li>
+<li class="">Given a person they follow with a public profile started playing a game in the person's backlog 10 days ago, and no other followed-person activity exists, when the person opens Home, then one suggestion is that game with the reason &quot;{that person's name} is playing this&quot;.</li>
+<li class="">Given a person they follow with a public profile marked a game in the person's backlog Done 20 days ago, and no other followed-person activity exists, when the person opens Home, then that suggestion reads &quot;{that person's name} played this&quot;, with no rating, no &quot;finished&quot; or &quot;let go&quot;, and no mention of ownership.</li>
+<li class="">Given the only followed-person activity on a backlog game happened 120 days ago, when the person opens Home, then no followed-person suggestion appears for it.</li>
+<li class="">Given a person they follow has a private profile and is playing a game in the person's backlog, when the person opens Home, then no suggestion mentions that person.</li>
+<li class="">Given the person's evening is 105 minutes and the only short game in their backlog takes 3 hours to the credits, when they open Home and a taste or followed-person suggestion also exists, then the short-game suggestion is that game with the reason &quot;A short one: about 2 evenings&quot;.</li>
+<li class="">Given a backlog game with no known length is the taste suggestion, when the person looks at it, then no length and no &quot;unknown&quot; label appear under it.</li>
+<li class="">Given qualifying games exist for all three kinds and no game qualifies for more than one kind, when the person opens Home, then the section shows three suggestions in the order taste, followed person, short game, each with a different reason.</li>
+<li class="">Given the only short game in the backlog is also the taste suggestion, when the person opens Home, then it appears once, as the taste suggestion, and there is no short-game suggestion.</li>
+<li class="">Given no followed person qualifies and taste and short-game suggestions exist, when the person opens Home, then the section shows two suggestions and neither mentions a followed person.</li>
+<li class="">Given a new person who has rated no games and follows no one, when they open Home, then there is no suggestions section and no message about suggestions.</li>
+<li class="">Given a person with no taste or followed-person suggestion but with a short game in their backlog, when they open Home, then there is no suggestions section.</li>
+<li class="">Given a person has rated two roguelike games 5 stars each, has an owned, released Want roguelike outside Up Next, and sees no suggestions section, when they rate a third roguelike game 4.5 stars and open Home the next day, then the suggestions section appears with &quot;You rate Roguelike games highly&quot;.</li>
+<li class="">Given a person whose backlog is empty, when they open Home, then there is no suggestions section.</li>
+<li class="">Given the person saw three suggestions this morning, when they open Home again this evening without having changed anything, then the same three suggestions appear in the same order.</li>
+<li class="">Given at least two games qualify for each kind, when the person opens Home on two consecutive days, then each kind shows a different game on the second day than on the first.</li>
+<li class="">Given exactly three backlog games qualify as short games, none of them qualifies for taste or followed person, and a taste suggestion exists every day, when the person opens Home on three consecutive days, then each of the three is the short-game suggestion exactly once.</li>
+<li class="">Given the person opened Home on Monday and not on Tuesday, when they open Home on Wednesday, then each kind shows the game that would have been shown on Tuesday.</li>
+<li class="">Given a game is suggested on Home, when the person marks it &quot;I don't own it yet&quot; from the library and returns to Home, then that game is no longer suggested.</li>
+<li class="">Given a taste suggestion is shown and another game qualifies for taste, when the person starts the suggested game from its game page and returns to Home, then the other game is now the taste suggestion.</li>
+<li class="">Given a followed-person suggestion names someone, when that person makes their profile private and the person reopens Home the same day, then no suggestion mentions them.</li>
+<li class="">Given a person had no suggestions section when they first opened Home today, when they rate games during the day so that a genre becomes highly rated and reopen Home the same day, then there is still no suggestions section.</li>
+<li class="">Given Up Next holds 3 games, when the person taps &quot;Put in Up Next&quot; on a suggestion, then the game appears fourth on the Up Next shelf and is no longer among the suggestions.</li>
+<li class="">Given Up Next holds 5 games, when the person taps &quot;Put in Up Next&quot; on a suggestion, then they see &quot;Up Next holds 5 games. Remove one to add this.&quot; and the suggestion stays in the section.</li>
+<li class="">When the person taps &quot;Start playing&quot; on a suggestion, then the game becomes Playing, leaves the suggestions, and the Undo message appears.</li>
+<li class="">Given the person just started a game from a suggestion and another game replaced it, when they tap Undo, then the started game is Want again and back in its old place, and the replacement is gone from the section.</li>
+<li class="">Given 3 games are already Playing, when the person taps &quot;Start playing&quot; on a suggestion, then the game becomes Playing and no extra question appears.</li>
+<li class="">When the person taps &quot;Not now&quot; on a suggestion, then it leaves the section immediately and the Undo message &quot;Hidden for 2 weeks&quot; appears.</li>
+<li class="">Given the person tapped &quot;Not now&quot; on a game, when they open the library, then that game's status, Up Next position and ownership are unchanged.</li>
+<li class="">Given the person tapped &quot;Not now&quot; on a taste suggestion and another game qualifies for taste, when they look at the section, then the other game has taken its place.</li>
+<li class="">Given the only taste or followed-person suggestion is hidden with &quot;Not now&quot;, when the person looks at Home, then the section is gone and the Undo message &quot;Hidden for 2 weeks&quot; is still visible.</li>
+<li class="">Given the person tapped &quot;Not now&quot; on a game 13 days ago, when they open Home, then that game is not among the suggestions.</li>
+<li class="">Given the person tapped &quot;Not now&quot; on the only taste-qualifying game 14 days ago, and it still qualifies, when they open Home, then it is the taste suggestion.</li>
+<li class="">Given the person tapped &quot;Not now&quot; and then Undo, when they look at the section, then the game is back in its old place.</li>
+<li class="">When the person taps a suggestion's cover or title, then the game's page opens.</li>
+<li class="">Given the person rates roguelikes highly, and their only roguelike backlog game was added by the Steam sync's &quot;Also add all games&quot; option and its page has never been opened, when they open Home, then that game is the taste suggestion with &quot;You rate Roguelike games highly&quot;.</li>
+<li class="">Given the person rates roguelikes highly and has no roguelike in their backlog, when they add a released roguelike they own and open Home the next day, then that game is the taste suggestion.</li>
+<li class="">Given a backlog game the game catalogue lists with no genres, when the person opens Home, then it never appears with a &quot;You rate … games highly&quot; reason.</li>
+</ul></details>
+</section>
+<h2 id="scope">3. Scope and Boundaries</h2>
+<div class="cols"><div><h4>In-Scope</h4><ul><li>A suggestions section on Home with up to three suggestions: taste (genres rated highly), followed person (playing or played in the last 90 days, public profiles only), and short game (3 evenings or less).</li>
+<li>Which games can be suggested (owned, released Want games not in Up Next).</li>
+<li>Showing the section only when there is a taste or followed-person suggestion.</li>
+<li>Choosing suggestions once a day, taking turns within each kind, and removing a suggestion as soon as its game or its reason stops qualifying.</li>
+<li>Actions on a suggestion: Put in Up Next, Start playing, Not now (hidden for 14 days), each with the app's usual Undo where it applies, and opening the game page.</li>
+<li>SavePoint keeping every game's genres, including games already in libraries.</li></ul></div>
+<div><h4>Out-of-Scope</h4><ul><li><strong>Suggestions anywhere other than Home</strong>, such as the library, game pages or the wishlist. This was the owner's decision.</li>
+<li><strong>Settings to turn individual reasons on or off</strong>, such as &quot;don't use people I follow&quot;. This was the owner's decision.</li>
+<li><strong>Urgency</strong>, such as a game leaving a subscription soon. This needs subscription awareness, a later roadmap item. No &quot;waiting a long time&quot; reason replaces it.</li>
+<li><strong>Asking how much time the person has</strong> (&quot;tonight&quot;, &quot;a weekend&quot;). Length appears only as a reason.</li>
+<li><strong>Followed people's ratings or praise.</strong> Ratings stay private, as before.</li>
+<li><strong>Suggesting games the person doesn't own or that aren't released</strong>, including discovering games from a store or the game catalogue. This is a standing product rule.</li>
+<li><strong>AI-written or free-text recommendations.</strong> This is a standing product non-goal.</li>
+<li><strong>Marking a game &quot;Let go&quot; or permanently hiding it from a suggestion.</strong> Only &quot;Not now&quot; is offered. Letting a game go stays available from the game itself.</li>
+<li><strong>The soft limit on Playing games</strong> (asking &quot;put one aside?&quot; when starting a fourth game). It will be specified separately and then apply everywhere a game can be started.</li>
+<li>Any change to the &quot;Continue …?&quot; question, the Up Next shelf, &quot;Also playing&quot;, &quot;Coming soon&quot; or the counts line.</li></ul></div></div>
+<h2>Change Log</h2>
+<footer>
+  This page is a <strong>review lens</strong> — the canonical, normative contract is <code>functional-spec.md</code> in this directory; approvals bind to it, and the technical detail behind the findings lives in <code>research-notes.md</code>.<br>
+  Generated 2026-12-04 from functional-spec.md (6a3a259288e7), status <em>Draft</em> — 51 criteria, 0 verified. Rendered by AWOS (/awos:spec).
+</footer>
+</main>
+<script>
+  function tab(i, el) {
+    document.querySelectorAll('.tabbar button').forEach(function (b, j) { b.classList.toggle('active', j === i); });
+    document.querySelectorAll('.tabpanel').forEach(function (p, j) { p.classList.toggle('active', j === i); });
+  }
+</script>
+</body>
+</html>
