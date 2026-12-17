@@ -489,10 +489,11 @@ model SuggestionPick {
 }
 
 model SuggestionDay {
-  userId       String   @id
-  User         user     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day          DateTime @db.Date
+  userId       String           @id
+  User         user             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          DateTime         @db.Date
   sectionShown Boolean
+  shownKinds   SuggestionKind[] @default([])
 }
 
 model SuggestionSnooze {

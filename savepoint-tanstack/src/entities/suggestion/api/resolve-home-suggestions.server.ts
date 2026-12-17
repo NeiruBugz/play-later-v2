@@ -17,7 +17,11 @@ const CANDIDATE_FINDERS: Partial<
   SHORT: findShortCandidate,
 };
 
-type DayMarker = { day: string; sectionShown: boolean };
+type DayMarker = {
+  day: string;
+  sectionShown: boolean;
+  shownKinds: SuggestionKind[];
+};
 type TodaysPick = { libraryItemId: number; kind: SuggestionKind };
 
 async function readDayMarker(
@@ -25,7 +29,7 @@ async function readDayMarker(
   userId: string
 ): Promise<DayMarker | null> {
   const rows = await tx.$queryRaw<DayMarker[]>`
-    SELECT day::text AS day, "sectionShown"
+    SELECT day::text AS day, "sectionShown", "shownKinds"::text[] AS "shownKinds"
     FROM "SuggestionDay"
     WHERE "userId" = ${userId}`;
   return rows[0] ?? null;
@@ -60,13 +64,15 @@ async function writeDayMarker(
   tx: SuggestionTransaction,
   userId: string,
   today: string,
-  sectionShown: boolean
+  sectionShown: boolean,
+  shownKinds: SuggestionKind[]
 ): Promise<void> {
   await tx.$executeRaw`
-    INSERT INTO "SuggestionDay" ("userId", day, "sectionShown")
-    VALUES (${userId}, ${today}::date, ${sectionShown})
+    INSERT INTO "SuggestionDay" ("userId", day, "sectionShown", "shownKinds")
+    VALUES (${userId}, ${today}::date, ${sectionShown}, ${shownKinds}::text[]::"SuggestionKind"[])
     ON CONFLICT ("userId") DO UPDATE
-      SET day = EXCLUDED.day, "sectionShown" = EXCLUDED."sectionShown"`;
+      SET day = EXCLUDED.day, "sectionShown" = EXCLUDED."sectionShown",
+        "shownKinds" = EXCLUDED."shownKinds"`;
 }
 
 function laterDay(a: string, b: string): string {
@@ -125,9 +131,7 @@ export async function resolveHomeSuggestions(
 
     const todaysPicks = await readTodaysPicks(tx, userId, today);
     const kindsToResolve = decidedToday
-      ? KIND_ORDER.filter((kind) =>
-          todaysPicks.some((pick) => pick.kind === kind)
-        )
+      ? KIND_ORDER.filter((kind) => marker.shownKinds.includes(kind))
       : KIND_ORDER;
 
     const suggestions = await findForKinds(
@@ -139,7 +143,10 @@ export async function resolveHomeSuggestions(
     );
     const showSection = carriesTheSection(suggestions);
 
-    if (!decidedToday) await writeDayMarker(tx, userId, today, showSection);
+    if (!decidedToday) {
+      const shownKinds = showSection ? suggestions.map(({ kind }) => kind) : [];
+      await writeDayMarker(tx, userId, today, showSection, shownKinds);
+    }
     if (!showSection) return [];
 
     for (const suggestion of suggestions)

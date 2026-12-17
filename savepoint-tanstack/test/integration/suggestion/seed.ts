@@ -126,3 +126,9 @@ export async function readPickRows(db: Db, userId: string) {
     WHERE li."userId" = ${userId}
     ORDER BY p."shownAt", p."libraryItemId"`;
 }
+
+export async function readShownKinds(db: Db, userId: string) {
+  const rows = await db.$queryRaw<Array<{ shownKinds: string[] }>>`
+    SELECT "shownKinds"::text[] AS "shownKinds" FROM "SuggestionDay" WHERE "userId" = ${userId}`;
+  return rows[0]?.shownKinds ?? null;
+}
