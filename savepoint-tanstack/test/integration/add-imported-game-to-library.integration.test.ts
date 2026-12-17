@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { addImportedGameToLibrary } from "@/entities/library-item/api/add-imported-game-to-library.server";
-import { NotFoundError } from "@/shared/lib/errors";
+import {
+  addImportedGameToLibrary,
+  MATCHED_SINCE_READ,
+} from "@/entities/library-item/api/add-imported-game-to-library.server";
+import { ConflictError, NotFoundError } from "@/shared/lib/errors";
 
 import {
   createGame,
@@ -125,6 +128,47 @@ describe(addImportedGameToLibrary, () => {
         igdbMatchStatus: "MATCHED",
         gameId,
       });
+    });
+  });
+
+  describe("given the sync adds a game the user matched by hand since the sync read it", () => {
+    let userId: string;
+    let manualPickGameId: string;
+    let importedGameId: string;
+    let failure: unknown;
+
+    beforeEach(async () => {
+      userId = (await createUser(db.prisma)).id;
+      const syncReadGameId = (await createGame(db.prisma)).id;
+      manualPickGameId = (await createGame(db.prisma)).id;
+      importedGameId = (
+        await createImportedGame(db.prisma, {
+          userId,
+          igdbMatchStatus: "MATCHED",
+          gameId: manualPickGameId,
+        })
+      ).id;
+
+      failure = await addImportedGameToLibrary({
+        userId,
+        importedGameId,
+        gameId: syncReadGameId,
+        status: "WANT",
+        unlessMatchedSinceRead: true,
+      }).catch((error: unknown) => error);
+    });
+
+    it("refuses with MATCHED_SINCE_READ", () => {
+      expect(failure).toBeInstanceOf(ConflictError);
+      expect((failure as ConflictError).context?.code).toBe(MATCHED_SINCE_READ);
+    });
+
+    it("keeps the user's pick and adds nothing", async () => {
+      expect(await elements.importedGame(importedGameId)).toMatchObject({
+        igdbMatchStatus: "MATCHED",
+        gameId: manualPickGameId,
+      });
+      expect(await elements.libraryItemsOf(userId)).toEqual([]);
     });
   });
 

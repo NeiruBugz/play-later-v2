@@ -11,10 +11,14 @@ import {
   type ImportableRow,
 } from "@/entities/imported-game/api/find-importable-rows-in-chunk.server";
 import { findLookupCandidates } from "@/entities/imported-game/api/find-lookup-candidates.server";
-import { addImportedGameToLibrary } from "@/entities/library-item/api/add-imported-game-to-library.server";
+import {
+  addImportedGameToLibrary,
+  MATCHED_SINCE_READ,
+} from "@/entities/library-item/api/add-imported-game-to-library.server";
 import { igdbPacer } from "@/shared/api/igdb/pacer";
 import { createLogger } from "@/shared/lib";
 import { prisma } from "@/shared/lib/db.server";
+import { ConflictError } from "@/shared/lib/errors";
 import { isUniqueViolationOn } from "@/shared/lib/prisma";
 
 import type { EnrichMessage } from "../model/messages";
@@ -102,12 +106,21 @@ async function addGameInOwnTransaction(
       importedGameId: row.id,
       gameId: row.gameId,
       status: calculateSmartStatus(row),
+      unlessMatchedSinceRead: true,
     });
   } catch (error) {
-    if (!isUniqueViolationOn(error, USER_GAME_UNIQUE_FIELDS)) throw error;
+    if (
+      !isUniqueViolationOn(error, USER_GAME_UNIQUE_FIELDS) &&
+      !(
+        error instanceof ConflictError &&
+        error.context?.code === MATCHED_SINCE_READ
+      )
+    ) {
+      throw error;
+    }
     logger.info(
       { importedGameId: row.id },
-      "Another writer added the game first; skipping it"
+      "Another writer added or matched the game first; skipping it"
     );
   }
 }
