@@ -17,10 +17,11 @@ import {
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
 import { GREY_COVER_JPEG, RED_COVER_JPEG } from "../support/cover-jpegs.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 const fetchMock = vi.fn<typeof fetch>();
 
 const IGDB_ID = 76340;
@@ -48,10 +49,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(async (resource) =>
-    resource === "/game_time_to_beats" ? [] : [IGDB_GAME]
-  );
+  igdb.seedGame(IGDB_GAME);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   await db.prisma.game.deleteMany();

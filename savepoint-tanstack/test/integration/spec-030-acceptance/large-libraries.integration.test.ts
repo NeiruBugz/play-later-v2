@@ -34,9 +34,10 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
   makeOwnedGames,
+  seedSteamCatalogue,
   STEAM_ID_64,
   stubSteam,
 } from "../storefront-sync/stubs.ts";
@@ -48,7 +49,7 @@ vi.hoisted(() => {
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 const GAMES_PER_IGDB_REQUEST = 200;
 const LARGE_TEST_TIMEOUT_MS = 120_000;
@@ -96,8 +97,6 @@ const actions = {
 };
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(externalGamesResponder({}));
   await wipeSyncTables(db);
   aliceId = (await createUser(db.prisma, { steamId64: STEAM_ID_64 })).id;
 });
@@ -138,6 +137,7 @@ describe("@spec: 030-background-storefront-import @regression a Steam library of
           userId: aliceId,
           gameId: game.id,
           status: "DONE",
+          createdAt: LONG_AGO,
         });
         await db.prisma.importedGame.create({
           data: {
@@ -151,16 +151,12 @@ describe("@spec: 030-background-storefront-import @regression a Steam library of
           },
         });
       }
-      igdbFetchMock.mockImplementation(
-        externalGamesResponder(
-          Object.fromEntries(
-            owned
-              .slice(
-                REMOVED + IN_LIBRARY,
-                REMOVED + IN_LIBRARY + CATALOGUE_KNOWN
-              )
-              .map((game) => [game.appid, igdbGame(game.appid, game.name)])
-          )
+      seedSteamCatalogue(
+        igdb,
+        Object.fromEntries(
+          owned
+            .slice(REMOVED + IN_LIBRARY, REMOVED + IN_LIBRARY + CATALOGUE_KNOWN)
+            .map((game) => [game.appid, igdbGame(game.appid, game.name)])
         )
       );
       stubSteam(owned);
@@ -185,7 +181,7 @@ describe("@spec: 030-background-storefront-import @regression a Steam library of
     );
 
     it("looks up the games in requests of at most 200", () => {
-      const requests = igdbFetchMock.mock.calls.length;
+      const requests = igdb.requests.length;
       const lookedUpRemotely = OWNED - REMOVED - IN_LIBRARY;
 
       expect(requests).toBe(
@@ -219,7 +215,7 @@ describe("@spec: 030-background-storefront-import @regression a first sync of 1,
     });
 
     it("needs only five IGDB requests, one per 200 games", () => {
-      expect(igdbFetchMock.mock.calls).toHaveLength(5);
+      expect(igdb.requests).toHaveLength(5);
     });
   });
 });

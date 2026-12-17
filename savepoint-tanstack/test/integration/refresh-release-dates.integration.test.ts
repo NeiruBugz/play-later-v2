@@ -25,10 +25,12 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = igdbFetch as ReturnType<typeof vi.fn>;
+const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(igdbFetchMock);
 
 let db: IsolatedDatabase;
 
@@ -45,7 +47,6 @@ const NOW = new Date("2026-11-12T12:00:00Z");
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  igdbFetchMock.mockReset();
   await db.prisma.libraryItem.deleteMany();
   await db.prisma.game.deleteMany();
   await db.prisma.user.deleteMany();
@@ -65,24 +66,6 @@ const toBeAnnouncedInIgdb = (igdbId: number) => ({
   id: igdbId,
   release_dates: [{ date_format: 7 }],
 });
-
-function igdbAnswers(gamesById: Record<number, unknown>) {
-  igdbFetchMock.mockImplementation((_resource: string, query: string) => {
-    const askedIds = (/where id = \(([^)]*)\)/.exec(query)?.[1] ?? "")
-      .split(",")
-      .map((id) => Number(id.trim()));
-    return Promise.resolve(
-      askedIds.flatMap((id) => (id in gamesById ? [gamesById[id]] : []))
-    );
-  });
-}
-
-const askedIgdbIds = () =>
-  igdbFetchMock.mock.calls.flatMap(([, query]: unknown[]) =>
-    (/where id = \(([^)]*)\)/.exec(String(query))?.[1] ?? "")
-      .split(",")
-      .map((id) => Number(id.trim()))
-  );
 
 const readGame = (id: string) =>
   db.prisma.game.findUniqueOrThrow({ where: { id } });
@@ -126,7 +109,7 @@ describe("refreshReleaseDatesWorker", () => {
     });
 
     it("does not ask IGDB anything", () => {
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
   });
 
@@ -145,7 +128,7 @@ describe("refreshReleaseDatesWorker", () => {
       });
       gameId = game.id;
       await createLibraryItem(db.prisma, { userId: secondUserId, gameId });
-      igdbAnswers({ [liveGames.day.id]: liveGames.day });
+      igdb.seedGame(liveGames.day);
 
       result = await refreshReleaseDatesWorker(firstUserId);
     });
@@ -187,7 +170,7 @@ describe("refreshReleaseDatesWorker", () => {
           ...stateOfStoredDay("2026-11-25", 3),
         })
       ).id;
-      igdbAnswers({ [liveGames.year.id]: liveGames.year });
+      igdb.seedGame(liveGames.year);
 
       await refreshReleaseDatesWorker(userId);
     });
@@ -213,9 +196,7 @@ describe("refreshReleaseDatesWorker", () => {
           ...stateOfStoredDay("2026-11-25", 3),
         })
       ).id;
-      igdbAnswers({
-        [liveGames.tbd.id]: toBeAnnouncedInIgdb(liveGames.tbd.id),
-      });
+      igdb.seedGame(toBeAnnouncedInIgdb(liveGames.tbd.id));
 
       await refreshReleaseDatesWorker(userId);
     });
@@ -244,7 +225,7 @@ describe("refreshReleaseDatesWorker", () => {
           releaseDateCheckedAt: null,
         })
       ).id;
-      igdbAnswers({ [liveGames.q2.id]: liveGames.q2 });
+      igdb.seedGame(liveGames.q2);
 
       result = await refreshReleaseDatesWorker(userId);
     });
@@ -274,7 +255,7 @@ describe("refreshReleaseDatesWorker", () => {
           releaseDateCheckedAt: daysBefore(9),
         })
       ).id;
-      igdbAnswers({ [liveGames.day.id]: liveGames.day });
+      igdb.seedGame(liveGames.day);
 
       await refreshReleaseDatesWorker(userId);
     });
@@ -301,7 +282,7 @@ describe("refreshReleaseDatesWorker", () => {
           ...stateOfStoredDay("2026-11-13", 3),
         })
       ).id;
-      igdbAnswers({ [liveGames.day.id]: liveGames.day });
+      igdb.seedGame(liveGames.day);
 
       result = await refreshReleaseDatesWorker(userId);
     });
@@ -328,7 +309,7 @@ describe("refreshReleaseDatesWorker", () => {
           ...stateOfStoredDay("2026-11-25", 3),
         })
       ).id;
-      igdbAnswers({ 424_242: { id: 424_242 } });
+      igdb.seedGame({ id: 424_242 });
 
       await refreshReleaseDatesWorker(userId);
     });
@@ -358,8 +339,6 @@ describe("refreshReleaseDatesWorker", () => {
           ...stateOfStoredDay("2026-11-25", 3),
         })
       ).id;
-      igdbAnswers({});
-
       firstResult = await refreshReleaseDatesWorker(userId);
     });
 
@@ -378,11 +357,11 @@ describe("refreshReleaseDatesWorker", () => {
     });
 
     it("does not ask IGDB about it again on the next visit", async () => {
-      igdbFetchMock.mockClear();
+      igdb.clearRequests();
 
       const secondResult = await refreshReleaseDatesWorker(userId);
 
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
       expect(secondResult).toEqual({ checked: 0, updated: 0 });
     });
   });
@@ -401,8 +380,6 @@ describe("refreshReleaseDatesWorker", () => {
           releaseDateCheckedAt: null,
         })
       ).id;
-      igdbAnswers({});
-
       await refreshReleaseDatesWorker(userId);
     });
 
@@ -415,11 +392,11 @@ describe("refreshReleaseDatesWorker", () => {
     });
 
     it("does not ask IGDB about it again on the next visit", async () => {
-      igdbFetchMock.mockClear();
+      igdb.clearRequests();
 
       await refreshReleaseDatesWorker(userId);
 
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
   });
 
@@ -442,7 +419,7 @@ describe("refreshReleaseDatesWorker", () => {
           ...stateOfStoredDay("2026-11-25", 3),
         })
       ).id;
-      igdbAnswers({ [liveGames.day.id]: liveGames.day });
+      igdb.seedGame(liveGames.day);
 
       result = await refreshReleaseDatesWorker(userId);
     });
@@ -517,11 +494,9 @@ describe("refreshReleaseDatesWorker", () => {
       ]);
       dueIgdbIds = dueGames.map((game) => game.igdbId);
       notDueIgdbIds = notDueGames.map((game) => game.igdbId);
-      igdbAnswers({
-        [liveGames.day.id]: liveGames.day,
-        [liveGames.month.id]: liveGames.month,
-        [liveGames.q1.id]: liveGames.q1,
-      });
+      igdb.seedGame(liveGames.day);
+      igdb.seedGame(liveGames.month);
+      igdb.seedGame(liveGames.q1);
 
       result = await refreshReleaseDatesWorker(userId);
     });
@@ -531,9 +506,11 @@ describe("refreshReleaseDatesWorker", () => {
     });
 
     it("asks IGDB about the due games and nobody else's", () => {
-      expect([...askedIgdbIds()].sort()).toEqual([...dueIgdbIds].sort());
+      expect([...igdb.gameIdsRequested().flat()].sort()).toEqual(
+        [...dueIgdbIds].sort()
+      );
       for (const igdbId of notDueIgdbIds) {
-        expect(askedIgdbIds()).not.toContain(igdbId);
+        expect(igdb.gameIdsRequested().flat()).not.toContain(igdbId);
       }
     });
   });
@@ -558,7 +535,7 @@ describe("refreshReleaseDatesWorker", () => {
         }),
       ]);
       gameIds = games.map((game) => game.id);
-      igdbFetchMock.mockRejectedValue(
+      igdb.failWith(
         new IgdbHttpError("IGDB 429 Too Many Requests", {
           status: 429,
           statusText: "Too Many Requests",

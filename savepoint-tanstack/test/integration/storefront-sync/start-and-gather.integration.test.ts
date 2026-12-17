@@ -72,18 +72,16 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
-import {
-  externalGamesResponder,
-  STEAM_ID_64,
-  stubSteam,
-  THREE_GAMES,
-} from "./stubs.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
+import { STEAM_ID_64, stubSteam, THREE_GAMES } from "./stubs.ts";
 
 vi.hoisted(() => {
   process.env.STOREFRONT_SYNC_QUEUE = "inline";
 });
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
+
+installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -110,8 +108,6 @@ const elements = {
 let aliceId: string;
 
 beforeEach(async () => {
-  vi.mocked(igdbFetch).mockReset();
-  vi.mocked(igdbFetch).mockImplementation(externalGamesResponder({}));
   await db.prisma.importJob.deleteMany();
   await db.prisma.importedGame.deleteMany();
   await db.prisma.user.deleteMany();

@@ -15,10 +15,11 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 const IGDB_ID = 76340;
 const GAME_SLUG = "elden-ring";
@@ -45,22 +46,14 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
+  igdb.seedGame(IGDB_GAME);
   await db.prisma.game.deleteMany();
 });
-
-function igdbAnswers(timesToBeat: () => Promise<unknown>) {
-  igdbFetchMock.mockImplementation(async (resource) =>
-    resource === "/game_time_to_beats" ? timesToBeat() : [IGDB_GAME]
-  );
-}
 
 describe(getGameDetails, () => {
   describe("given a signed-out viewer opens a game IGDB has times for", () => {
     it("returns the time to credits and the time to 100%", async () => {
-      igdbAnswers(async () => [
-        { id: 1, game_id: IGDB_ID, hastily: 36_000, completely: 90_000 },
-      ]);
+      igdb.seedTimesToBeat(IGDB_ID, { hastily: 36_000, completely: 90_000 });
 
       const result = await getGameDetails({ slug: GAME_SLUG });
 
@@ -71,14 +64,9 @@ describe(getGameDetails, () => {
     });
 
     it("keeps the times so the next view does not ask IGDB again", async () => {
-      igdbAnswers(async () => [
-        { id: 1, game_id: IGDB_ID, hastily: 36_000, completely: 90_000 },
-      ]);
+      igdb.seedTimesToBeat(IGDB_ID, { hastily: 36_000, completely: 90_000 });
       await getGameDetails({ slug: GAME_SLUG });
-      const timesCalls = () =>
-        igdbFetchMock.mock.calls.filter(
-          ([resource]) => resource === "/game_time_to_beats"
-        ).length;
+      const timesCalls = () => igdb.requestsTo("/game_time_to_beats").length;
       const callsAfterFirstView = timesCalls();
 
       const second = await getGameDetails({ slug: GAME_SLUG });
@@ -90,8 +78,6 @@ describe(getGameDetails, () => {
 
   describe("given IGDB has no times for the game", () => {
     it("returns the page with both times empty", async () => {
-      igdbAnswers(async () => []);
-
       const result = await getGameDetails({ slug: GAME_SLUG });
 
       expect(result.game.slug).toBe(GAME_SLUG);
@@ -104,15 +90,8 @@ describe(getGameDetails, () => {
 
   describe("given IGDB answers the times request slowly", () => {
     it("returns the page without times after at most 1.5 seconds", async () => {
-      igdbAnswers(
-        () =>
-          new Promise((resolve) =>
-            setTimeout(
-              () => resolve([{ game_id: IGDB_ID, hastily: 36_000 }]),
-              SLOW_IGDB_MS
-            )
-          )
-      );
+      igdb.seedTimesToBeat(IGDB_ID, { hastily: 36_000 });
+      igdb.answerSlowly("/game_time_to_beats", SLOW_IGDB_MS);
       const startedAt = Date.now();
 
       const result = await getGameDetails({ slug: GAME_SLUG });

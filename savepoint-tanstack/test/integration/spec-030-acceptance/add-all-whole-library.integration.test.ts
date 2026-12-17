@@ -32,8 +32,9 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
+  seedSteamCatalogue,
   STEAM_ID_64,
   stubSteam,
 } from "../storefront-sync/stubs.ts";
@@ -45,7 +46,7 @@ vi.hoisted(() => {
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -97,17 +98,15 @@ const actions = {
       name: `Played ${daysAgo} days ago`,
       daysAgo,
     }));
-    igdbFetchMock.mockImplementation(
-      externalGamesResponder({
-        ...Object.fromEntries(
-          played.map((game) => [
-            game.appid,
-            igdbGame(9000 + game.appid, game.name),
-          ])
-        ),
-        [UNPLACEABLE_APP_ID]: null,
-      })
-    );
+    seedSteamCatalogue(igdb, {
+      ...Object.fromEntries(
+        played.map((game) => [
+          game.appid,
+          igdbGame(9000 + game.appid, game.name),
+        ])
+      ),
+      [UNPLACEABLE_APP_ID]: null,
+    });
     stubSteam([
       ...played.map((game) =>
         steamGame(game.appid, game.name, {
@@ -125,8 +124,6 @@ const actions = {
 };
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(externalGamesResponder({}));
   await wipeSyncTables(db);
   aliceId = (await createUser(db.prisma, { steamId64: STEAM_ID_64 })).id;
 });
@@ -186,9 +183,7 @@ describe("@spec: 030-background-storefront-import @regression a sync with 'Also 
       const APP_ID = 80;
 
       beforeEach(async () => {
-        igdbFetchMock.mockImplementation(
-          externalGamesResponder({ [APP_ID]: igdbGame(9080, "Edge Of Week") })
-        );
+        seedSteamCatalogue(igdb, { [APP_ID]: igdbGame(9080, "Edge Of Week") });
         stubSteam([
           steamGame(APP_ID, "Edge Of Week", {
             playtime: 120,

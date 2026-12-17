@@ -16,10 +16,11 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 const NO_DELAY = { delayBetweenRequestsMs: 0 };
 
 let db: IsolatedDatabase;
@@ -33,19 +34,13 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
   await db.prisma.game.deleteMany();
 });
 
 function igdbKnowsTimesFor(knownIgdbIds: number[]) {
-  igdbFetchMock.mockImplementation(async (_resource, query) => {
-    const asked = /game_id = \(?([\d,\s]+)\)?/.exec(query)?.[1] ?? "";
-    return asked
-      .split(",")
-      .map((id) => Number(id.trim()))
-      .filter((id) => knownIgdbIds.includes(id))
-      .map((id) => ({ id, game_id: id, hastily: 36_000, completely: 90_000 }));
-  });
+  for (const igdbId of knownIgdbIds) {
+    igdb.seedTimesToBeat(igdbId, { hastily: 36_000, completely: 90_000 });
+  }
 }
 
 describe(backfillGameEnrichment, () => {
@@ -90,13 +85,13 @@ describe(backfillGameEnrichment, () => {
       await createGame(db.prisma);
       igdbKnowsTimesFor([game.igdbId]);
       await backfillGameEnrichment(NO_DELAY);
-      igdbFetchMock.mockClear();
+      igdb.clearRequests();
     });
 
     it("asks IGDB for nothing on a rerun", async () => {
       await backfillGameEnrichment(NO_DELAY);
 
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
     });
 
     it("reports the same coverage on a rerun", async () => {

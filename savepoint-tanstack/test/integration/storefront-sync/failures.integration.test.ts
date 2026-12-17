@@ -72,8 +72,9 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
+  seedSteamCatalogue,
   STEAM_ID_64,
   stubSteam,
   stubSteamBody,
@@ -87,6 +88,8 @@ vi.hoisted(() => {
 });
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
+
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -167,8 +170,6 @@ const actions = {
 };
 
 beforeEach(async () => {
-  vi.mocked(igdbFetch).mockReset();
-  vi.mocked(igdbFetch).mockImplementation(externalGamesResponder({}));
   await db.prisma.importJob.deleteMany();
   await db.prisma.importedGame.deleteMany();
   await db.prisma.libraryItem.deleteMany();
@@ -455,14 +456,12 @@ describe("a Steam disconnect while a sync is running", () => {
 });
 
 function igdbFetchFindsCounterStrike() {
-  vi.mocked(igdbFetch).mockImplementation(
-    externalGamesResponder({
-      "730": {
-        id: 1,
-        name: "Counter-Strike 2",
-        slug: "counter-strike-2",
-        game_type: 0,
-      },
-    })
-  );
+  seedSteamCatalogue(igdb, {
+    "730": {
+      id: 1,
+      name: "Counter-Strike 2",
+      slug: "counter-strike-2",
+      game_type: 0,
+    },
+  });
 }

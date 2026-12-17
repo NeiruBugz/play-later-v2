@@ -1,13 +1,7 @@
 import { z } from "zod";
 
-import { createLogger } from "@/shared/lib";
-import { UpstreamError } from "@/shared/lib/errors";
-
-import { igdbContextFromThrown } from "./errors";
-import { igdbFetch } from "./fetch";
+import { queryIgdb } from "./query-igdb";
 import { SearchResponseItemSchema, type SearchResponseItem } from "./schemas";
-
-const logger = createLogger({ service: "igdb-match-steam-games" });
 
 const STEAM_EXTERNAL_GAME_SOURCE_ID = 1;
 const MAIN_GAME_TYPE = 0;
@@ -32,8 +26,6 @@ const ExternalGameRowSchema = z.object({
   uid: z.string(),
   game: SearchResponseItemSchema.optional(),
 });
-
-const ResponseSchema = z.array(ExternalGameRowSchema);
 
 function gameTypeOf(game: SearchResponseItem): number | undefined {
   return typeof game.game_type === "object"
@@ -75,34 +67,15 @@ export async function matchSteamGamesByAppIds(
     limit ${MAX_EXTERNAL_GAME_ROWS};
   `;
 
-  let response: unknown;
-  try {
-    response = await igdbFetch("/external_games", query);
-  } catch (cause) {
-    const igdbContext = igdbContextFromThrown(cause);
-    logger.error(
-      { err: cause, requested: appIds.length, ...igdbContext },
-      "IGDB Steam batch match transport failure"
-    );
-    throw new UpstreamError("IGDB Steam batch match failed", {
-      cause: cause instanceof Error ? cause.message : String(cause),
-      requested: appIds.length,
-      ...igdbContext,
-    });
-  }
+  const rows = await queryIgdb({
+    operation: "Steam batch match",
+    endpoint: "/external_games",
+    query,
+    rowSchema: ExternalGameRowSchema,
+    context: { requested: appIds.length },
+  });
 
-  const parsed = ResponseSchema.safeParse(response);
-  if (!parsed.success) {
-    logger.error(
-      { requested: appIds.length, issues: parsed.error.issues },
-      "IGDB Steam batch match response failed schema validation"
-    );
-    throw new UpstreamError("Invalid IGDB response for Steam batch match", {
-      requested: appIds.length,
-    });
-  }
-
-  for (const { uid, game } of parsed.data) {
+  for (const { uid, game } of rows) {
     if (!game) continue;
     const current = matches.get(uid);
     if (!current || isPreferredOver(game, current)) matches.set(uid, game);

@@ -1,16 +1,13 @@
 import { z } from "zod";
 
 import { ALLOWED_GAME_CATEGORIES } from "@/shared/api/igdb/constants";
-import { igdbFetch } from "@/shared/api/igdb/fetch";
 import { buildRelatedCollectionsQuery } from "@/shared/api/igdb/queries";
+import { queryIgdb } from "@/shared/api/igdb/query-igdb";
 import {
   RelatedCollectionsResponseItemSchema,
   type CollectionGameItem,
 } from "@/shared/api/igdb/schemas";
-import { createLogger } from "@/shared/lib";
-import { UpstreamError, ValidationError } from "@/shared/lib/errors";
-
-const logger = createLogger({ service: "game-related-collections" });
+import { ValidationError } from "@/shared/lib/errors";
 
 export interface RelatedGame {
   igdbId: number;
@@ -51,35 +48,15 @@ export async function getRelatedCollectionsForGame(params: {
   }
   const { igdbId } = parsed.data;
 
-  let response: unknown;
-  try {
-    response = await igdbFetch("/games", buildRelatedCollectionsQuery(igdbId));
-  } catch (cause) {
-    logger.error(
-      { error: cause, igdbId },
-      "IGDB get-related-collections transport failure"
-    );
-    throw new UpstreamError("IGDB get-related-collections failed", {
-      cause: cause instanceof Error ? cause.message : String(cause),
-      igdbId,
-    });
-  }
+  const rows = await queryIgdb({
+    operation: "get-related-collections",
+    endpoint: "/games",
+    query: buildRelatedCollectionsQuery(igdbId),
+    rowSchema: RelatedCollectionsResponseItemSchema,
+    context: { igdbId },
+  });
 
-  const validated = z
-    .array(RelatedCollectionsResponseItemSchema)
-    .safeParse(response);
-  if (!validated.success) {
-    logger.error(
-      { issues: validated.error.issues, igdbId },
-      "IGDB get-related-collections returned malformed response"
-    );
-    throw new UpstreamError(
-      "IGDB get-related-collections returned malformed response",
-      { igdbId }
-    );
-  }
-
-  const collections = validated.data[0]?.collections ?? [];
+  const collections = rows[0]?.collections ?? [];
 
   return collections
     .map((collection) => ({

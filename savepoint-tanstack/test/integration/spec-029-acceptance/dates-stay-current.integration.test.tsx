@@ -35,9 +35,7 @@ import {
   daysBeforeNow,
   exactDay,
   freezeTimeAt,
-  igdbAnswers,
-  igdbFetchMock,
-  igdbIdsAskedAbout,
+  igdb,
   igdbReportsExactDay,
   igdbReportsToBeAnnounced,
   igdbReportsYear,
@@ -112,7 +110,6 @@ afterAll(async () => {
 
 beforeEach(async () => {
   freezeTimeAt();
-  igdbFetchMock.mockReset();
   await wipeAllTables(db);
 });
 
@@ -166,9 +163,7 @@ describe("dates stay current", () => {
       await db.prisma.libraryItem.create({
         data: { userId: secondPersonId, gameId: game.id, status: "WANT" },
       });
-      igdbAnswers({
-        [GAME_IGDB_ID]: igdbReportsExactDay(GAME_IGDB_ID, "2026-11-13"),
-      });
+      igdb.seedGame(igdbReportsExactDay(GAME_IGDB_ID, "2026-11-13"));
       await actions.openHomeOrLibrary(firstPersonId);
     });
 
@@ -255,7 +250,7 @@ describe("dates stay current", () => {
       });
 
       it("does not ask the catalogue about the game a second time", () => {
-        expect(igdbIdsAskedAbout()).toEqual([GAME_IGDB_ID]);
+        expect(igdb.gameIdsRequested().flat()).toEqual([GAME_IGDB_ID]);
       });
 
       it("keeps the move recorded once, from the original date", () => {
@@ -268,9 +263,7 @@ describe("dates stay current", () => {
     describe("when the catalogue moves the date again a day later", () => {
       beforeEach(async () => {
         freezeTimeAt(new Date(NOW.getTime() + MILLISECONDS_PER_DAY));
-        igdbAnswers({
-          [GAME_IGDB_ID]: igdbReportsExactDay(GAME_IGDB_ID, "2026-12-05"),
-        });
+        igdb.seedGame(igdbReportsExactDay(GAME_IGDB_ID, "2026-12-05"));
         await actions.openHomeOrLibrary(firstPersonId);
         await actions.readLibrary(firstPersonId);
       });
@@ -296,9 +289,7 @@ describe("dates stay current", () => {
           releaseDateCheckedAt: daysBeforeNow(9),
         }),
       });
-      igdbAnswers({
-        [GAME_IGDB_ID]: igdbReportsExactDay(GAME_IGDB_ID, "2027-03-14"),
-      });
+      igdb.seedGame(igdbReportsExactDay(GAME_IGDB_ID, "2027-03-14"));
     });
 
     describe("when the person opens Upcoming releases before the check", () => {
@@ -363,7 +354,7 @@ describe("dates stay current", () => {
           releaseDateCheckedAt: THREE_DAYS_AGO,
         }),
       });
-      igdbAnswers({ [GAME_IGDB_ID]: catalogue });
+      igdb.seedGame(catalogue);
       await actions.openHomeOrLibrary(personId);
     });
 
@@ -406,9 +397,7 @@ describe("dates stay current", () => {
           releaseDateCheckedAt: THREE_DAYS_AGO,
         }),
       });
-      igdbAnswers({
-        [GAME_IGDB_ID]: igdbReportsExactDay(GAME_IGDB_ID, "2026-11-10"),
-      });
+      igdb.seedGame(igdbReportsExactDay(GAME_IGDB_ID, "2026-11-10"));
       await actions.openHomeOrLibrary(personId);
       await actions.readLibrary(personId);
     });
@@ -431,14 +420,12 @@ describe("dates stay current", () => {
           releaseDateCheckedAt: daysBeforeNow(40),
         }),
       });
-      igdbAnswers({
-        [GAME_IGDB_ID]: igdbReportsExactDay(GAME_IGDB_ID, "2026-12-01"),
-      });
+      igdb.seedGame(igdbReportsExactDay(GAME_IGDB_ID, "2026-12-01"));
       await actions.openHomeOrLibrary(personId);
     });
 
     it("never asks the catalogue about it", () => {
-      expect(igdbIdsAskedAbout()).toEqual([]);
+      expect(igdb.gameIdsRequested().flat()).toEqual([]);
     });
 
     describe("when the person opens the library", () => {
@@ -476,7 +463,7 @@ describe("dates stay current", () => {
           releaseDateCheckedAt: THREE_DAYS_AGO,
         }),
       });
-      igdbFetchMock.mockRejectedValue(new Error("IGDB is down"));
+      igdb.failWith(new Error("IGDB is down"));
     });
 
     describe("when the person opens Home", () => {
@@ -499,10 +486,8 @@ describe("dates stay current", () => {
     describe("when the catalogue is back on a later visit", () => {
       beforeEach(async () => {
         await actions.openHomeOrLibrary(personId);
-        igdbFetchMock.mockReset();
-        igdbAnswers({
-          [GAME_IGDB_ID]: igdbReportsExactDay(GAME_IGDB_ID, "2026-11-18"),
-        });
+        igdb.recover();
+        igdb.seedGame(igdbReportsExactDay(GAME_IGDB_ID, "2026-11-18"));
         await actions.openHomeOrLibrary(personId);
         await actions.readLibrary(personId);
       });

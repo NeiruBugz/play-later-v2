@@ -9,6 +9,7 @@ import {
 } from "vitest";
 
 import { searchLibraryAwareGamesWorker } from "@/entities/library-item/api/search-library-aware-games.worker";
+import { igdbFetch } from "@/shared/api/igdb/fetch";
 
 import {
   createGame,
@@ -19,11 +20,11 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
-const searchGames = vi.fn();
-vi.mock("@/shared/api/igdb", () => ({
-  searchGames: (...args: unknown[]) => searchGames(...args),
-}));
+vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
+
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -39,7 +40,6 @@ beforeEach(async () => {
   await db.prisma.libraryItem.deleteMany();
   await db.prisma.game.deleteMany();
   await db.prisma.user.deleteMany();
-  searchGames.mockReset();
 });
 
 const igdbGame = (id: number, name: string) => ({
@@ -68,17 +68,12 @@ describe("searchLibraryAwareGamesWorker", () => {
         gameId: unqueued.id,
         status: "WANT",
       });
-      searchGames.mockResolvedValue({
-        games: [
-          igdbGame(queued.igdbId, "Queued"),
-          igdbGame(unqueued.igdbId, "Unqueued"),
-          igdbGame(999_999, "Stranger"),
-        ],
-        count: 3,
-      });
+      igdb.seedGame(igdbGame(queued.igdbId, "Queued"));
+      igdb.seedGame(igdbGame(unqueued.igdbId, "Unqueued"));
+      igdb.seedGame(igdbGame(999_999, "Stranger"));
 
       const result = await searchLibraryAwareGamesWorker(user.id, {
-        name: "q",
+        name: "e",
       });
 
       expect(

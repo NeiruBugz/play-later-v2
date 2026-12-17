@@ -98,9 +98,9 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../../setup/isolated-db.ts";
+import { installFakeIgdb } from "../../support/fake-igdb.ts";
 import {
-  externalGamesResponder,
-  requestedSteamAppIds,
+  seedSteamCatalogue,
   STEAM_ID_64,
   steamLastPlayedDaysAgo,
   stubSteam,
@@ -114,7 +114,7 @@ vi.hoisted(() => {
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -184,7 +184,7 @@ const elements = {
     db.prisma.libraryItem.count({ where: { userId: aliceId } }),
   syncStatus: () => getSteamSyncStatusWorker(aliceId),
   igdbRequestedIds: (callIndex: number) =>
-    requestedSteamAppIds(String(igdbFetchMock.mock.calls[callIndex]?.[1])),
+    igdb.steamAppIdsRequested()[callIndex] ?? [],
 };
 
 const actions = {
@@ -266,15 +266,13 @@ const actions = {
         lookedUpAt: new Date("2024-01-01T00:00:00.000Z"),
       },
     });
-    igdbFetchMock.mockImplementation(
-      externalGamesResponder({
-        [STEAM_APP.playedThisWeek]: igdbGame(7101, "Played This Week"),
-        [STEAM_APP.setAsideMonthAgo]: igdbGame(7102, "Set Aside"),
-        [STEAM_APP.neverPlayed]: igdbGame(7103, "Never Played"),
-        [STEAM_APP.igdbCannotPlace]: null,
-        [STEAM_APP.removedByUser]: igdbGame(7106, "Removed By The User"),
-      })
-    );
+    seedSteamCatalogue(igdb, {
+      [STEAM_APP.playedThisWeek]: igdbGame(7101, "Played This Week"),
+      [STEAM_APP.setAsideMonthAgo]: igdbGame(7102, "Set Aside"),
+      [STEAM_APP.neverPlayed]: igdbGame(7103, "Never Played"),
+      [STEAM_APP.igdbCannotPlace]: null,
+      [STEAM_APP.removedByUser]: igdbGame(7106, "Removed By The User"),
+    });
     stubSteam([
       steamGame(STEAM_APP.playedThisWeek, "Played This Week", 2),
       steamGame(STEAM_APP.setAsideMonthAgo, "Set Aside", 30),
@@ -380,8 +378,6 @@ const actions = {
 };
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockImplementation(externalGamesResponder({}));
   await db.prisma.libraryItem.deleteMany();
   await db.prisma.importJob.deleteMany();
   await db.prisma.importedGame.deleteMany();
@@ -546,7 +542,7 @@ describe("add-all: a sync with the box ticked", () => {
     });
 
     it("has not asked IGDB or added anything yet", async () => {
-      expect(igdbFetchMock).not.toHaveBeenCalled();
+      expect(igdb.requests).toEqual([]);
       expect(await elements.libraryItemCount()).toBe(1);
     });
 

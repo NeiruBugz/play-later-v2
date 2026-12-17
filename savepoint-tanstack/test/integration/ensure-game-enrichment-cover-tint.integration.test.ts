@@ -18,10 +18,11 @@ import {
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
 import { GREY_COVER_JPEG, RED_COVER_JPEG } from "../support/cover-jpegs.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+installFakeIgdb(vi.mocked(igdbFetch));
 const fetchMock = vi.fn<typeof fetch>();
 
 const COVER_IMAGE_ID = "co1abc";
@@ -39,8 +40,6 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockResolvedValue([]);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   await db.prisma.game.deleteMany();

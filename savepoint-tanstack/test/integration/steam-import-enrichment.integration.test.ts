@@ -16,10 +16,11 @@ import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
 } from "../setup/isolated-db.ts";
+import { installFakeIgdb } from "../support/fake-igdb.ts";
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
 
-const igdbFetchMock = vi.mocked(igdbFetch);
+const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 
 let db: IsolatedDatabase;
 
@@ -32,8 +33,6 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  igdbFetchMock.mockReset();
-  igdbFetchMock.mockResolvedValue([]);
   await db.prisma.playthrough.deleteMany();
   await db.prisma.libraryItem.deleteMany();
   await db.prisma.game.deleteMany();
@@ -66,9 +65,10 @@ describe("importGameToLibraryWorker enrichment", () => {
   describe("given IGDB has times for the imported game", () => {
     it("stores the times on the game while importing it", async () => {
       const { game, run } = await importMatchedGame();
-      igdbFetchMock.mockResolvedValue([
-        { id: 1, game_id: game.igdbId, hastily: 36_000, completely: 90_000 },
-      ]);
+      igdb.seedTimesToBeat(game.igdbId, {
+        hastily: 36_000,
+        completely: 90_000,
+      });
 
       await run();
 
@@ -84,7 +84,7 @@ describe("importGameToLibraryWorker enrichment", () => {
   describe("given IGDB fails while enriching", () => {
     it("still imports the game into the library", async () => {
       const { game, run } = await importMatchedGame();
-      igdbFetchMock.mockRejectedValue(new Error("IGDB 500"));
+      igdb.failWith(new Error("IGDB 500"));
 
       const result = await run();
 
