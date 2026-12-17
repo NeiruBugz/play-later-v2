@@ -3,13 +3,10 @@ import { z } from "zod";
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
-import type {
-  LibraryItem,
-  Prisma,
-} from "../../../../shared/lib/prisma/client.ts";
+import type { LibraryItem } from "../../../../shared/lib/prisma/client.ts";
 import { libraryItemStatusSchema, UP_NEXT_MAX } from "../model";
 import type { SetLibraryItemStatusUndo } from "./set-library-item-status.server";
-import { lockUserQueue } from "./up-next-queue.server";
+import { lockUserQueue, restoreQueuePlace } from "./up-next-queue.server";
 
 const clampToQueue = (position: number) =>
   Math.min(Math.max(position, 1), UP_NEXT_MAX);
@@ -91,7 +88,6 @@ export async function restoreLibraryItem(
       });
     }
 
-    const current = await tx.libraryItem.findUniqueOrThrow({ where: { id } });
     const item = await tx.libraryItem.update({
       where: { id },
       data: {
@@ -101,49 +97,15 @@ export async function restoreLibraryItem(
       },
     });
 
-    const wantsQueuePlace =
-      snapshot.upNextPosition !== null &&
-      current.upNextPosition === null &&
-      snapshot.status !== "PLAYING";
-    if (!wantsQueuePlace) {
-      return { item, queueRestored: true };
-    }
-
-    const restored = await reinsertIntoQueue(
+    const { position, queueFull } = await restoreQueuePlace(
       tx,
       userId,
       id,
-      snapshot.upNextPosition as number
+      snapshot.upNextPosition
     );
-    if (!restored) return { item, queueRestored: false };
-    return { item: { ...item, upNextPosition: restored }, queueRestored: true };
+    return {
+      item: { ...item, upNextPosition: position },
+      queueRestored: !queueFull,
+    };
   });
-}
-
-async function reinsertIntoQueue(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  id: number,
-  wantedPosition: number
-): Promise<number | null> {
-  const queued = await tx.libraryItem.findMany({
-    where: { userId, upNextPosition: { not: null } },
-    orderBy: { upNextPosition: "desc" },
-    select: { id: true, upNextPosition: true },
-  });
-  if (queued.length >= UP_NEXT_MAX) return null;
-
-  const position = Math.min(wantedPosition, queued.length + 1);
-  for (const row of queued) {
-    if ((row.upNextPosition as number) < position) break;
-    await tx.libraryItem.update({
-      where: { id: row.id },
-      data: { upNextPosition: (row.upNextPosition as number) + 1 },
-    });
-  }
-  await tx.libraryItem.update({
-    where: { id },
-    data: { upNextPosition: position },
-  });
-  return position;
 }

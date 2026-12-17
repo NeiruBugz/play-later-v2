@@ -65,7 +65,7 @@ export const NEXT_STEP: Record<
   DONE: { label: "Play again", target: "PLAYING" },
 };
 
-export const UP_NEXT_MAX = 5;
+export { UP_NEXT_MAX } from "./up-next";
 
 export function getQueueMarker({
   status,

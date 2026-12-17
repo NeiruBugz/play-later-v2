@@ -28,6 +28,10 @@ Entities compose `shared/` only.
 - **Rule:** domain types are TS-first (`type X = Prisma.<X>WithRelations`); Zod is for input validation or genuine schema metadata only. **Why:** Prisma owns the shape; doubling with Zod creates drift.
 - **Rule:** status taxonomies and enum-like shapes live in `model/<noun>.ts` with the label-resolver colocated. **Why:** one place to extend the taxonomy + its label.
 
+### Up Next queue
+
+- **Rule:** `LibraryItem.upNextPosition` is written only by `entities/library-item/api/up-next-queue.server.ts` (`joinQueue`, `leaveQueue`, `moveInQueue`, `restoreQueuePlace`). Anything that deletes a queued item calls `leaveQueue` first. **Why:** the lock, cap, gap-closing and Playing-exclusion rules live in one place; see CONTEXT.md "Up Next queue".
+
 ### UI (`ui/`)
 
 - **Rule:** entity UI is display-only — no mutations, no `useServerFn`, no event handlers (beyond navigation `<Link>` clicks). **Why:** mutation surfaces belong in features.

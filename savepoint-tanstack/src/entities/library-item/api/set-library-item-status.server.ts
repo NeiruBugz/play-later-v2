@@ -7,7 +7,7 @@ import type {
   LibraryItemStatus,
   Prisma,
 } from "../../../../shared/lib/prisma/client.ts";
-import { compactQueueAfter, lockUserQueue } from "./up-next-queue.server";
+import { leaveQueue, lockUserQueue } from "./up-next-queue.server";
 
 export type LibraryItemStatusSnapshot = {
   status: LibraryItemStatus;
@@ -97,16 +97,8 @@ export async function setLibraryItemStatusInTx(
     }
   }
 
-  const leavesQueue = to === "PLAYING" && current.upNextPosition !== null;
-  if (leavesQueue) {
-    await tx.libraryItem.update({
-      where: { id },
-      data: { upNextPosition: null },
-    });
-    await compactQueueAfter(tx, userId, current.upNextPosition as number);
-  }
-
   if (to === "PLAYING") {
+    await leaveQueue(tx, userId, id);
     const { _max } = await tx.playthrough.aggregate({
       where: { libraryItemId: id },
       _max: { ordinal: true },

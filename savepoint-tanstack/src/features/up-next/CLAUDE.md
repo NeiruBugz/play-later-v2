@@ -20,9 +20,9 @@ Each fn is a thin `createServerFn` wrapper (no `.server` suffix) over a
 
 ## Invariants
 
-- Every queue mutation (here and in `setLibraryItemStatus` /
-  `restoreLibraryItem`) holds the per-user advisory lock from
-  `up-next-queue.server.ts` before touching rows; concurrency tests assert it.
+- Every `upNextPosition` write goes through `up-next-queue.server.ts` (see
+  CONTEXT.md, "Up Next queue"): it owns the per-user advisory lock, the cap,
+  gap closing and Playing exclusion. Callers never touch the column.
 - The `(userId, upNextPosition)` unique index forbids transient duplicates:
   swaps null the moved row first, shifts run in the direction that frees a slot.
 - The "queue full" copy is keyed by `error.code` in `shared/lib/user-facing-error`.
