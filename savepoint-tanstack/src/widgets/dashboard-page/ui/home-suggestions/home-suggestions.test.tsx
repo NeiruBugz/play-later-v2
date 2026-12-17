@@ -10,10 +10,23 @@ const { suggestions } = vi.hoisted(() => ({
   suggestions: { current: [] as HomeSuggestion[] },
 }));
 
+vi.mock("@/features/up-next/api/add-to-up-next-fn", () => ({
+  addToUpNextFn: vi.fn(),
+}));
+vi.mock("@/features/up-next/api/remove-from-up-next-fn", () => ({
+  removeFromUpNextFn: vi.fn(),
+}));
+vi.mock("@/features/manage-library-entry/api/set-status-fn", () => ({
+  setStatusFn: vi.fn(),
+}));
+vi.mock("@/features/manage-library-entry/api/undo-status-fn", () => ({
+  undoStatusFn: vi.fn(),
+}));
 vi.mock("@/features/home-suggestions", () => ({
   useHomeSuggestions: () => suggestions.current,
 }));
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ invalidate: vi.fn() }),
   Link: ({
     to,
     children,

@@ -10,7 +10,7 @@ export function HomeSuggestions() {
   return (
     <section
       aria-labelledby="home-suggestions-heading"
-      className="mb-4 animate-in fade-in"
+      className="mb-4 animate-in fade-in not-has-[li]:hidden"
     >
       <SectionLabel id="home-suggestions-heading" className="mb-2">
         Something else?

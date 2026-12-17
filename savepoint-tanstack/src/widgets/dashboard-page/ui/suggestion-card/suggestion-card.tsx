@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
 
 import { useEveningMinutes } from "@/entities/session/model";
+import { useSetStatus } from "@/features/manage-library-entry/model/use-set-status";
+import { useUpNextMembership } from "@/features/up-next/model/use-up-next-membership";
 import { formatEvenings } from "@/shared/lib/evenings";
+import { Button } from "@/shared/ui/button";
 import { GameCover } from "@/shared/ui/game-cover";
 
 import type { SuggestionCardProps } from "./suggestion-card.type";
@@ -9,7 +12,22 @@ import { describeSuggestionReason } from "./suggestion-card.utility";
 
 export function SuggestionCard({ suggestion }: SuggestionCardProps) {
   const eveningMinutes = useEveningMinutes();
-  const { game, kind, reason } = suggestion;
+  const { libraryItemId, game, kind, reason } = suggestion;
+  const {
+    status,
+    setStatus,
+    isPending: isStatusPending,
+  } = useSetStatus({
+    id: libraryItemId,
+    gameTitle: game.title,
+    status: "WANT",
+    upNextPosition: null,
+  });
+  const upNext = useUpNextMembership({
+    id: libraryItemId,
+    gameTitle: game.title,
+    upNextPosition: null,
+  });
   const { subject, phrase } = describeSuggestionReason(
     reason,
     game.timeToCreditsSeconds,
@@ -19,9 +37,12 @@ export function SuggestionCard({ suggestion }: SuggestionCardProps) {
     kind === "SHORT"
       ? null
       : formatEvenings(game.timeToCreditsSeconds, eveningMinutes);
+  const isPending = isStatusPending || upNext.isPending;
+
+  if (status !== "WANT" || upNext.isQueued) return null;
 
   return (
-    <li className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-md">
+    <li className="flex items-start gap-3 rounded-xl border bg-card p-3 shadow-md">
       <Link
         to="/games/$slug"
         params={{ slug: game.slug }}
@@ -54,6 +75,27 @@ export function SuggestionCard({ suggestion }: SuggestionCardProps) {
             {length}
           </p>
         ) : null}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            disabled={isPending}
+            aria-label={`Start playing ${game.title}`}
+            onClick={() => void setStatus("PLAYING")}
+          >
+            Start playing
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isPending}
+            aria-label={`Put in Up Next: ${game.title}`}
+            onClick={() => void upNext.put()}
+          >
+            Put in Up Next
+          </Button>
+        </div>
       </div>
     </li>
   );

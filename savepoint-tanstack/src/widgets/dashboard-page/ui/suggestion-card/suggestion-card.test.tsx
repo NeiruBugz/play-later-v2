@@ -1,12 +1,36 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { Toaster } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { HomeSuggestion } from "@/entities/suggestion";
+import { ConflictError } from "@/shared/lib/errors";
 
 import { SuggestionCard } from "./suggestion-card";
 
+const { setStatusFnMock, undoStatusFnMock, addToUpNextFnMock, invalidateMock } =
+  vi.hoisted(() => ({
+    setStatusFnMock: vi.fn(),
+    undoStatusFnMock: vi.fn(),
+    addToUpNextFnMock: vi.fn(),
+    invalidateMock: vi.fn(),
+  }));
+
+vi.mock("@/features/manage-library-entry/api/set-status-fn", () => ({
+  setStatusFn: setStatusFnMock,
+}));
+vi.mock("@/features/manage-library-entry/api/undo-status-fn", () => ({
+  undoStatusFn: undoStatusFnMock,
+}));
+vi.mock("@/features/up-next/api/add-to-up-next-fn", () => ({
+  addToUpNextFn: addToUpNextFnMock,
+}));
+vi.mock("@/features/up-next/api/remove-from-up-next-fn", () => ({
+  removeFromUpNextFn: vi.fn(),
+}));
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ invalidate: invalidateMock }),
   Link: ({
     to,
     children,
@@ -71,6 +95,12 @@ function shortSuggestion(timeToCreditsSeconds: number | null): HomeSuggestion {
 }
 
 const elements = {
+  getStartPlaying: () =>
+    screen.getByRole("button", { name: "Start playing Hollow Knight" }),
+  getPutInUpNext: () =>
+    screen.getByRole("button", { name: "Put in Up Next: Hollow Knight" }),
+  queryCard: () => screen.queryByRole("link", { name: "Hollow Knight" }),
+  findUndo: () => screen.findByRole("button", { name: "Undo" }),
   getSentence: (text: string) => screen.getByTitle(text),
   getSubject: (name: string) => screen.getByText(name),
   getPhrase: (text: string) => screen.getByText(text),
@@ -82,15 +112,47 @@ const elements = {
   queryUnknown: () => screen.queryByText(/unknown/i),
 };
 
-function renderCard(suggestion: HomeSuggestion) {
-  render(
-    <ul>
-      <SuggestionCard suggestion={suggestion} />
-    </ul>
+function Tree({ suggestion }: { suggestion: HomeSuggestion | null }) {
+  return (
+    <>
+      <ul>{suggestion ? <SuggestionCard suggestion={suggestion} /> : null}</ul>
+      <Toaster />
+    </>
   );
 }
 
+function renderCard(suggestion: HomeSuggestion) {
+  const view = render(<Tree suggestion={suggestion} />);
+  const removeCard = () => view.rerender(<Tree suggestion={null} />);
+  return { removeCard };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+const PLAYING_RESULT = {
+  status: "PLAYING",
+  upNextPosition: null,
+  undo: { snapshot: {}, createdPlayId: null, closedPlayId: null },
+};
+
+const actions = {
+  startPlaying: () => userEvent.click(elements.getStartPlaying()),
+  putInUpNext: () => userEvent.click(elements.getPutInUpNext()),
+  undo: async () => userEvent.click(await elements.findUndo()),
+};
+
 describe("SuggestionCard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    invalidateMock.mockResolvedValue(undefined);
+  });
+
   describe("given a taste suggestion with a known length", () => {
     beforeEach(() => {
       renderCard(tasteSuggestion());
@@ -207,6 +269,99 @@ describe("SuggestionCard", () => {
     it("says only that it is a short one", () => {
       expect(elements.getSentence("A short one")).toBeVisible();
       expect(elements.getCard()).not.toHaveTextContent("null");
+    });
+  });
+
+  describe("given Start playing is pressed", () => {
+    let removeCard: () => void;
+
+    beforeEach(async () => {
+      setStatusFnMock.mockResolvedValue(PLAYING_RESULT);
+      ({ removeCard } = renderCard(tasteSuggestion()));
+      await actions.startPlaying();
+    });
+
+    it("moves the game to Playing and takes the card away", async () => {
+      expect(setStatusFnMock).toHaveBeenCalledWith({
+        data: { id: 1, to: "PLAYING" },
+      });
+      expect(elements.queryCard()).toBeNull();
+    });
+
+    it("offers Undo for the change", async () => {
+      expect(
+        await screen.findByText("Hollow Knight is now Playing")
+      ).toBeVisible();
+      expect(await elements.findUndo()).toBeVisible();
+    });
+
+    it("still undoes after the refreshed list dropped the card", async () => {
+      undoStatusFnMock.mockResolvedValue({
+        status: "WANT",
+        upNextPosition: null,
+        queueRestored: true,
+      });
+      await screen.findByText("Hollow Knight is now Playing");
+      removeCard();
+      await actions.undo();
+      await waitFor(() =>
+        expect(undoStatusFnMock).toHaveBeenCalledWith({
+          data: { id: 1, undo: PLAYING_RESULT.undo },
+        })
+      );
+    });
+  });
+
+  describe("given Put in Up Next is pressed and there is room", () => {
+    beforeEach(async () => {
+      addToUpNextFnMock.mockResolvedValue({ position: 2 });
+      renderCard(tasteSuggestion());
+      await actions.putInUpNext();
+    });
+
+    it("queues the game and takes the card away", async () => {
+      expect(
+        await screen.findByText("Hollow Knight is in Up Next")
+      ).toBeVisible();
+      expect(addToUpNextFnMock).toHaveBeenCalledWith({ data: { id: 1 } });
+      expect(elements.queryCard()).toBeNull();
+    });
+  });
+
+  describe("given Put in Up Next is pressed and Up Next is full", () => {
+    beforeEach(async () => {
+      addToUpNextFnMock.mockRejectedValue(
+        new ConflictError("raw", { code: "UP_NEXT_FULL" })
+      );
+      renderCard(tasteSuggestion());
+      await actions.putInUpNext();
+    });
+
+    it("explains that Up Next is full", async () => {
+      expect(
+        await screen.findByText(
+          "Up Next holds 5 games. Remove one to add this."
+        )
+      ).toBeVisible();
+    });
+
+    it("keeps the card", async () => {
+      await screen.findByText("Up Next holds 5 games. Remove one to add this.");
+      expect(elements.getStartPlaying()).toBeEnabled();
+      expect(elements.getPutInUpNext()).toBeEnabled();
+    });
+  });
+
+  describe("given Put in Up Next is still saving", () => {
+    beforeEach(async () => {
+      addToUpNextFnMock.mockReturnValue(deferred<unknown>().promise);
+      renderCard(tasteSuggestion());
+      await actions.putInUpNext();
+    });
+
+    it("disables both buttons", () => {
+      expect(elements.getStartPlaying()).toBeDisabled();
+      expect(elements.getPutInUpNext()).toBeDisabled();
     });
   });
 });

@@ -71,6 +71,12 @@ vi.mock("@/features/manage-library-entry/api/undo-status-fn", () => ({
 vi.mock("@/entities/session/model", () => ({
   useEveningMinutes: () => 105,
 }));
+vi.mock("@/features/up-next/api/add-to-up-next-fn", () => ({
+  addToUpNextFn: vi.fn(),
+}));
+vi.mock("@/features/up-next/api/remove-from-up-next-fn", () => ({
+  removeFromUpNextFn: vi.fn(),
+}));
 vi.mock("@/features/home-suggestions", () => ({
   useHomeSuggestions: () => homeSuggestions.current,
 }));
@@ -175,6 +181,10 @@ const elements = {
   getComingSoon: () => screen.getByRole("region", { name: "Coming soon" }),
   queryComingSoon: () => screen.queryByRole("region", { name: "Coming soon" }),
   getSuggestions: () => screen.getByRole("region", { name: "Something else?" }),
+  getHeadingsAbout: (title: string) =>
+    screen
+      .queryAllByRole("heading")
+      .filter((heading) => heading.textContent?.includes(title)),
   getCounts: () => screen.getByTestId("dashboard-counts-line"),
   // eslint-disable-next-line testing-library/no-node-access -- CoverTint exposes only data-tint and the --tint custom properties
   queryTintIn: (root: HTMLElement) => root.querySelector(TINT_SELECTOR),
@@ -567,6 +577,32 @@ describe("DashboardPage", () => {
         ];
         expect(sortedByPagePosition(inPageOrder)).toEqual(inPageOrder);
       });
+    });
+  });
+
+  describe("given three Playing games and a suggestion", () => {
+    beforeEach(async () => {
+      homeSuggestions.current = [tasteSuggestion];
+      setStatusFnMock.mockResolvedValue({
+        status: "PLAYING",
+        upNextPosition: null,
+        undo: { snapshot: {}, createdPlayId: null, closedPlayId: null },
+      });
+      invalidateMock.mockResolvedValue(undefined);
+      renderPage(threePlayingAndQueue);
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "Start playing Alien Isolation",
+        })
+      );
+    });
+
+    it("starts the suggested game without asking a second question", async () => {
+      expect(
+        await screen.findByText("Alien Isolation is now Playing")
+      ).toBeVisible();
+      expect(elements.getHeadingsAbout("Alien Isolation")).toEqual([]);
+      expect(elements.getQuestion("Continue Hades?")).toBeVisible();
     });
   });
 
