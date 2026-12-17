@@ -1,6 +1,8 @@
 import { prisma } from "@/shared/lib/db.server";
 
 import { KIND_ORDER, type HomeSuggestion, type SuggestionKind } from "../model";
+import { findFollowedCandidate } from "./find-followed-candidate.server";
+import { findShortCandidate } from "./find-short-candidate.server";
 import { findTasteCandidate } from "./find-taste-candidate.server";
 import type {
   FindSuggestionCandidate,
@@ -11,6 +13,8 @@ const CANDIDATE_FINDERS: Partial<
   Record<SuggestionKind, FindSuggestionCandidate>
 > = {
   TASTE: findTasteCandidate,
+  FOLLOWED: findFollowedCandidate,
+  SHORT: findShortCandidate,
 };
 
 type DayMarker = { day: string; sectionShown: boolean };

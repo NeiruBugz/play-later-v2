@@ -38,6 +38,7 @@ export type SeedGameOptions = {
   releaseDatePrecision?: "DAY" | "MONTH" | "QUARTER" | "YEAR" | "TBA" | null;
   libraryItem?: Partial<Parameters<typeof createLibraryItem>[1]>;
   title?: string;
+  timeToCreditsSeconds?: number | null;
 };
 
 const LONG_AGO = new Date("2020-01-01T00:00:00Z");
@@ -52,11 +53,13 @@ export async function seedLibraryGame(db: Db, options: SeedGameOptions) {
     releaseDatePrecision = "DAY",
     libraryItem = {},
     title,
+    timeToCreditsSeconds = null,
   } = options;
   const game = await createGame(db, {
     ...(title ? { title } : {}),
     releaseDate,
     releaseDatePrecision,
+    timeToCreditsSeconds,
     categoriesFetchedAt: categoriesFetched ? new Date() : null,
     genres: { create: genreIds.map((genreId) => ({ genreId })) },
     themes: { create: themeIds.map((themeId) => ({ themeId })) },

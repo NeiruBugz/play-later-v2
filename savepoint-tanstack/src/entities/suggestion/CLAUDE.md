@@ -17,8 +17,21 @@ person's own owned Want backlog, resolved once per device day.
 - `api/turn-order.sql.server` - `joinPickOfKind` (alias `p`) and `turnOrder`.
   Every kind query ends in `turnOrder(today)` then `LIMIT 1`.
 - `api/find-<kind>-candidate.server` - one best candidate per kind, shaped
-  `FindSuggestionCandidate` (`suggestion-search.type`). New kinds register in
-  `CANDIDATE_FINDERS` in `resolve-home-suggestions.server`.
+  `FindSuggestionCandidate` (`suggestion-search.type`), registered in
+  `CANDIDATE_FINDERS` in `resolve-home-suggestions.server`. A new kind adds a
+  finder and one registry entry.
+  - `find-taste-candidate`: a Want game from a genre or theme the person rates
+    highly (at least `TASTE_MIN_RATED` ratings, average at least
+    `TASTE_MIN_AVG_RATING`, over games whose categories were fetched). The
+    reason is the best qualifying category.
+  - `find-followed-candidate`: a Want game that a public person the viewer
+    follows is playing or has finished within `FOLLOWED_WINDOW_DAYS`. Only the
+    person's name and status leave the query.
+  - `find-short-candidate`: a Want game at most `SHORT_MAX_EVENINGS` of the
+    person's own evenings long. `SHORT_FOR_THE_PERSON` is
+    `2s < (2N + 1) * 60 * eveningMinutes` (the `formatEvenings` rounding), in
+    bigint so a huge length cannot overflow int4. An unknown or zero length
+    never qualifies.
 - `api/resolve-home-suggestions.server` - `resolveHomeSuggestions(userId,
 deviceDay)`: transaction, per-person advisory lock, day marker, per-kind loop.
 
