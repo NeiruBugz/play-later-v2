@@ -212,10 +212,7 @@ describe("importGameToLibraryWorker", () => {
         importedGameId: importedId,
         status: "DONE",
       });
-      const lookupsOtherThanCategories = igdb
-        .requestsTo("/games")
-        .filter(({ query }) => !query.includes("genres.id"));
-      expect(lookupsOtherThanCategories).toEqual([]);
+      expect(igdb.requestsTo("/games")).toEqual([]);
     });
   });
 

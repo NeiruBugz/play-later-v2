@@ -68,6 +68,8 @@ export const SearchResponseItemSchema = z.object({
   platforms: z.array(PlatformSchema).optional(),
   release_dates: z.array(ReleaseDateSchema).optional(),
   game_type: z.union([z.number(), GameTypeSchema]).optional(),
+  genres: z.array(IgdbCategorySchema).optional(),
+  themes: z.array(IgdbCategorySchema).optional(),
 });
 
 export type SearchResponseItem = z.infer<typeof SearchResponseItemSchema>;

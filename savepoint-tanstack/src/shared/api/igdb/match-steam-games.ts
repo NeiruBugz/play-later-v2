@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import { queryIgdb } from "./query-igdb";
-import { SearchResponseItemSchema, type SearchResponseItem } from "./schemas";
+import {
+  IgdbCategorySchema,
+  SearchResponseItemSchema,
+  type IgdbCategory,
+  type SearchResponseItem,
+} from "./schemas";
 
 const STEAM_EXTERNAL_GAME_SOURCE_ID = 1;
 const MAIN_GAME_TYPE = 0;
@@ -20,12 +25,43 @@ const EXTERNAL_GAME_FIELDS = [
   "game.release_dates.y",
   "game.release_dates.m",
   "game.release_dates.human",
+  "game.genres.id",
+  "game.genres.name",
+  "game.genres.slug",
+  "game.themes.id",
+  "game.themes.name",
+  "game.themes.slug",
 ].join(", ");
 
 const ExternalGameRowSchema = z.object({
   uid: z.string(),
-  game: SearchResponseItemSchema.optional(),
+  game: SearchResponseItemSchema.extend({
+    genres: z.unknown().optional(),
+    themes: z.unknown().optional(),
+  }).optional(),
 });
+
+const CategoriesSchema = z.array(IgdbCategorySchema);
+
+/**
+ * IGDB omits a category field for a game that has none: that is "checked,
+ * none" (`[]`). A malformed field makes both read as "not requested" (`undefined`),
+ * so the game still matches and its categories are fetched on a later view.
+ */
+function readCategories(field: unknown): IgdbCategory[] | undefined {
+  if (field === undefined) return [];
+  const parsed = CategoriesSchema.safeParse(field);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function readBothCategories(game: { genres?: unknown; themes?: unknown }): {
+  genres?: IgdbCategory[];
+  themes?: IgdbCategory[];
+} {
+  const genres = readCategories(game.genres);
+  const themes = readCategories(game.themes);
+  return genres && themes ? { genres, themes } : {};
+}
 
 function gameTypeOf(game: SearchResponseItem): number | undefined {
   return typeof game.game_type === "object"
@@ -77,8 +113,13 @@ export async function matchSteamGamesByAppIds(
 
   for (const { uid, game } of rows) {
     if (!game) continue;
+    const { genres, themes, ...identity } = game;
+    const match: SearchResponseItem = {
+      ...identity,
+      ...readBothCategories({ genres, themes }),
+    };
     const current = matches.get(uid);
-    if (!current || isPreferredOver(game, current)) matches.set(uid, game);
+    if (!current || isPreferredOver(match, current)) matches.set(uid, match);
   }
   return matches;
 }

@@ -217,3 +217,49 @@ describe(matchSteamGamesByAppIds, () => {
     });
   });
 });
+
+describe("categories in matchSteamGamesByAppIds", () => {
+  const shooter = { id: 5, name: "Shooter", slug: "shooter" };
+  const withCategories = (uid: string, id: number, extra: object) => ({
+    uid,
+    game: { ...gameRow(uid, id).game, ...extra },
+  });
+
+  beforeEach(() => {
+    igdbFetchMock.mockReset();
+  });
+
+  it("keeps listed categories and turns a missing key into an empty list", async () => {
+    igdbFetchMock.mockResolvedValue([
+      withCategories("1", 1, { genres: [shooter], themes: [] }),
+      gameRow("2", 2),
+    ]);
+
+    const matches = await matchSteamGamesByAppIds(["1", "2"]);
+
+    expect(matches.get("1")).toMatchObject({ genres: [shooter], themes: [] });
+    expect(matches.get("2")).toMatchObject({ genres: [], themes: [] });
+  });
+
+  it("keeps the match but leaves categories unrequested when one is malformed", async () => {
+    igdbFetchMock.mockResolvedValue([
+      withCategories("1", 1, { genres: [{ id: "x" }] }),
+      withCategories("2", 2, { genres: [shooter] }),
+    ]);
+
+    const matches = await matchSteamGamesByAppIds(["1", "2"]);
+
+    expect(matches.get("1")?.id).toBe(1);
+    expect(matches.get("1")?.genres).toBeUndefined();
+    expect(matches.get("1")?.themes).toBeUndefined();
+    expect(matches.get("2")?.genres).toEqual([shooter]);
+  });
+
+  it("asks IGDB for genres and themes", async () => {
+    igdbFetchMock.mockResolvedValue([]);
+    await matchSteamGamesByAppIds(["1"]);
+    expect(String(igdbFetchMock.mock.calls[0]?.[1])).toContain(
+      "game.themes.slug"
+    );
+  });
+});
