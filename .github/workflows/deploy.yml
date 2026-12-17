@@ -6,9 +6,10 @@ on:
   workflow_dispatch:
 
 # Back-to-back merges must not race on UpdateFunctionCode (ResourceConflictException).
-# A newer pending run replaces an older pending one: the latest main contains both.
+# A newer pending main run replaces an older pending one: the latest main contains both.
+# Runs from other refs deploy nothing, so they get their own group and never replace a main run.
 concurrency:
-  group: deploy-production
+  group: ${{ github.ref == 'refs/heads/main' && 'deploy-production' || format('deploy-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -98,37 +99,46 @@ jobs:
           role-to-assume: ${{ vars.AWS_LAMBDA_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # A Terraform apply (infra-apply.yml) may still be updating a function's configuration.
-      - name: Wait for in-flight function updates
-        run: |
-          aws lambda wait function-updated --function-name "$GATHER_FUNCTION"
-          aws lambda wait function-updated --function-name "$ENRICH_FUNCTION"
-          aws lambda wait function-updated --function-name "$ACHIEVEMENTS_FUNCTION"
-          aws lambda wait function-updated --function-name "$YEAR_REVIEW_CLOSE_FUNCTION"
-
+      # A Terraform apply (infra-apply.yml) may be changing a function's configuration at the
+      # same time. Wait out an in-progress update and retry when one starts between the check
+      # and the call. A previous Failed update does not block: this deploy is the fix.
       - name: Update Lambda function code
         working-directory: savepoint-tanstack
         run: |
-          aws lambda update-function-code \
-            --function-name "$GATHER_FUNCTION" \
-            --zip-file fileb://dist-lambdas/steam-sync-gather.zip \
-            --architectures arm64 \
-            --query LastUpdateStatus --output text
-          aws lambda update-function-code \
-            --function-name "$ENRICH_FUNCTION" \
-            --zip-file fileb://dist-lambdas/steam-sync-enrich.zip \
-            --architectures arm64 \
-            --query LastUpdateStatus --output text
-          aws lambda update-function-code \
-            --function-name "$ACHIEVEMENTS_FUNCTION" \
-            --zip-file fileb://dist-lambdas/steam-achievements.zip \
-            --architectures arm64 \
-            --query LastUpdateStatus --output text
-          aws lambda update-function-code \
-            --function-name "$YEAR_REVIEW_CLOSE_FUNCTION" \
-            --zip-file fileb://dist-lambdas/year-review-close.zip \
-            --architectures arm64 \
-            --query LastUpdateStatus --output text
+          wait_while_update_in_progress() {
+            for _ in $(seq 60); do
+              status=$(aws lambda get-function-configuration --function-name "$1" --query LastUpdateStatus --output text)
+              [ "$status" != "InProgress" ] && return 0
+              sleep 5
+            done
+            echo "::error::$1 is still updating after 5 minutes"
+            return 1
+          }
+
+          ship() {
+            for attempt in 1 2 3 4 5; do
+              wait_while_update_in_progress "$1"
+              if output=$(aws lambda update-function-code \
+                --function-name "$1" \
+                --zip-file "fileb://dist-lambdas/$2.zip" \
+                --architectures arm64 \
+                --query LastUpdateStatus --output text 2>&1); then
+                echo "$1: $output"
+                return 0
+              fi
+              case "$output" in
+                *ResourceConflictException*) echo "$1: another update started, retrying ($attempt/5)" ;;
+                *) echo "$output" >&2; return 1 ;;
+              esac
+            done
+            echo "::error::$1 kept conflicting with another update"
+            return 1
+          }
+
+          ship "$GATHER_FUNCTION" steam-sync-gather
+          ship "$ENRICH_FUNCTION" steam-sync-enrich
+          ship "$ACHIEVEMENTS_FUNCTION" steam-achievements
+          ship "$YEAR_REVIEW_CLOSE_FUNCTION" year-review-close
 
       - name: Wait for updates to finish
         run: |
