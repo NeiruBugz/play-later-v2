@@ -130,7 +130,7 @@ Two distinct shapes for "I need the signed-in user ID," with different intents:
 
 ## Domain nouns
 
-> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Up Next queue, Game (bring-in, Steam app match), Imported game, Session, Year review (recap year, closed recap, recap handle). Future: JournalEntry, Follow._
+> _Filled in slice-by-slice as entities arrive. Each entry names the noun, points at its module, and lists invariants that live with it. Today: Profile, LibraryItem, Up Next queue, Game (bring-in, Steam app match), Imported game, Session, Year review (recap year, closed recap, recap handle), Suggestions (suggestion kind, device day). Future: JournalEntry, Follow._
 
 ### Profile
 
@@ -239,3 +239,29 @@ Invariants owned here:
 ---
 
 The address segment of a person's recap, `/u/<handle>/year-in-review/<year>`: `recapHandle({ username, generatedHandle })` is `username ?? generatedHandle` ([`src/entities/year-review/model/recap-handle.ts`](./src/entities/year-review/model/recap-handle.ts)). `user.generatedHandle` is a stored, unique, database-generated identifier (`gen_random_uuid()::text` default, never supplied by the app) for people who have no username. Every link to a recap (Home, Profile, year switcher) goes through `recapHandle`, so the address switches to the username as soon as one is set, and the old generated address then answers `canonical` and redirects to the username one. The generated handle is never shown on the public `/u/$username` profile route, which looks people up by username only.
+
+### Suggestion kind
+
+---
+
+Why a game is offered in Home's "Something else?" section: `TASTE` (a genre or theme the person rates highly), `FOLLOWED` (a public person they follow is playing it or has finished it) or `SHORT` (at most `SHORT_MAX_EVENINGS` of the person's own evenings long). Module: [`src/entities/suggestion/`](./src/entities/suggestion/); `SuggestionKind` and `KIND_ORDER` are the client-safe parts, the queries are imported by path. `resolveHomeSuggestions` resolves the kinds in `KIND_ORDER` (`TASTE`, `FOLLOWED`, `SHORT`), one pick per kind, never the same game under two kinds.
+
+Invariants owned here:
+
+- **One eligibility rule** — `eligibleBacklogItem` (the shared SQL fragment): Want, owned, not in the Up Next queue, not snoozed, released as of the device day. "Released" is stricter than `isUpcomingRelease`: a game with no release date is not released here.
+- **Rotation by turn** — each (library item, kind) has a `SuggestionPick`: today's picks first, then the least recently shown (never shown first), then the oldest added. A row is written only for a game that was actually shown, so a skipped day or a hidden section uses no turn.
+- **Short never stands alone** — the section appears only when a kind other than `SHORT` was picked; `useHomeSuggestions` also returns `[]` when only a short one is left (for example after the last lead is hidden optimistically).
+- **The reason carries only what the card shows** — a taste category name, or a followed person's name and `PLAYING` / `DONE`; no rating, `doneReason` or ownership has a field to ride in. Only public profiles count.
+- **Hiding is a snooze** — `snoozeSuggestion` writes `SuggestionSnooze.hiddenUntil` as the device day + `SNOOZE_DAYS` (14); it is never a `LibraryItem` column, because `LibraryItem.updatedAt` drives the library sort and the Home Playing order. A missing or foreign item is a `NotFoundError`.
+
+### Device day
+
+---
+
+The calendar day on the person's own clock, as a `YYYY-MM-DD` string. `useDeviceToday()` ([`src/shared/lib/hooks/use-device-today.ts`](./src/shared/lib/hooks/use-device-today.ts)) reads it on the device and again when the tab becomes visible; server rendering and hydration see the UTC day instead, so a request that depends on the true device day waits for hydration (`useHomeSuggestions` does). Every consumer that sends it to the server goes through `parseDeviceDay` ([`src/features/home-suggestions/model/parse-device-day.ts`](./src/features/home-suggestions/model/parse-device-day.ts)), which accepts only a real date within one day of the server's UTC day (time zones span UTC-12 to UTC+14), otherwise a `ValidationError`; it runs in the server fn's validator and again in its worker.
+
+Invariants owned here:
+
+- **A string end to end** — SQL receives `YYYY-MM-DD` and casts `::date`, and reads dates back `::text`. A JS `Date` in the loop shifts a day with the server's time zone.
+- **Monotonic per person** — `SuggestionDay.day` only moves forward: the resolving day is `max(deviceDay, SuggestionDay.day)`, so a second device in a western time zone cannot reopen yesterday.
+- **Resolved once a day** — the first visit of a device day chooses the picks and records `SuggestionDay.sectionShown`; later visits that day return the same ones, replacing only a pick that is no longer eligible.

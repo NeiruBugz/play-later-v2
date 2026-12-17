@@ -9,8 +9,10 @@ person's own owned Want backlog, resolved once per device day.
   slice. Plain string unions, no Prisma import. The followed reason carries a
   name and a status; rating, `doneReason` and `isOwned` have no field to ride in.
 - `model/suggestion.constants` - `KIND_ORDER` (turn order of the kinds) and the
-  thresholds. `index.ts` exports these client-safe parts only; queries are
-  imported by path (`@/entities/suggestion/api/<file>.server`).
+  thresholds. `index.ts` exports the client-safe parts only: `HomeSuggestion`,
+  `SuggestionKind`, `SuggestionReason`, `SuggestionPersonStatus` and the
+  constants. Queries are imported by path
+  (`@/entities/suggestion/api/<file>.server`).
 - `api/eligibility.sql.server` - `eligibleBacklogItem` (Want, owned, not in Up
   Next, not snoozed, released) and `releasedBefore`. Expects the aliases `li`
   and `g`.
@@ -34,6 +36,11 @@ person's own owned Want backlog, resolved once per device day.
     never qualifies.
 - `api/resolve-home-suggestions.server` - `resolveHomeSuggestions(userId,
 deviceDay)`: transaction, per-person advisory lock, day marker, per-kind loop.
+- `api/snooze-suggestion.server` - `snoozeSuggestion(userId, libraryItemId,
+day)` upserts `hiddenUntil = day + SNOOZE_DAYS` (date arithmetic in SQL), and
+  `unsnoozeSuggestion(userId, libraryItemId)` deletes the snooze. Both throw
+  `NotFoundError` for a missing item, someone else's item, and (unsnooze only)
+  an owned item that has no snooze. They never write to the library item.
 
 ## Rules
 
@@ -47,7 +54,16 @@ deviceDay)`: transaction, per-person advisory lock, day marker, per-kind loop.
   (`lastShownDay` older than today). Re-writing today's row would change its
   `shownAt` and with it today's stable pick.
 - The day never goes backwards: `today = max(deviceDay, SuggestionDay.day)`.
+- Which kinds a later visit resolves comes from `SuggestionDay.shownKinds`
+  (the kinds the first visit showed), never from today's pick rows. A pick row
+  cascades away with its library item, so rows cannot tell "removed, replace it"
+  from "had no candidate, do not fill in". `heldByOtherKinds` still comes from
+  the rows. `shownKinds` is written as `::text[]::"SuggestionKind"[]` and read as
+  `"shownKinds"::text[]`.
 - The section shows only when a kind other than SHORT has a pick. Otherwise the
   day is recorded as hidden and no pick row is written.
+- A later visit with no lead (TASTE or FOLLOWED) left returns `[]` but keeps
+  `sectionShown` true, and writes nothing, so an Undo that brings the lead back
+  brings the whole section back, SHORT card included.
 - Ownership lives in the queries: every one starts from `LibraryItem WHERE
 "userId" = ...`.
