@@ -106,17 +106,13 @@ data "aws_iam_policy_document" "ci_terraform_apply_trust" {
 # -----------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "ci_terraform_read" {
+  # Unconditional: without s3:ListBucket, S3 answers a state object that does
+  # not exist yet (a new root's first plan) with 403 instead of 404, and init
+  # fails. The bucket holds only Terraform state.
   statement {
     sid       = "ListStateBucket"
     actions   = ["s3:ListBucket"]
     resources = [local.state_bucket_arn]
-
-    # The S3 backend also lists `env:/` to discover workspaces on every init.
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["storefront-sync/*", "env:/*"]
-    }
   }
 
   statement {
@@ -153,6 +149,7 @@ data "aws_iam_policy_document" "ci_terraform_read" {
       "kms:ListAliases",
       "iam:ListOpenIDConnectProviders",
       "cognito-idp:DescribeUserPoolDomain",
+      "cognito-idp:ListUserPools",
     ]
     resources = ["*"]
   }
