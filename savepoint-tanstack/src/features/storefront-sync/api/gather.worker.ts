@@ -34,19 +34,46 @@ import { selectAchievementGames } from "../model/select-achievement-games";
 
 const logger = createLogger({ service: "storefront-sync-gather" });
 
+type GatherRunSummary =
+  | { outcome: "not-gatherable" | "steam-failed" | "left-gathering" | "failed" }
+  | {
+      outcome: "queued";
+      owned: number;
+      candidates: number;
+      totalChunks: number;
+    };
+
 export async function runGatherMessage(args: {
   message: GatherMessage;
   receiveCount: number;
   queue: SyncQueue;
 }): Promise<void> {
+  const startedAt = performance.now();
+  let summary: GatherRunSummary = { outcome: "failed" };
+  try {
+    summary = await gather(args);
+  } finally {
+    logger.info(
+      {
+        jobId: args.message.jobId,
+        receiveCount: args.receiveCount,
+        ...summary,
+        ms: Math.round(performance.now() - startedAt),
+      },
+      "Gather processed"
+    );
+  }
+}
+
+async function gather(args: {
+  message: GatherMessage;
+  receiveCount: number;
+  queue: SyncQueue;
+}): Promise<GatherRunSummary> {
   const { message, receiveCount, queue } = args;
   const job = await claimGather(message.jobId);
   if (!job) {
-    logger.info(
-      { jobId: message.jobId, receiveCount },
-      "Dropping gather message for a job that is not gatherable"
-    );
-    return;
+    return { outcome: "not-gatherable" };
   }
 
   const refreshedGames = await countRefreshedImportedGames(
@@ -57,7 +84,7 @@ export async function runGatherMessage(args: {
 
   const ownedGames = await fetchOwnedGamesOrFailJob(job);
   if (!ownedGames) {
-    return;
+    return { outcome: "steam-failed" };
   }
 
   const recorded = await recordSteamSync(job, ownedGames.map(adaptOwnedGame));
@@ -80,11 +107,7 @@ export async function runGatherMessage(args: {
     totalChunks: chunks.length,
   });
   if (!plan) {
-    logger.info(
-      { jobId: job.id, receiveCount },
-      "Gather plan not recorded; the job left GATHERING"
-    );
-    return;
+    return { outcome: "left-gathering" };
   }
 
   const messages = chunks.map(
@@ -98,6 +121,13 @@ export async function runGatherMessage(args: {
       }) satisfies EnrichMessage
   );
   await queue.sendBatch("enrich", messages);
+
+  return {
+    outcome: "queued",
+    owned: ownedGames.length,
+    candidates: candidates.length,
+    totalChunks: chunks.length,
+  };
 }
 
 async function enqueueAchievementChunks(args: {
