@@ -25,6 +25,7 @@ Stack code: `infra/stacks/storefront-sync/` (`shared/`, `prod/`, `modules/pipeli
 - [Adding the year-review close worker (spec 033, slice 8)](#adding-the-year-review-close-worker-spec-033-slice-8)
 - [Adding the year-review sweep schedule (spec 033, slice 8)](#adding-the-year-review-sweep-schedule-spec-033-slice-8)
 - [Terraform in CI](#terraform-in-ci)
+- [Move the stack to another AWS region](#move-the-stack-to-another-aws-region)
 - [Secret rotation checklist](#secret-rotation-checklist)
 - [Troubleshooting](#troubleshooting)
 
@@ -79,11 +80,11 @@ Consequences worth knowing:
 
 Tools: AWS CLI v2, Terraform `1.14.6` exactly (`tfenv install 1.14.6 && tfenv use 1.14.6`, or any installer that gives that version), `gh` (authenticated with admin rights on the repo), Vercel CLI (`npm i -g vercel`, then `vercel login`), `jq`.
 
-Decide the region first. It must equal the `AWS_REGION` Vercel already uses for the S3 avatar bucket, because the app uses one `AWS_REGION` for every AWS client (`savepoint-tanstack/env.ts`). The default in this repo is `eu-central-1`.
+Three regions, which may differ: the state bucket is in `eu-central-1` (fixed in each root's `backend` block); the stack region is `aws_region` in the committed `prod/production.auto.tfvars` (keep it next to the database); Vercel's `AWS_REGION` is the app region (the S3 avatar bucket). The app takes the SQS region from the queue URL, so it does not need to match the stack.
 
 ```bash
 export AWS_PROFILE=your-admin-profile            # an admin profile for the account
-export AWS_REGION=eu-central-1                   # same value as Vercel AWS_REGION today
+export AWS_REGION=eu-central-1                   # state bucket region
 export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 export STATE_BUCKET="savepoint-tfstate-${ACCOUNT_ID}"
 export GH_REPO=NeiruBugz/play-later-v2
@@ -154,12 +155,12 @@ Create the (gitignored) backend config for both roots:
 ```bash
 cd infra/stacks/storefront-sync
 for root in shared prod; do
-  printf 'bucket = "%s"\nregion = "%s"\n' "$STATE_BUCKET" "$AWS_REGION" > "$root/backend.hcl"
+  printf 'bucket = "%s"\n' "$STATE_BUCKET" > "$root/backend.hcl"
 done
 cat prod/backend.hcl
 ```
 
-Check: `prod/backend.hcl` shows your real bucket and region. `backend.hcl` is in the stack's `.gitignore`; never commit it. Keep the bucket: deleting it loses the state of this stack.
+Check: `prod/backend.hcl` shows your real bucket. `backend.hcl` is in the stack's `.gitignore`; never commit it. Keep the bucket: deleting it loses the state of this stack.
 
 ## Step 2: check for an existing GitHub OIDC provider
 
@@ -182,7 +183,7 @@ Order matters: `prod/` looks both OIDC providers up by URL, so `shared/` must ex
 
 ```bash
 cd infra/stacks/storefront-sync/shared
-printf 'aws_region       = "%s"\nvercel_team_slug = "%s"\n' "$AWS_REGION" "$VERCEL_TEAM_SLUG" > terraform.tfvars
+printf 'vercel_team_slug = "%s"\n' "$VERCEL_TEAM_SLUG" > terraform.tfvars
 terraform init -backend-config=backend.hcl
 ```
 
@@ -216,8 +217,8 @@ Now `prod/`:
 
 ```bash
 cd ../prod
-printf 'aws_region          = "%s"\nvercel_team_slug    = "%s"\nvercel_project_name = "%s"\n' \
-  "$AWS_REGION" "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME" > terraform.tfvars
+printf 'vercel_team_slug    = "%s"\nvercel_project_name = "%s"\n' \
+  "$VERCEL_TEAM_SLUG" "$VERCEL_PROJECT_NAME" > terraform.tfvars
 terraform init -backend-config=backend.hcl
 terraform plan -out=plan.tfplan
 terraform show plan.tfplan | less
@@ -317,14 +318,14 @@ Production environment only. Preview and Development must not get `STOREFRONT_SY
 | `STOREFRONT_SYNC_QUEUE` | `sqs` | literal |
 | `STEAM_SYNC_GATHER_QUEUE_URL` | gather queue URL | `terraform output -raw gather_queue_url` |
 | `AWS_SYNC_ROLE_ARN` | Vercel SQS role ARN | `terraform output -raw vercel_sqs_role_arn` |
-| `AWS_REGION` | the stack region | `terraform output -raw aws_region` (must equal the existing value) |
+| `AWS_REGION` | the app region (the S3 avatar bucket), not the stack region | keep the existing value |
 
 ```bash
 cd infra/stacks/storefront-sync/prod
 vercel env ls production | rg 'AWS_REGION|STOREFRONT_SYNC|STEAM_SYNC|AWS_SYNC'
 ```
 
-If `AWS_REGION` already exists on Production, leave it as is and compare it to `terraform output -raw aws_region`; they must match. `vercel env add` fails on an existing name; replace it with `vercel env rm NAME production --yes` first.
+If `AWS_REGION` already exists on Production, leave it as is. `vercel env add` fails on an existing name; replace it with `vercel env rm NAME production --yes` first.
 
 ```bash
 cd ../../../..                                    # repo root, where `vercel link` ran
@@ -333,7 +334,7 @@ printf '%s' sqs | vercel env add STOREFRONT_SYNC_QUEUE production
 terraform -chdir="$STACK" output -raw gather_queue_url     | vercel env add STEAM_SYNC_GATHER_QUEUE_URL production
 terraform -chdir="$STACK" output -raw vercel_sqs_role_arn  | vercel env add AWS_SYNC_ROLE_ARN production
 # only if AWS_REGION is not set on Production yet:
-terraform -chdir="$STACK" output -raw aws_region           | vercel env add AWS_REGION production
+printf '%s' eu-central-1                                    | vercel env add AWS_REGION production   # the avatar bucket's region
 ```
 
 Then redeploy Production (dashboard: Deployments, latest, Redeploy; or `vercel deploy --prod`). Environment variables apply only to new deployments.
@@ -753,7 +754,7 @@ A name prefix alone would not stop escalation: the apply role could create a `sa
 
 Trust model: the plan job runs the PR's own code with the plan role. That role can read the prod state and the prod SSM secrets, because a plan refreshes them. Anyone who can push a branch here can read those secrets through a PR. That is the same group that can push to `main` and reach the `production` environment secrets today. Fork PRs get no OIDC token and skip the job. If `main` gets branch protection later, revisit this: limit the plan job to PRs from trusted authors or move it behind an environment.
 
-CI reads only what is committed, plus the repository variables below. A value set only in a local `prod/terraform.tfvars` (for example `max_receive_count`) does not reach CI, and the CI apply reverts it to the committed default. Change such a value in the variable's default in a PR instead.
+CI reads only what is committed (`production.auto.tfvars` in `prod/` and `shared/` hold the account ID and region), plus the repository variables below. `AWS_REGION` is not a Terraform input: it tells `deploy.yml` where the Lambdas are. A value set only in a local `prod/terraform.tfvars` (for example `max_receive_count`) does not reach CI, and the CI apply reverts it to the committed default. Change such a value in the variable's default in a PR instead.
 
 Both jobs skip until the steps below are done, so they are safe to merge first.
 
@@ -803,6 +804,148 @@ Both jobs skip until the steps below are done, so they are safe to merge first.
 - Change `shared/` in a PR: the plan comment shows it, then apply it by hand after merge (step 1).
 - A failed apply prints only Terraform's `Error:` blocks. Fix forward in a PR, or rerun `infra-apply.yml` by hand once the cause is gone.
 - `deploy.yml` waits out a function's in-progress update before shipping its code, and retries when an apply starts one in between, so a deploy and an apply on the same push do not collide.
+
+## Move the stack to another AWS region
+
+Use this to move `prod/` next to the database. Why: on 2026-12-03 the first "add all to library" sync timed out. The Lambdas ran in `eu-central-1` and Neon is in `us-east-1`, so every database round trip cost about 90 ms. An enrich chunk makes enough of them to pass its 60 s timeout. In the database's region a round trip takes a few milliseconds.
+
+How it works. `aws_region` in `prod/production.auto.tfvars` is passed as `region` to every regional resource. A PR that changes it plans a replace in the new region:
+
+- Replaced: the queues, DLQs and redrive policies, the Lambdas, event source mappings, log groups, SSM parameters, and the sweep schedule with its DLQ.
+- Updated in place: the IAM roles and policies. IAM is global, so the role ARNs stay the same.
+- Expected plan from `eu-central-1` to `us-east-1`: `Plan: 34 to add, 8 to change, 34 to destroy.`
+
+AWS provider 6 stores each resource's region in state. Changing only the provider's `region` moves nothing: it would rewrite the region in the IAM policies and break the running stack. The explicit `region` arguments are what make the move a replace.
+
+| Item | After the move |
+|---|---|
+| Queue URLs, Lambda ARNs, log groups | New, in the new region |
+| SSM secrets | Recreated with the placeholder value; step 4 restores them |
+| Lambda code | Stub until step 5 ships it |
+| Vercel `STEAM_SYNC_GATHER_QUEUE_URL` | Changes (step 6) |
+| GitHub variable `AWS_REGION` | Changes (step 5); only `deploy.yml` reads it |
+| Role ARNs (`AWS_SYNC_ROLE_ARN`, `AWS_LAMBDA_DEPLOY_ROLE_ARN`), function names, Vercel `AWS_REGION`, state bucket, `shared/` | Unchanged |
+
+Sync is unavailable from the apply until step 6. The steps take about 15 minutes when run in one sitting. Anything left in the old queues and DLQs is lost, and so are the old logs. Do not move during the year-review sweep window (Jan 1 to 3).
+
+Run from the repository root with an admin profile. Agents do not run these steps.
+
+```bash
+export OLD_REGION=eu-central-1 NEW_REGION=us-east-1 GH_REPO=NeiruBugz/play-later-v2
+SSM_PREFIX=/savepoint/prod/storefront-sync
+STAGING_PREFIX=/savepoint/tmp/storefront-sync
+SECRETS="POSTGRES_PRISMA_URL IGDB_CLIENT_ID IGDB_CLIENT_SECRET STEAM_API_KEY"
+VERCEL_TEAM_SLUG=$(gh variable get VERCEL_TEAM_SLUG --repo "$GH_REPO")
+VERCEL_PROJECT_NAME=$(gh variable get VERCEL_PROJECT_NAME --repo "$GH_REPO")
+QUEUES="gather gather-dlq enrich enrich-dlq achievements achievements-dlq year-review-close year-review-close-dlq year-review-sweep-schedule-dlq"
+queue_depths() {
+  for q in $QUEUES; do
+    url=$(aws sqs get-queue-url --region "$1" --queue-name "savepoint-prod-storefront-$q" --query QueueUrl --output text) || continue
+    printf '%s ' "$q"
+    aws sqs get-queue-attributes --region "$1" --queue-url "$url" \
+      --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible \
+      --query Attributes --output json | jq -c .
+  done
+}
+```
+
+### Step 0: preconditions
+
+1. The app build that reads the SQS region from the queue URL is live on Production (`get-sync-queue.ts` uses `sqsRegionFromQueueUrl`). Without it, the app would sign requests to the new queue for the old region.
+2. The AWS-managed SSM key exists in the new region: `aws kms describe-key --region "$NEW_REGION" --key-id alias/aws/ssm --query KeyMetadata.KeyState --output text` prints `Enabled`. On `NotFoundException`, store and delete one SecureString parameter in that region to create the key.
+3. Nothing from the stack exists in the new region yet: `aws sqs list-queues --region "$NEW_REGION" --queue-name-prefix savepoint-prod-storefront` prints no `QueueUrls`.
+4. No sync running. Run `queue_depths "$OLD_REGION"`; every queue must report `"0"` for both counters. The counts lag by about a minute, so repeat until two reads agree. Read a non-empty DLQ first if you need its messages.
+
+### Step 1: stage the secrets in the new region
+
+The apply deletes the old SSM parameters. Copy their values first, to a staging path outside the stack (encrypted, never on disk):
+
+```bash
+for name in $SECRETS; do
+  aws ssm put-parameter --region "$NEW_REGION" --name "$STAGING_PREFIX/$name" --type SecureString --overwrite \
+    --value "$(aws ssm get-parameter --region "$OLD_REGION" --name "$SSM_PREFIX/$name" --with-decryption --query Parameter.Value --output text)" >/dev/null
+done
+aws ssm get-parameters-by-path --region "$NEW_REGION" --path "$STAGING_PREFIX" --query 'length(Parameters)'
+```
+
+Check: `4`.
+
+### Step 2: open the cutover PR
+
+Change one line, `aws_region = "us-east-1"` in `infra/stacks/storefront-sync/prod/production.auto.tfvars`, and open a PR. Check the `storefront-sync/prod` plan comment:
+
+- `Plan: 34 to add, 8 to change, 34 to destroy.`
+- Only `delete → create` of regional resources and `update` of IAM roles and policies.
+- No `aws_iam_role` is deleted.
+
+The other two roots say "No changes".
+
+### Step 3: merge and watch the apply
+
+Merge the PR, then `gh run watch` the `Apply Infra` run. Check that the `storefront-sync/prod` job summary says `Apply complete! Resources: 34 added, 8 changed, 34 destroyed.`
+
+The same push also runs `Deploy to Production`. Its `deploy-lambdas` job still targets the old region, so it fails or ships to functions about to be deleted. Either is harmless, because step 5 ships the code again.
+
+### Step 4: restore the secrets
+
+```bash
+for name in $SECRETS; do
+  aws ssm put-parameter --region "$NEW_REGION" --name "$SSM_PREFIX/$name" --type SecureString --overwrite \
+    --value "$(aws ssm get-parameter --region "$NEW_REGION" --name "$STAGING_PREFIX/$name" --with-decryption --query Parameter.Value --output text)" >/dev/null
+done
+aws ssm get-parameters --region "$NEW_REGION" --with-decryption \
+  --names $(for name in $SECRETS; do printf '%s ' "$SSM_PREFIX/$name"; done) \
+  --query "Parameters[?Value=='placeholder-set-with-aws-ssm-put-parameter'].Name"
+```
+
+Check: `[]` (no parameter still holds the placeholder). Then delete the staging copies:
+
+```bash
+aws ssm delete-parameters --region "$NEW_REGION" --names $(for name in $SECRETS; do printf '%s ' "$STAGING_PREFIX/$name"; done)
+```
+
+### Step 5: ship the Lambda code
+
+```bash
+gh variable set AWS_REGION --repo "$GH_REPO" --body "$NEW_REGION"
+gh workflow run deploy.yml --repo "$GH_REPO" --ref main
+sleep 10   # let the new run register before picking it
+gh run watch --repo "$GH_REPO" "$(gh run list --repo "$GH_REPO" --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+aws lambda get-function --region "$NEW_REGION" --function-name savepoint-prod-storefront-gather --query Configuration.CodeSize
+```
+
+Check: the run succeeds, and `CodeSize` is in the hundreds of kilobytes, not the few hundred bytes of the stub. The rerun also reruns the migrate job, which is a no-op.
+
+### Step 6: point Vercel at the new queue
+
+Run `vercel link` only in a temporary directory, because it writes `.env.local` and edits `.gitignore` wherever it runs:
+
+```bash
+url=$(aws sqs get-queue-url --region "$NEW_REGION" --queue-name savepoint-prod-storefront-gather --query QueueUrl --output text)
+cd "$(mktemp -d)" && vercel link --yes --project "$VERCEL_PROJECT_NAME" --scope "$VERCEL_TEAM_SLUG"
+vercel env rm STEAM_SYNC_GATHER_QUEUE_URL production --yes
+printf '%s' "$url" | vercel env add STEAM_SYNC_GATHER_QUEUE_URL production
+cd -
+```
+
+Then redeploy Production: in the dashboard, open Deployments, select the latest Production deployment and choose Redeploy. Leave Vercel `AWS_REGION` as it is; it is the avatar bucket's region.
+
+### Step 7: smoke test
+
+Start a Steam sync with "add all to library" in the app, then:
+
+```bash
+aws logs tail /aws/lambda/savepoint-prod-storefront-enrich --region "$NEW_REGION" --since 15m | rg 'Enrich chunk processed'
+queue_depths "$NEW_REGION"
+```
+
+Check:
+
+- Each chunk logs `"outcome":"processed"`, with `ms.total` far below the 60 s timeout; `ms.addAll` is where the old region lost its time.
+- After the sync, every queue and DLQ reads `"0"`.
+- Old region: `aws sqs list-queues --region "$OLD_REGION" --queue-name-prefix savepoint-prod-storefront` lists nothing.
+
+Rolling back is the same procedure with the regions swapped: stage the secrets, then revert the cutover PR.
 
 ## Secret rotation checklist
 
