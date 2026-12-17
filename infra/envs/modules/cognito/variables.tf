@@ -42,6 +42,6 @@ variable "google_client_id" {
 
 variable "google_client_secret" {
   type        = string
-  description = "Google OAuth client secret for Cognito federation"
+  description = "Google OAuth client secret for Cognito federation; sent only when the identity provider is created"
   default     = ""
 }

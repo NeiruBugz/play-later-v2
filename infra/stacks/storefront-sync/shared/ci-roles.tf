@@ -1,5 +1,9 @@
 # =============================================================================
-# GitHub Actions roles for Terraform on storefront-sync/prod
+# GitHub Actions roles for Terraform on storefront-sync/prod and envs/dev
+#
+# envs/dev is production despite its name: the live Cognito pool, app client
+# and avatar bucket. The apply role may update them but never create or
+# delete the pool, client, Google provider, domain or bucket.
 #
 # plan:  assumed by pull_request runs; read-only.
 # apply: assumed only by jobs in the `infra-production` environment (main only).
@@ -19,6 +23,10 @@
 
 data "aws_caller_identity" "current" {}
 
+data "aws_cognito_user_pools" "live" {
+  name = "savepoint-dev"
+}
+
 locals {
   github_oidc_host  = "token.actions.githubusercontent.com"
   account_id        = data.aws_caller_identity.current.account_id
@@ -34,6 +42,11 @@ locals {
   prod_role_arns          = "arn:aws:iam::${local.account_id}:role/${local.prod_name_prefix}*"
   prod_ssm_parameter_arns = "arn:aws:ssm:*:${local.account_id}:parameter/${local.prod_ssm_prefix}*"
   prod_schedule_arns      = "arn:aws:scheduler:*:${local.account_id}:schedule/default/${local.prod_name_prefix}*"
+
+  live_user_pool_arns   = data.aws_cognito_user_pools.live.arns
+  live_bucket_arn       = "arn:aws:s3:::savepoint-dev-${local.account_id}-eu-central-1"
+  live_s3_policy_arn    = "arn:aws:iam::${local.account_id}:policy/savepoint-dev-s3-access"
+  state_keys_ci_applies = ["storefront-sync/prod/*", "envs/dev/*"]
 }
 
 # -----------------------------------------------------------------------------
@@ -93,23 +106,19 @@ data "aws_iam_policy_document" "ci_terraform_apply_trust" {
 # -----------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "ci_terraform_read" {
+  # Unconditional: without s3:ListBucket, S3 answers a state object that does
+  # not exist yet (a new root's first plan) with 403 instead of 404, and init
+  # fails. The bucket holds only Terraform state.
   statement {
     sid       = "ListStateBucket"
     actions   = ["s3:ListBucket"]
     resources = [local.state_bucket_arn]
-
-    # The S3 backend also lists `env:/` to discover workspaces on every init.
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["storefront-sync/*", "env:/*"]
-    }
   }
 
   statement {
     sid       = "ReadState"
     actions   = ["s3:GetObject"]
-    resources = ["${local.state_bucket_arn}/storefront-sync/*"]
+    resources = ["${local.state_bucket_arn}/storefront-sync/*", "${local.state_bucket_arn}/envs/dev/*"]
   }
 
   statement {
@@ -139,8 +148,45 @@ data "aws_iam_policy_document" "ci_terraform_read" {
       "kms:DescribeKey",
       "kms:ListAliases",
       "iam:ListOpenIDConnectProviders",
+      "cognito-idp:DescribeUserPoolDomain",
+      "cognito-idp:ListUserPools",
     ]
     resources = ["*"]
+  }
+
+  statement {
+    sid = "ReadLiveUserPool"
+    actions = [
+      "cognito-idp:DescribeUserPool",
+      "cognito-idp:GetUserPoolMfaConfig",
+      "cognito-idp:DescribeUserPoolClient",
+      "cognito-idp:DescribeIdentityProvider",
+      "cognito-idp:ListTagsForResource",
+    ]
+    resources = local.live_user_pool_arns
+  }
+
+  statement {
+    sid = "ReadLiveBucketConfiguration"
+    actions = [
+      "s3:ListBucket",
+      "s3:GetAccelerateConfiguration",
+      "s3:GetBucketAcl",
+      "s3:GetBucketCORS",
+      "s3:GetEncryptionConfiguration",
+      "s3:GetLifecycleConfiguration",
+      "s3:GetBucketLogging",
+      "s3:GetBucketPolicy",
+      "s3:GetReplicationConfiguration",
+      "s3:GetBucketRequestPayment",
+      "s3:GetBucketVersioning",
+      "s3:GetBucketWebsite",
+      "s3:GetBucketObjectLockConfiguration",
+      "s3:GetBucketPublicAccessBlock",
+      "s3:GetBucketTagging",
+      "s3:ListTagsForResource",
+    ]
+    resources = [local.live_bucket_arn]
   }
 
   statement {
@@ -179,7 +225,10 @@ data "aws_iam_policy_document" "ci_terraform_read" {
       "iam:ListPolicyVersions",
       "iam:ListPolicyTags",
     ]
-    resources = ["arn:aws:iam::${local.account_id}:policy/savepoint-ci-*"]
+    resources = [
+      "arn:aws:iam::${local.account_id}:policy/savepoint-ci-*",
+      local.live_s3_policy_arn,
+    ]
   }
 
   statement {
@@ -222,9 +271,47 @@ data "aws_iam_policy_document" "ci_terraform_read" {
 
 data "aws_iam_policy_document" "ci_terraform_write_prod" {
   statement {
-    sid       = "WriteProdStateAndLock"
+    sid       = "WriteStateAndLock"
     actions   = ["s3:PutObject", "s3:DeleteObject"]
-    resources = ["${local.state_bucket_arn}/storefront-sync/prod/*"]
+    resources = [for key in local.state_keys_ci_applies : "${local.state_bucket_arn}/${key}"]
+  }
+
+  statement {
+    sid = "UpdateLiveUserPool"
+    actions = [
+      "cognito-idp:UpdateUserPool",
+      "cognito-idp:SetUserPoolMfaConfig",
+      "cognito-idp:UpdateUserPoolClient",
+      "cognito-idp:UpdateIdentityProvider",
+      "cognito-idp:UpdateUserPoolDomain",
+      "cognito-idp:TagResource",
+      "cognito-idp:UntagResource",
+    ]
+    resources = local.live_user_pool_arns
+  }
+
+  statement {
+    sid = "UpdateLiveBucketConfiguration"
+    actions = [
+      "s3:PutBucketCORS",
+      "s3:PutBucketVersioning",
+      "s3:PutBucketPublicAccessBlock",
+      "s3:PutBucketTagging",
+      "s3:TagResource",
+      "s3:UntagResource",
+    ]
+    resources = [local.live_bucket_arn]
+  }
+
+  statement {
+    sid = "UpdateLiveS3AccessPolicy"
+    actions = [
+      "iam:CreatePolicyVersion",
+      "iam:DeletePolicyVersion",
+      "iam:TagPolicy",
+      "iam:UntagPolicy",
+    ]
+    resources = [local.live_s3_policy_arn]
   }
 
   statement {

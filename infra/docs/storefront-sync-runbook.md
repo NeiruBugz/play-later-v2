@@ -744,8 +744,8 @@ Goal: changes to `prod/` (and `modules/pipeline/`) reach AWS through a PR, not f
 
 | When | Workflow | Role | What it does |
 |---|---|---|---|
-| PR touching `infra/**` | `pr-checks-infra.yml`, job `plan` | `savepoint-ci-terraform-plan` (read-only, trusts `pull_request`) | Plans `shared/` and `prod/` without the state lock, posts one sticky comment per root (actions + addresses only; the repo is public, so the full plan never goes to the log) |
-| Push to `main` touching `prod/`, `modules/`, the plan script or the workflow; or run by hand | `infra-apply.yml` | `savepoint-ci-terraform-apply` (trusts the `infra-production` environment only) | Re-plans `prod/` against live state with the lock, applies that saved plan; one run at a time |
+| PR touching `infra/**` | `pr-checks-infra.yml`, job `plan` | `savepoint-ci-terraform-plan` (read-only, trusts `pull_request`) | Plans `shared/`, `prod/` and `infra/envs/dev` (production Cognito and the avatar bucket) without the state lock, posts one sticky comment per root (actions + addresses only; the repo is public, so the full plan never goes to the log) |
+| Push to `main` touching `prod/`, `modules/`, `infra/envs/dev/`, `infra/envs/modules/`, the plan script or the workflow; or run by hand | `infra-apply.yml` | `savepoint-ci-terraform-apply` (trusts the `infra-production` environment only) | Re-plans `prod/` and `infra/envs/dev` against live state with the lock, applies each saved plan that has changes; one run at a time |
 
 The apply role writes only what `prod/` manages, by name: SQS queues, Lambdas, log groups and IAM roles `savepoint-prod-*`, SSM parameters under `/savepoint/prod/storefront-sync/`, schedules `savepoint-prod-*`, and `storefront-sync/prod/*` in the state bucket. `iam:PassRole` is limited to those roles and to Lambda and Scheduler. The CI roles are named `savepoint-ci-*`, outside that prefix.
 

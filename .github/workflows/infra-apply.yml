@@ -1,9 +1,10 @@
-name: Apply Infra (storefront-sync/prod)
+name: Apply Infra
 
-# Applies storefront-sync/prod after merge. The PR's plan job is the review;
-# this re-plans against live state (it may have moved since the PR) and applies
-# that saved plan. storefront-sync/shared holds the CI roles and is applied by
-# hand (infra/docs/storefront-sync-runbook.md, "Terraform in CI").
+# Applies storefront-sync/prod and envs/dev (production Cognito + avatar bucket)
+# after merge. The PR's plan job is the review; each root re-plans against live
+# state (it may have moved since the PR) and applies that saved plan, or does
+# nothing when it has no changes. storefront-sync/shared holds the CI roles and
+# is applied by hand (infra/docs/storefront-sync-runbook.md, "Terraform in CI").
 
 on:
   push:
@@ -11,12 +12,14 @@ on:
     paths:
       - "infra/stacks/storefront-sync/prod/**"
       - "infra/stacks/storefront-sync/modules/**"
+      - "infra/envs/dev/**"
+      - "infra/envs/modules/**"
       - "infra/scripts/ci-terraform-plan.sh"
       - ".github/workflows/infra-apply.yml"
   workflow_dispatch:
 
 concurrency:
-  group: infra-apply-storefront-sync-prod
+  group: infra-apply
   cancel-in-progress: false
 
 permissions:
@@ -25,17 +28,23 @@ permissions:
 
 env:
   TERRAFORM_VERSION: "1.14.6"
-  ROOT: infra/stacks/storefront-sync/prod
 
 jobs:
   apply:
-    name: Apply storefront-sync/prod
+    name: Apply (${{ matrix.root }})
     # Skips until the CI roles exist and the repository variables are set.
     if: vars.AWS_TERRAFORM_APPLY_ROLE_ARN != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Only main may deploy to this environment; the apply role trusts only it.
     environment: infra-production
+    strategy:
+      fail-fast: false
+      matrix:
+        root:
+          - infra/stacks/storefront-sync/prod
+          - infra/envs/dev
     env:
+      ROOT: ${{ matrix.root }}
       STATE_REGION: ${{ vars.AWS_REGION }}
       TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       TF_VAR_aws_region: ${{ vars.AWS_REGION }}

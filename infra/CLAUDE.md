@@ -1,6 +1,6 @@
 # SavePoint Infrastructure
 
-Terraform IaC for SavePoint (AWS). `envs/` manages auth (Cognito) and storage (S3); no remote backend there, state is local per env. `stacks/storefront-sync/` is a separate, isolated stack (background Steam sync) with an S3 backend. Owner runbook for that stack: [`docs/storefront-sync-runbook.md`](./docs/storefront-sync-runbook.md).
+Terraform IaC for SavePoint (AWS). `envs/` manages auth (Cognito) and storage (S3). **`envs/dev` is production** (the live pool Vercel production signs in through, and the avatar bucket); it has an S3 backend and is applied by CI. `envs/prod` is an unused root with no state (its `savepoint-prod` pool is empty). `stacks/storefront-sync/` is a separate, isolated stack (background Steam sync) with an S3 backend. Owner runbook for that stack: [`docs/storefront-sync-runbook.md`](./docs/storefront-sync-runbook.md).
 
 ## Versions
 - Terraform: `>= 1.5.0`
@@ -20,7 +20,7 @@ terraform output -json     # get values to copy into app .env.local
 terraform destroy
 ```
 
-CI: `.github/workflows/pr-checks-infra.yml` runs `terraform fmt -check -recursive`, `init -backend=false`, `validate` and `tflint` on all four roots (`envs/dev`, `envs/prod`, `stacks/storefront-sync/shared`, `stacks/storefront-sync/prod`) for PRs touching `infra/**`. Its `plan` job plans `stacks/storefront-sync/{shared,prod}` with the read-only `savepoint-ci-terraform-plan` role and posts a summary comment; `.github/workflows/infra-apply.yml` applies `stacks/storefront-sync/prod` on `main` with `savepoint-ci-terraform-apply` (environment `infra-production`). Both skip until the bootstrap in the runbook ("Terraform in CI") is done. `envs/*` are never planned or applied in CI.
+CI: `.github/workflows/pr-checks-infra.yml` runs `terraform fmt -check -recursive`, `init -backend=false`, `validate` and `tflint` on all four roots (`envs/dev`, `envs/prod`, `stacks/storefront-sync/shared`, `stacks/storefront-sync/prod`) for PRs touching `infra/**`. Its `plan` job plans `stacks/storefront-sync/{shared,prod}` and `envs/dev` with the read-only `savepoint-ci-terraform-plan` role and posts a summary comment per root; `.github/workflows/infra-apply.yml` applies `stacks/storefront-sync/prod` and `envs/dev` on `main` with `savepoint-ci-terraform-apply` (environment `infra-production`). `envs/prod` is never planned or applied in CI.
 
 ## Environment Structure
 ```
@@ -62,9 +62,11 @@ Both envs use identical module composition. Differences are only in variable val
 - After any SSM change, recycle the Lambdas (rerun the Deploy workflow), run one sync, check both DLQs are empty.
 
 ## State Backend
-`envs/*`: no remote backend. State files are local (`.terraform/` + `terraform.tfstate`) inside each env directory. Do not run `terraform apply` from two machines simultaneously.
+`envs/dev`: S3 backend, key `envs/dev/terraform.tfstate` in the same state bucket as storefront-sync (`terraform init -backend-config=bucket=savepoint-tfstate-<account-id> -backend-config=region=eu-central-1`). Its state was rebuilt on 2026-12-17 by `import {}` blocks (`envs/dev/imports.tf`) after the original local state was lost. The inputs are committed in `envs/dev/production.auto.tfvars` (an exception in `.gitignore`), recovered from the live resources: change Cognito URLs or S3 CORS there, in a PR, not in the consoles.
 
-**No state in this checkout (found 2026-11-06).** Neither `envs/dev` nor `envs/prod` has a `terraform.tfstate`, and the owner changes the live Cognito client URLs, S3 CORS and Google OAuth client by hand in the consoles. A `plan` here would propose creating a new pool and bucket. Do not `plan`/`apply` against the live account until the state is found or the resources are imported (`terraform import`); make address/origin changes in the consoles (see `docs/cutover-rollback.md` § Spec 027 phase 2).
+`envs/prod`: no backend and no state. Do not plan or apply it against the live account.
+
+**Guards on the live pool and client** (`envs/modules/cognito/`): `deletion_protection = "ACTIVE"`; `ignore_changes = [generate_secret]` on the client, because Cognito never reports it and an imported client would otherwise be replaced (new ID and secret, broken sign-in); `ignore_changes` on the Google `client_secret`, which is sent only when the provider is created, so plans and CI never need it (rotate it in the Cognito console). `envs/dev` requires `google_client_id`, since without it the plan would delete the Google provider. The CI apply role can update the pool, client, Google provider, domain and bucket configuration but never create or delete them, and cannot touch users or objects.
 
 ## App Env Mapping (Outputs → .env.local)
 ```
@@ -84,7 +86,7 @@ s3_bucket_name                  → S3_BUCKET_NAME
 
 **`prevent_destroy = true`** is set on the Cognito user pool, the user pool domain and the S3 bucket (in `envs/modules/`), for dev and prod alike. Any plan that would destroy or replace them fails instead of proceeding. A deliberate `terraform destroy` of an env requires removing the flag first.
 
-**Address cutover** (spec 027 §2.9): set `app_url` to the new origin and list the old one in `additional_callback_urls` (applied to Cognito callback `<origin>/api/auth/callback/cognito` and logout `<origin>`; same variable in dev and prod) and in `s3_additional_allowed_origins`. All in-place updates; client ID and secret are unchanged. Apply dev first, then prod. Drop the old origin from S3 CORS after the transition window.
+**Address cutover** (spec 027 §2.9): set `app_url` to the new origin and list the old one in `additional_callback_urls` (applied to Cognito callback `<origin>/api/auth/callback/cognito` and logout `<origin>`; same variable in dev and prod) and in `s3_additional_allowed_origins`. All in-place updates; client ID and secret are unchanged. For `envs/dev` this is a PR editing `production.auto.tfvars`. Drop the old origin from S3 CORS after the transition window.
 
 **`enable_cognito_native = false`** means only federated IdPs (Google) are shown on the Hosted UI. Setting to `true` adds email/password login.
 
