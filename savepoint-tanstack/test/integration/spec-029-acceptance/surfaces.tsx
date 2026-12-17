@@ -47,6 +47,10 @@ vi.mock("@/shared/lib/use-media-query", () => ({
 }));
 vi.mock("@/entities/session/model", () => ({ useEveningMinutes: () => 105 }));
 vi.mock("@/features/command-palette", () => ({ openCommandPalette: vi.fn() }));
+vi.mock("@/features/home-suggestions", () => ({
+  useHomeSuggestions: () => [],
+  useHideSuggestion: () => ({ hide: vi.fn(), isPending: false }),
+}));
 vi.mock("@/features/manage-library-entry/api/set-status-fn", () => ({
   setStatusFn: vi.fn(),
 }));
