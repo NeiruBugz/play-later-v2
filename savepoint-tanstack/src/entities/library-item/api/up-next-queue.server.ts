@@ -22,8 +22,9 @@ type Tx = Prisma.TransactionClient;
 
 /**
  * Serializes every queue change for one user. The queue operations below take
- * it themselves; only a caller that also row-locks a library item must take it
- * first, to keep the lock order user queue -> item row.
+ * it themselves; a caller must take it first when it also row-locks a library
+ * item (to keep the lock order user queue -> item row) or when it decides on
+ * reads a concurrent status change could invalidate (e.g. Undo's "no plays yet").
  */
 export async function lockUserQueue(tx: Tx, userId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;

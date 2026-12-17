@@ -1,7 +1,7 @@
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError, NotFoundError } from "@/shared/lib/errors";
 
-import { leaveQueue } from "./up-next-queue.server";
+import { leaveQueue, lockUserQueue } from "./up-next-queue.server";
 
 export const UNDO_ADD_WINDOW_MS = 60_000;
 
@@ -12,6 +12,8 @@ export async function undoAddGame(
   libraryItemId: number
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
+    await lockUserQueue(tx, userId);
+
     const item = await tx.libraryItem.findFirst({
       where: { id: libraryItemId, userId },
       select: {

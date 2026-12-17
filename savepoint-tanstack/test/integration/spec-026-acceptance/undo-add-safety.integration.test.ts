@@ -57,6 +57,55 @@ async function freshAdd(userId: string) {
   return { game, itemId: added.libraryItemId, created: added.created };
 }
 
+/**
+ * Another connection takes the user's queue lock (as a status change does),
+ * opens a play and holds the commit until Undo is seen waiting on a lock. Undo
+ * must decide on what that writer committed, not on what it read before.
+ */
+async function undoWhileAnotherWriterStartsAPlay(
+  userId: string,
+  itemId: number
+) {
+  let markPlayStarted: () => void = () => {};
+  let commitWriter: () => void = () => {};
+  const playStarted = new Promise<void>((resolve) => {
+    markPlayStarted = resolve;
+  });
+  const writerMayCommit = new Promise<void>((resolve) => {
+    commitWriter = resolve;
+  });
+  const writerCommitted = db.prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+      await tx.playthrough.create({
+        data: { libraryItemId: itemId, ordinal: 1, kind: "FIRST" },
+      });
+      markPlayStarted();
+      await writerMayCommit;
+    },
+    { timeout: 30_000 }
+  );
+  await playStarted;
+
+  let undoSettled = false;
+  const undo = expectRefused(userId, itemId).finally(() => {
+    undoSettled = true;
+  });
+
+  const deadline = Date.now() + 5000;
+  while (!undoSettled && Date.now() < deadline) {
+    const [{ waiting }] = await db.prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'
+    `;
+    if (waiting > 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  commitWriter();
+  await writerCommitted;
+  await undo;
+}
+
 async function expectRefused(userId: string, itemId: number) {
   const failure = await undoAddGameWorker(userId, {
     libraryItemId: itemId,
@@ -145,6 +194,17 @@ describe("given Undo is no longer safe (AC 2.6)", () => {
     await setStatusWorker(user.id, { id: itemId, to: "PLAYING" });
 
     await expectRefused(user.id, itemId);
+  });
+
+  it("refuses when a play is started while Undo waits for the queue", async () => {
+    const user = await createUser(db.prisma);
+    const { itemId } = await freshAdd(user.id);
+
+    await undoWhileAnotherWriterStartsAPlay(user.id, itemId);
+
+    expect(
+      await db.prisma.playthrough.count({ where: { libraryItemId: itemId } })
+    ).toBe(1);
   });
 
   it("refuses after 60 seconds, even with only a why note", async () => {
