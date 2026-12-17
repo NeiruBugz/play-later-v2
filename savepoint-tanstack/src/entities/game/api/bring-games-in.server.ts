@@ -2,6 +2,7 @@ import {
   getGameByIgdbId,
   mapIgdbReleaseDate,
   matchSteamGamesByAppIds,
+  type IgdbCategory,
   type SearchResponseItem,
 } from "@/shared/api/igdb";
 import { createLogger } from "@/shared/lib";
@@ -12,13 +13,21 @@ import { buildCoverImageUrl } from "@/shared/lib/igdb-image";
 import type { Game } from "../../../../shared/lib/prisma/client.ts";
 import { ensureGameEnrichment } from "./ensure-game-enrichment.server";
 import { setGameSteamAppIds } from "./set-game-steam-app-ids.server";
+import { writeGameCategories } from "./write-game-categories.server";
 
 const logger = createLogger({ service: "bring-games-in" });
 
+/**
+ * `genres` and `themes` are optional: undefined means the payload did not ask
+ * IGDB for them, an empty array means IGDB answered "none".
+ */
 export type GamePayload = Pick<
   SearchResponseItem,
   "id" | "name" | "slug" | "first_release_date" | "release_dates" | "cover"
->;
+> & {
+  genres?: IgdbCategory[];
+  themes?: IgdbCategory[];
+};
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 
@@ -51,32 +60,43 @@ function buildReleaseColumns(payload: GamePayload) {
   };
 }
 
-/**
- * Put IGDB games in the catalogue: create the ones missing, leave existing rows
- * untouched, return every game by `igdbId`. Enrichment (times to beat, cover
- * tint) is deferred: it runs the first time a person opens the game or adds it
- * through `bringGameIn`, and `pnpm backfill:enrichment` fills any gap. Use this
- * for many games at once; a sync must not spend an IGDB call and an image
- * download per game.
- *
- * A new game whose `slug` already belongs to a different game is skipped by the
- * insert and is therefore absent from the result.
- */
-export async function bringGamesIn(
-  payloads: GamePayload[]
-): Promise<Map<number, Game>> {
-  const unique = [...new Map(payloads.map((p) => [p.id, p])).values()];
-  const gamesByIgdbId = new Map<number, Game>();
-  if (unique.length === 0) return gamesByIgdbId;
-
-  const existing = await prisma.game.findMany({
-    where: { igdbId: { in: unique.map((p) => p.id) } },
+async function storeCategoriesFromPayloads(
+  payloads: GamePayload[],
+  gamesByIgdbId: Map<number, Game>
+): Promise<void> {
+  const candidates = payloads.flatMap((payload) => {
+    const game = gamesByIgdbId.get(payload.id);
+    const carriesCategories =
+      payload.genres !== undefined || payload.themes !== undefined;
+    return game && game.categoriesFetchedAt === null && carriesCategories
+      ? [{ game, payload }]
+      : [];
   });
-  for (const game of existing) gamesByIgdbId.set(game.igdbId, game);
+  if (candidates.length === 0) return;
 
-  const missing = unique.filter((p) => !gamesByIgdbId.has(p.id));
-  if (missing.length === 0) return gamesByIgdbId;
+  try {
+    const categoriesFetchedAt = await writeGameCategories(
+      candidates.map(({ game, payload }) => ({
+        gameId: game.id,
+        genres: payload.genres ?? [],
+        themes: payload.themes ?? [],
+      }))
+    );
+    for (const { game } of candidates) {
+      gamesByIgdbId.set(game.igdbId, { ...game, categoriesFetchedAt });
+    }
+  } catch (error) {
+    logger.warn(
+      { error, gameIds: candidates.map(({ game }) => game.id) },
+      "Category write from payload failed; will retry on a later view"
+    );
+  }
+}
 
+async function createMissingGames(
+  missing: GamePayload[],
+  gamesByIgdbId: Map<number, Game>
+): Promise<void> {
   await prisma.game.createMany({
     data: missing.map((payload) => ({
       igdbId: payload.id,
@@ -99,6 +119,36 @@ export async function bringGamesIn(
       "Games skipped: slug belongs to another catalogue game"
     );
   }
+}
+
+/**
+ * Put IGDB games in the catalogue: create the ones missing, leave existing rows
+ * untouched, return every game by `igdbId`. Payloads that carry `genres` or
+ * `themes` also store them for games whose categories were never fetched.
+ * Enrichment (times to beat, cover tint) is deferred: it runs the first time a
+ * person opens the game or adds it through `bringGameIn`, and
+ * `pnpm backfill:enrichment` fills any gap. Use this for many games at once; a
+ * sync must not spend an IGDB call and an image download per game.
+ *
+ * A new game whose `slug` already belongs to a different game is skipped by the
+ * insert and is therefore absent from the result.
+ */
+export async function bringGamesIn(
+  payloads: GamePayload[]
+): Promise<Map<number, Game>> {
+  const unique = [...new Map(payloads.map((p) => [p.id, p])).values()];
+  const gamesByIgdbId = new Map<number, Game>();
+  if (unique.length === 0) return gamesByIgdbId;
+
+  const existing = await prisma.game.findMany({
+    where: { igdbId: { in: unique.map((p) => p.id) } },
+  });
+  for (const game of existing) gamesByIgdbId.set(game.igdbId, game);
+
+  const missing = unique.filter((p) => !gamesByIgdbId.has(p.id));
+  if (missing.length > 0) await createMissingGames(missing, gamesByIgdbId);
+
+  await storeCategoriesFromPayloads(unique, gamesByIgdbId);
   return gamesByIgdbId;
 }
 

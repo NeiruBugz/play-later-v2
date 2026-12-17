@@ -17,6 +17,7 @@ const DETAILS_FIELDS = [
   "cover.image_id",
   "genres.id",
   "genres.name",
+  "genres.slug",
   "platforms.id",
   "platforms.name",
   "platforms.slug",
@@ -25,6 +26,7 @@ const DETAILS_FIELDS = [
   "screenshots.image_id",
   "themes.id",
   "themes.name",
+  "themes.slug",
   "involved_companies.developer",
   "involved_companies.publisher",
   "involved_companies.company.id",
@@ -32,7 +34,11 @@ const DETAILS_FIELDS = [
   "franchise",
 ] as const;
 
-const GenreSchema = z.object({ id: z.number(), name: z.string() });
+const GenreSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  slug: z.string().optional(),
+});
 const PlatformSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -40,7 +46,11 @@ const PlatformSchema = z.object({
   abbreviation: z.string().optional(),
 });
 const ScreenshotSchema = z.object({ id: z.number(), image_id: z.string() });
-const ThemeSchema = z.object({ id: z.number(), name: z.string() });
+const ThemeSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  slug: z.string().optional(),
+});
 const InvolvedCompanySchema = z.object({
   developer: z.boolean(),
   publisher: z.boolean(),

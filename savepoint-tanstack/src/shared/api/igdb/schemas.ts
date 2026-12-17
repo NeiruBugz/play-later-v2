@@ -45,6 +45,20 @@ export const TimesToBeatItemSchema = z.object({
   completely: z.number().optional(),
 });
 
+export const IgdbCategorySchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  slug: z.string(),
+});
+
+export type IgdbCategory = z.infer<typeof IgdbCategorySchema>;
+
+export const GameCategoriesItemSchema = z.object({
+  id: z.number(),
+  genres: z.array(IgdbCategorySchema).optional(),
+  themes: z.array(IgdbCategorySchema).optional(),
+});
+
 export const SearchResponseItemSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -54,6 +68,8 @@ export const SearchResponseItemSchema = z.object({
   platforms: z.array(PlatformSchema).optional(),
   release_dates: z.array(ReleaseDateSchema).optional(),
   game_type: z.union([z.number(), GameTypeSchema]).optional(),
+  genres: z.array(IgdbCategorySchema).optional(),
+  themes: z.array(IgdbCategorySchema).optional(),
 });
 
 export type SearchResponseItem = z.infer<typeof SearchResponseItemSchema>;

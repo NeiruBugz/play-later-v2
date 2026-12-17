@@ -105,7 +105,7 @@ _Make SavePoint the place the author picks his next game every week. Simplificat
 
 7. [ ] **Steam Import on the Simplified Model** — the in-app Steam import (rebuilt without Lambda in spec 021, curation from spec 003) feeds Want/Playing/Done; re-verify end to end and adapt smart status. _Corrects the stale "blocked — pipeline removed" note: import no longer depends on Lambda._
 
-8. [ ] **Suggestions from the Owned Backlog** — rule-based picks from game length vs. available time, taste (genres, ratings, notes), mild urgency, and what friends play or praise. _Partially revives the archived Mood-Based Recommendations, without a mood filter._
+8. [x] **Suggestions from the Owned Backlog** — rule-based picks from game length vs. available time, taste (genres, ratings, notes), mild urgency, and what friends play or praise. _Partially revives the archived Mood-Based Recommendations, without a mood filter. Delivered by spec 032 (verified 2026-12-17): taste, followed-person and short-game suggestions on Home. Urgency and a time-available input were left out of that spec._
 
 9. [ ] **Wishlist "Already Waiting" Context** — wishlist shows the size of the queue ("4 games, about 20 evenings") before buying.
 

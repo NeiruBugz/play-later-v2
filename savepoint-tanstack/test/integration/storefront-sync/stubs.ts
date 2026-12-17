@@ -115,6 +115,8 @@ export type IgdbCatalogueGame = {
   first_release_date?: number;
   cover?: { image_id: string };
   game_type?: number;
+  genres?: unknown;
+  themes?: unknown;
 };
 
 /**

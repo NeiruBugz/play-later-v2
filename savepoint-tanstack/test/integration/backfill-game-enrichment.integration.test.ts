@@ -66,7 +66,10 @@ describe(backfillGameEnrichment, () => {
     it("reports how many games now have a credits time", async () => {
       const coverage = await backfillGameEnrichment(NO_DELAY);
 
-      expect(coverage).toEqual({ totalGames: 2, gamesWithCreditsTime: 1 });
+      expect(coverage).toMatchObject({
+        totalGames: 2,
+        gamesWithCreditsTime: 1,
+      });
     });
 
     it("leaves a game IGDB has no times for without a credits time", async () => {
@@ -97,7 +100,92 @@ describe(backfillGameEnrichment, () => {
     it("reports the same coverage on a rerun", async () => {
       const coverage = await backfillGameEnrichment(NO_DELAY);
 
-      expect(coverage).toEqual({ totalGames: 2, gamesWithCreditsTime: 1 });
+      expect(coverage).toEqual({
+        totalGames: 2,
+        gamesWithCreditsTime: 1,
+        gamesWithCategoriesChecked: 2,
+        gamesWithAnyCategory: 0,
+      });
+    });
+  });
+
+  describe("given games whose genres and themes IGDB knows", () => {
+    const ADVENTURE = { id: 31, name: "Adventure", slug: "adventure" };
+
+    it("stores them and reports checked games apart from games with a category", async () => {
+      const withGenre = await createGame(db.prisma);
+      const withNothing = await createGame(db.prisma);
+      igdb.seedGame({
+        id: withGenre.igdbId,
+        name: withGenre.title,
+        slug: withGenre.slug,
+        genres: [ADVENTURE],
+      });
+      igdb.seedGame({
+        id: withNothing.igdbId,
+        name: withNothing.title,
+        slug: withNothing.slug,
+      });
+
+      const coverage = await backfillGameEnrichment(NO_DELAY);
+
+      expect(coverage).toMatchObject({
+        gamesWithCategoriesChecked: 2,
+        gamesWithAnyCategory: 1,
+      });
+    });
+
+    it("does not count legacy links on a game that was never checked", async () => {
+      const game = await createGame(db.prisma);
+      const legacyGenre = await db.prisma.genre.create({
+        data: { igdbId: 777_001, name: "Legacy", slug: "legacy" },
+      });
+      await db.prisma.gameGenre.create({
+        data: { gameId: game.id, genreId: legacyGenre.id },
+      });
+      igdb.failWith(new Error("IGDB 500"));
+
+      const coverage = await backfillGameEnrichment(NO_DELAY);
+
+      expect(coverage).toMatchObject({
+        gamesWithCategoriesChecked: 0,
+        gamesWithAnyCategory: 0,
+      });
+    });
+  });
+
+  describe("given a game that already has times and a cover tint but no categories", () => {
+    let game: Awaited<ReturnType<typeof createGame>>;
+
+    beforeEach(async () => {
+      game = await createGame(db.prisma, {
+        timesToBeatFetchedAt: new Date(),
+        coverTintComputedAt: new Date(),
+      });
+      igdb.seedGame({
+        id: game.igdbId,
+        name: game.title,
+        slug: game.slug,
+        genres: [{ id: 31, name: "Adventure", slug: "adventure" }],
+      });
+      await backfillGameEnrichment(NO_DELAY);
+    });
+
+    it("picks it up and stores its categories", async () => {
+      const reloaded = await db.prisma.game.findUniqueOrThrow({
+        where: { id: game.id },
+        include: { genres: true },
+      });
+      expect(reloaded.categoriesFetchedAt).toEqual(expect.any(Date));
+      expect(reloaded.genres).toHaveLength(1);
+    });
+
+    it("asks IGDB for nothing on a rerun", async () => {
+      igdb.clearRequests();
+
+      await backfillGameEnrichment(NO_DELAY);
+
+      expect(igdb.requests).toEqual([]);
     });
   });
 });

@@ -19,6 +19,24 @@ export function buildTimesToBeatBatchQuery(igdbIds: number[]): string {
     .build();
 }
 
+export const GAME_CATEGORIES_FIELDS = [
+  "id",
+  "genres.id",
+  "genres.name",
+  "genres.slug",
+  "themes.id",
+  "themes.name",
+  "themes.slug",
+] as const;
+
+export function buildGameCategoriesQuery(igdbIds: number[]): string {
+  return new QueryBuilder()
+    .fields([...GAME_CATEGORIES_FIELDS])
+    .where(`id = (${igdbIds.join(",")})`)
+    .limit(igdbIds.length)
+    .build();
+}
+
 export const RELATED_COLLECTIONS_FIELDS = [
   "collections.id",
   "collections.name",

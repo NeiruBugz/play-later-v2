@@ -53,4 +53,18 @@ describe(getGameDetailsFromIgdb, () => {
       );
     });
   });
+
+  describe("given a lookup by slug, for the game page's categories", () => {
+    beforeEach(async () => {
+      await getGameDetailsFromIgdb("half-life-2");
+    });
+
+    it("asks IGDB for the slug of every genre and theme", () => {
+      const [, query] = igdbFetchMock.mock.calls[0] ?? [];
+
+      expect(requestedFields(query)).toEqual(
+        expect.arrayContaining(["genres.slug", "themes.slug"])
+      );
+    });
+  });
 });

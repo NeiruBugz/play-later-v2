@@ -377,4 +377,73 @@ describe("bringGamesIn release date", () => {
       });
     });
   });
+
+  describe("given payloads that carry genres and themes", () => {
+    const ADVENTURE = { id: 31, name: "Adventure", slug: "adventure" };
+    const HORROR = { id: 19, name: "Horror", slug: "horror" };
+
+    const linkedNames = async (igdbId: number) => {
+      const game = await db.prisma.game.findUniqueOrThrow({
+        where: { igdbId },
+        include: { genres: { include: { genre: true } }, themes: true },
+      });
+      return {
+        genres: game.genres.map(({ genre }) => genre.name),
+        themeCount: game.themes.length,
+        categoriesFetchedAt: game.categoriesFetchedAt,
+      };
+    };
+
+    it("stores them for a new game and returns the game already marked", async () => {
+      const games = await bringGamesIn([
+        payload(1, { genres: [ADVENTURE], themes: [HORROR] }),
+      ]);
+
+      expect(await linkedNames(1)).toEqual({
+        genres: ["Adventure"],
+        themeCount: 1,
+        categoriesFetchedAt: expect.any(Date),
+      });
+      expect(games.get(1)?.categoriesFetchedAt).toEqual(expect.any(Date));
+    });
+
+    it("treats empty lists as checked with none", async () => {
+      await bringGamesIn([payload(2, { genres: [], themes: [] })]);
+
+      expect((await linkedNames(2)).categoriesFetchedAt).toEqual(
+        expect.any(Date)
+      );
+    });
+
+    it("stores them for an existing game whose categories were never fetched", async () => {
+      await createGame(db.prisma, { igdbId: 3, slug: "game-3" });
+
+      await bringGamesIn([payload(3, { genres: [ADVENTURE] })]);
+
+      expect(await linkedNames(3)).toMatchObject({ genres: ["Adventure"] });
+    });
+
+    it("leaves the categories unfetched when the payload did not ask for them", async () => {
+      await bringGamesIn([payload(4)]);
+
+      expect((await linkedNames(4)).categoriesFetchedAt).toBeNull();
+    });
+
+    it("leaves a game whose categories were already fetched alone", async () => {
+      const fetchedAt = new Date("2026-01-01T00:00:00.000Z");
+      await createGame(db.prisma, {
+        igdbId: 5,
+        slug: "game-5",
+        categoriesFetchedAt: fetchedAt,
+      });
+
+      await bringGamesIn([payload(5, { genres: [ADVENTURE] })]);
+
+      expect(await linkedNames(5)).toEqual({
+        genres: [],
+        themeCount: 0,
+        categoriesFetchedAt: fetchedAt,
+      });
+    });
+  });
 });

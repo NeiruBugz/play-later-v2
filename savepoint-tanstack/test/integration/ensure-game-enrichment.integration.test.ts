@@ -28,6 +28,9 @@ const igdb = installFakeIgdb(vi.mocked(igdbFetch));
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 10;
 
+const HORROR_THEME = { id: 19, name: "Horror", slug: "horror" };
+const ADVENTURE_GENRE = { id: 31, name: "Adventure", slug: "adventure" };
+
 let db: IsolatedDatabase;
 
 beforeAll(async () => {
@@ -132,6 +135,7 @@ describe(ensureGameEnrichment, () => {
         timeToCreditsSeconds: 3_600,
         timeToCompleteSeconds: 7_200,
         timesToBeatFetchedAt: new Date(Date.now() - 29 * DAY_MS),
+        categoriesFetchedAt: new Date(),
       });
       igdb.seedTimesToBeat(game.igdbId, {
         hastily: 40_000,
@@ -144,6 +148,144 @@ describe(ensureGameEnrichment, () => {
       expect(await reload(game.id)).toMatchObject({
         timeToCreditsSeconds: 3_600,
         timeToCompleteSeconds: 7_200,
+      });
+    });
+  });
+});
+
+async function namesLinkedTo(gameId: string) {
+  const [genres, themes] = await Promise.all([
+    db.prisma.gameGenre.findMany({
+      where: { gameId },
+      include: { genre: true },
+    }),
+    db.prisma.gameTheme.findMany({
+      where: { gameId },
+      include: { theme: true },
+    }),
+  ]);
+  return {
+    genres: genres.map(({ genre }) => genre.name),
+    themes: themes.map(({ theme }) => theme.name),
+  };
+}
+
+describe("categories step of ensureGameEnrichment", () => {
+  describe("given a game whose categories were never fetched and IGDB has some", () => {
+    let game: Awaited<ReturnType<typeof createGame>>;
+    let enrichment: Awaited<ReturnType<typeof ensureGameEnrichment>>;
+
+    beforeEach(async () => {
+      game = await createGame(db.prisma);
+      igdb.seedGame({
+        id: game.igdbId,
+        name: game.title,
+        slug: game.slug,
+        genres: [ADVENTURE_GENRE],
+        themes: [HORROR_THEME],
+      });
+      enrichment = await ensureGameEnrichment(game);
+    });
+
+    it("links the game to its genres and themes", async () => {
+      expect(await namesLinkedTo(game.id)).toEqual({
+        genres: ["Adventure"],
+        themes: ["Horror"],
+      });
+    });
+
+    it("marks the categories fetched and hands the marker back", async () => {
+      const stored = await reload(game.id);
+      expect(stored.categoriesFetchedAt).toEqual(expect.any(Date));
+      expect(enrichment.categoriesFetchedAt).toEqual(
+        stored.categoriesFetchedAt
+      );
+    });
+  });
+
+  describe("given IGDB has no genres or themes for the game", () => {
+    it("marks it fetched with no links, so it is not asked for again", async () => {
+      const game = await createGame(db.prisma);
+      igdb.seedGame({ id: game.igdbId, name: game.title, slug: game.slug });
+
+      await ensureGameEnrichment(game);
+
+      expect((await reload(game.id)).categoriesFetchedAt).toEqual(
+        expect.any(Date)
+      );
+      expect(await namesLinkedTo(game.id)).toEqual({ genres: [], themes: [] });
+    });
+  });
+
+  describe("given IGDB does not know the game at all", () => {
+    it("still marks it fetched with no links", async () => {
+      const game = await createGame(db.prisma);
+
+      await ensureGameEnrichment(game);
+
+      expect((await reload(game.id)).categoriesFetchedAt).toEqual(
+        expect.any(Date)
+      );
+    });
+  });
+
+  describe("given the categories were already fetched", () => {
+    it("does not ask IGDB for them again", async () => {
+      const game = await createGame(db.prisma, {
+        categoriesFetchedAt: new Date(),
+        timesToBeatFetchedAt: new Date(),
+      });
+
+      await ensureGameEnrichment(game);
+
+      expect(igdb.gameIdsRequested()).toEqual([]);
+    });
+  });
+
+  describe("given IGDB answers the categories request with garbage", () => {
+    let game: Awaited<ReturnType<typeof createGame>>;
+
+    beforeEach(async () => {
+      game = await createGame(db.prisma);
+      igdb.seedTimesToBeat(game.igdbId, {
+        hastily: 36_000,
+        completely: 90_000,
+      });
+      igdb.answerWithRaw("/games", { not: "an array" });
+      await ensureGameEnrichment(game);
+    });
+
+    it("leaves the marker empty so a later view retries", async () => {
+      expect((await reload(game.id)).categoriesFetchedAt).toBeNull();
+    });
+
+    it("still saves the times", async () => {
+      expect(await reload(game.id)).toMatchObject({
+        timeToCreditsSeconds: 36_000,
+        timeToCompleteSeconds: 90_000,
+      });
+    });
+  });
+
+  describe("given IGDB answers the times request with garbage", () => {
+    it("still saves the categories", async () => {
+      const game = await createGame(db.prisma);
+      igdb.seedGame({
+        id: game.igdbId,
+        name: game.title,
+        slug: game.slug,
+        genres: [ADVENTURE_GENRE],
+      });
+      igdb.answerWithRaw("/game_time_to_beats", { not: "an array" });
+
+      await ensureGameEnrichment(game);
+
+      const stored = await reload(game.id);
+      expect(stored.timesToBeatFetchedAt).toBeNull();
+      expect(stored.categoriesFetchedAt).toEqual(expect.any(Date));
+      expect(await namesLinkedTo(game.id)).toEqual({
+        genres: ["Adventure"],
+        themes: [],
       });
     });
   });
@@ -169,6 +311,15 @@ describe(ensureGamesEnrichment, () => {
       const sizes = igdb
         .timesToBeatGameIdsRequested()
         .map((gameIds) => gameIds.length);
+      expect([...sizes].sort((a, b) => b - a)).toEqual([
+        BATCH_SIZE,
+        BATCH_SIZE,
+        5,
+      ]);
+    });
+
+    it("asks IGDB for the categories of at most 10 games per request", () => {
+      const sizes = igdb.gameIdsRequested().map((gameIds) => gameIds.length);
       expect([...sizes].sort((a, b) => b - a)).toEqual([
         BATCH_SIZE,
         BATCH_SIZE,

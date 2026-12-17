@@ -47,6 +47,8 @@ beforeEach(async () => {
   await db.prisma.journalEntry.deleteMany();
   await db.prisma.libraryItem.deleteMany();
   await db.prisma.game.deleteMany();
+  await db.prisma.genre.deleteMany();
+  await db.prisma.theme.deleteMany();
   await db.prisma.user.deleteMany();
 });
 
@@ -68,8 +70,8 @@ const RICH_IGDB_PAYLOAD = {
   first_release_date: 1645747200,
   cover: { image_id: "co5s5v" },
   genres: [
-    { id: 12, name: "Role-playing (RPG)" },
-    { id: 31, name: "Adventure" },
+    { id: 12, name: "Role-playing (RPG)", slug: "role-playing-rpg" },
+    { id: 31, name: "Adventure", slug: "adventure" },
   ],
   platforms: [
     {
@@ -81,7 +83,7 @@ const RICH_IGDB_PAYLOAD = {
     { id: 167, name: "PlayStation 5", slug: "ps5", abbreviation: "PS5" },
   ],
   screenshots: [{ id: 1, image_id: "sc1" }],
-  themes: [{ id: 17, name: "Fantasy" }],
+  themes: [{ id: 17, name: "Fantasy", slug: "fantasy" }],
   involved_companies: [
     {
       developer: true,
@@ -175,9 +177,16 @@ describe("getGameDetails — canonical dual-track contract", () => {
       expect(row?.description).toBeNull();
     });
 
-    it("does NOT create Genre rows from the detail-page flow", async () => {
-      const genres = await db.prisma.genre.findMany();
-      expect(genres).toHaveLength(0);
+    it("stores the payload's genres and themes as catalogue categories", async () => {
+      const genres = await db.prisma.genre.findMany({
+        orderBy: { name: "asc" },
+      });
+      const themes = await db.prisma.theme.findMany();
+      expect(genres.map((genre) => genre.name)).toStrictEqual([
+        "Adventure",
+        "Role-playing (RPG)",
+      ]);
+      expect(themes.map((theme) => theme.name)).toStrictEqual(["Fantasy"]);
     });
 
     it("does NOT create Platform rows from the detail-page flow", async () => {

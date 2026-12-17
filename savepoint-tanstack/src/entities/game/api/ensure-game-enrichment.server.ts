@@ -6,12 +6,14 @@ import { prisma } from "@/shared/lib/db.server";
 import { buildCoverImageUrl } from "@/shared/lib/igdb-image";
 
 import type { Game } from "../../../../shared/lib/prisma/client.ts";
+import { getGameCategories } from "./get-game-categories.server";
 import { getTimesToBeatForGames } from "./get-times-to-beat.server";
+import { writeGameCategories } from "./write-game-categories.server";
 
 const logger = createLogger({ service: "ensure-game-enrichment" });
 
 const TIMES_REFRESH_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
-const TIMES_BATCH_SIZE = 10;
+const IGDB_BATCH_SIZE = 10;
 const COVER_TINT_CONCURRENCY = 4;
 const ENRICHMENT_CAP_MS = 1_500;
 
@@ -26,6 +28,7 @@ export type EnrichableGame = Pick<
   | "coverHue"
   | "coverChroma"
   | "coverTintComputedAt"
+  | "categoriesFetchedAt"
 >;
 
 export type GameEnrichment = Pick<
@@ -36,6 +39,7 @@ export type GameEnrichment = Pick<
   | "coverHue"
   | "coverChroma"
   | "coverTintComputedAt"
+  | "categoriesFetchedAt"
 >;
 
 type TimesFields = Pick<
@@ -56,6 +60,10 @@ function needsTimes(game: EnrichableGame, now: number): boolean {
 
 function needsTint(game: EnrichableGame): boolean {
   return game.coverImage !== null && game.coverTintComputedAt === null;
+}
+
+function needsCategories(game: EnrichableGame): boolean {
+  return game.categoriesFetchedAt === null;
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -134,44 +142,101 @@ async function fetchTints(
   return tintsByGameId;
 }
 
-export async function ensureGamesEnrichment(
+async function fetchAllTimes(
   games: EnrichableGame[]
-): Promise<Map<string, GameEnrichment>> {
-  const enrichments = new Map<string, GameEnrichment>();
+): Promise<Map<string, TimesFields>> {
   const now = Date.now();
-
   const timesByGameId = new Map<string, TimesFields>();
   for (const batch of chunk(
     games.filter((game) => needsTimes(game, now)),
-    TIMES_BATCH_SIZE
+    IGDB_BATCH_SIZE
   )) {
     for (const [gameId, times] of await fetchTimes(batch)) {
       timesByGameId.set(gameId, times);
     }
   }
-  const tintsByGameId = await fetchTints(games.filter(needsTint));
+  return timesByGameId;
+}
+
+async function storeCategories(
+  batch: EnrichableGame[]
+): Promise<Map<string, Date>> {
+  try {
+    const categoriesByIgdbId = await getGameCategories(
+      batch.map((game) => game.igdbId)
+    );
+    const categoriesFetchedAt = await writeGameCategories(
+      batch.map((game) => ({
+        gameId: game.id,
+        genres: categoriesByIgdbId.get(game.igdbId)?.genres ?? [],
+        themes: categoriesByIgdbId.get(game.igdbId)?.themes ?? [],
+      }))
+    );
+    return new Map(batch.map((game) => [game.id, categoriesFetchedAt]));
+  } catch (error) {
+    logger.warn(
+      { error, gameIds: batch.map((game) => game.id) },
+      "Category enrichment failed; will retry on a later view"
+    );
+    return new Map();
+  }
+}
+
+async function storeAllCategories(
+  games: EnrichableGame[]
+): Promise<Map<string, Date>> {
+  const categoriesFetchedAtByGameId = new Map<string, Date>();
+  for (const batch of chunk(games.filter(needsCategories), IGDB_BATCH_SIZE)) {
+    for (const [gameId, fetchedAt] of await storeCategories(batch)) {
+      categoriesFetchedAtByGameId.set(gameId, fetchedAt);
+    }
+  }
+  return categoriesFetchedAtByGameId;
+}
+
+export async function ensureGamesEnrichment(
+  games: EnrichableGame[]
+): Promise<Map<string, GameEnrichment>> {
+  const enrichments = new Map<string, GameEnrichment>();
+
+  const [timesByGameId, tintsByGameId, categoriesFetchedAtByGameId] =
+    await Promise.all([
+      fetchAllTimes(games),
+      fetchTints(games.filter(needsTint)),
+      storeAllCategories(games),
+    ]);
 
   for (const game of games) {
     const times = timesByGameId.get(game.id);
     const tint = tintsByGameId.get(game.id);
-    if (!times && !tint) continue;
-    const fields = { ...game, ...times, ...tint };
-    try {
-      await prisma.game.update({
-        where: { id: game.id },
-        data: { ...times, ...tint },
-      });
-      enrichments.set(game.id, {
-        timeToCreditsSeconds: fields.timeToCreditsSeconds,
-        timeToCompleteSeconds: fields.timeToCompleteSeconds,
-        timesToBeatFetchedAt: fields.timesToBeatFetchedAt,
-        coverHue: fields.coverHue,
-        coverChroma: fields.coverChroma,
-        coverTintComputedAt: fields.coverTintComputedAt,
-      });
-    } catch (error) {
-      logger.warn({ error, gameId: game.id }, "Enrichment write failed");
+    const categoriesFetchedAt = categoriesFetchedAtByGameId.get(game.id);
+    if (!times && !tint && !categoriesFetchedAt) continue;
+    const fields = {
+      ...game,
+      ...times,
+      ...tint,
+      ...(categoriesFetchedAt && { categoriesFetchedAt }),
+    };
+    if (times || tint) {
+      try {
+        await prisma.game.update({
+          where: { id: game.id },
+          data: { ...times, ...tint },
+        });
+      } catch (error) {
+        logger.warn({ error, gameId: game.id }, "Enrichment write failed");
+        continue;
+      }
     }
+    enrichments.set(game.id, {
+      timeToCreditsSeconds: fields.timeToCreditsSeconds,
+      timeToCompleteSeconds: fields.timeToCompleteSeconds,
+      timesToBeatFetchedAt: fields.timesToBeatFetchedAt,
+      coverHue: fields.coverHue,
+      coverChroma: fields.coverChroma,
+      coverTintComputedAt: fields.coverTintComputedAt,
+      categoriesFetchedAt: fields.categoriesFetchedAt,
+    });
   }
   return enrichments;
 }
