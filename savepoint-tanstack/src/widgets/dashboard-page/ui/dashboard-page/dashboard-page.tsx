@@ -13,6 +13,7 @@ import { AlsoPlaying } from "../also-playing";
 import { ComingSoon } from "../coming-soon";
 import { ContinuePanel } from "../continue-panel";
 import { DashboardCountsLine } from "../dashboard-counts-line";
+import { HomeSuggestions } from "../home-suggestions";
 import type { DashboardPageProps } from "./dashboard-page.type";
 
 export function DashboardPage({ data, yearReview = null }: DashboardPageProps) {
@@ -66,6 +67,8 @@ export function DashboardPage({ data, yearReview = null }: DashboardPageProps) {
           }
         />
       )}
+
+      <HomeSuggestions />
 
       <ComingSoon candidates={data.comingSoonCandidates} />
 

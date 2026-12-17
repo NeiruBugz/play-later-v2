@@ -12,3 +12,8 @@ export type { ContinuePanelProps } from "./continue-panel";
 
 export { ComingSoon } from "./coming-soon";
 export type { ComingSoonProps } from "./coming-soon";
+
+export { HomeSuggestions } from "./home-suggestions";
+
+export { SuggestionCard } from "./suggestion-card";
+export type { SuggestionCardProps } from "./suggestion-card";

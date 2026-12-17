@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { HomeSuggestion } from "@/entities/suggestion";
 import type { YearReviewHomeEntry } from "@/entities/year-review";
 import type { DashboardPageData } from "@/features/dashboard";
 
@@ -14,14 +15,19 @@ type Playing = DashboardPageData["playing"][number];
 type Queued = DashboardPageData["upNextQueue"][number];
 type ComingSoonCandidate = DashboardPageData["comingSoonCandidates"][number];
 
-const { navigateMock, invalidateMock, setStatusFnMock, isDesktop } = vi.hoisted(
-  () => ({
-    navigateMock: vi.fn(),
-    invalidateMock: vi.fn(),
-    setStatusFnMock: vi.fn(),
-    isDesktop: { current: false },
-  })
-);
+const {
+  navigateMock,
+  invalidateMock,
+  setStatusFnMock,
+  isDesktop,
+  homeSuggestions,
+} = vi.hoisted(() => ({
+  navigateMock: vi.fn(),
+  invalidateMock: vi.fn(),
+  setStatusFnMock: vi.fn(),
+  isDesktop: { current: false },
+  homeSuggestions: { current: [] as HomeSuggestion[] },
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigateMock,
@@ -64,6 +70,9 @@ vi.mock("@/features/manage-library-entry/api/undo-status-fn", () => ({
 }));
 vi.mock("@/entities/session/model", () => ({
   useEveningMinutes: () => 105,
+}));
+vi.mock("@/features/home-suggestions", () => ({
+  useHomeSuggestions: () => homeSuggestions.current,
 }));
 vi.mock("@/features/command-palette", () => ({
   openCommandPalette: vi.fn(),
@@ -130,6 +139,18 @@ function makeData(
   } as DashboardPageData;
 }
 
+const tasteSuggestion: HomeSuggestion = {
+  libraryItemId: 1,
+  kind: "TASTE",
+  game: {
+    slug: "alien-isolation",
+    title: "Alien Isolation",
+    coverImage: null,
+    timeToCreditsSeconds: 3 * 105 * 60,
+  },
+  reason: { kind: "TASTE", categoryName: "Horror" },
+};
+
 const QUEUE_EMPTY_COPY = "Nothing queued yet — put up to 5 games in Up Next.";
 
 const threePlayingAndQueue = makeData({
@@ -153,6 +174,7 @@ const elements = {
     screen.queryByRole("region", { name: "Also playing" }),
   getComingSoon: () => screen.getByRole("region", { name: "Coming soon" }),
   queryComingSoon: () => screen.queryByRole("region", { name: "Coming soon" }),
+  getSuggestions: () => screen.getByRole("region", { name: "Something else?" }),
   getCounts: () => screen.getByTestId("dashboard-counts-line"),
   // eslint-disable-next-line testing-library/no-node-access -- CoverTint exposes only data-tint and the --tint custom properties
   queryTintIn: (root: HTMLElement) => root.querySelector(TINT_SELECTOR),
@@ -207,6 +229,7 @@ describe("DashboardPage", () => {
     invalidateMock.mockReset();
     setStatusFnMock.mockReset();
     isDesktop.current = false;
+    homeSuggestions.current = [];
   });
 
   describe("given the phone layout", () => {
@@ -488,6 +511,74 @@ describe("DashboardPage", () => {
       it("has no tint inside Coming soon", () => {
         expect(elements.queryTintIn(elements.getComingSoon())).toBeNull();
       });
+    });
+  });
+
+  describe("given suggestions and games coming soon", () => {
+    const comingSoonGames = [comingSoonGame("Out Today Game", "2026-11-12")];
+
+    beforeEach(() => {
+      homeSuggestions.current = [tasteSuggestion];
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 10, 12, 12));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    describe("and three Playing games", () => {
+      beforeEach(() => {
+        renderPage(
+          makeData({
+            ...threePlayingAndQueue,
+            comingSoonCandidates: comingSoonGames,
+          })
+        );
+      });
+
+      it("shows Something else? after Also playing and before Coming soon", () => {
+        const inPageOrder = [
+          elements.getAlsoPlaying(),
+          elements.getSuggestions(),
+          elements.getComingSoon(),
+        ];
+        expect(sortedByPagePosition(inPageOrder)).toEqual(inPageOrder);
+      });
+    });
+
+    describe("and nothing is Playing", () => {
+      beforeEach(() => {
+        renderPage(
+          makeData({
+            upNextQueue: [queued(1, "Disco")],
+            upNextTotal: 1,
+            counts: { WANT: 1, PLAYING: 0, DONE: 0 },
+            comingSoonCandidates: comingSoonGames,
+          })
+        );
+      });
+
+      it("shows Something else? after Nothing playing right now and before Coming soon", () => {
+        const inPageOrder = [
+          screen.getByText("Nothing playing right now"),
+          elements.getSuggestions(),
+          elements.getComingSoon(),
+        ];
+        expect(sortedByPagePosition(inPageOrder)).toEqual(inPageOrder);
+      });
+    });
+  });
+
+  describe("given no suggestions", () => {
+    beforeEach(() => {
+      renderPage(threePlayingAndQueue);
+    });
+
+    it("shows no Something else? section", () => {
+      expect(
+        screen.queryByRole("region", { name: "Something else?" })
+      ).toBeNull();
     });
   });
 
