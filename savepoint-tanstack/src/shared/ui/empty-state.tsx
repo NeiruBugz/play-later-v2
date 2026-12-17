@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { LucideIcon } from "lucide-react";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithoutRef } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -67,7 +67,7 @@ export interface EmptyStateProps
   extends
     Omit<ComponentPropsWithoutRef<"div">, "title">,
     VariantProps<typeof emptyStateVariants> {
-  icon?: LucideIcon | ReactNode;
+  icon?: LucideIcon;
   iconProps?: VariantProps<typeof iconVariants>;
   title: string;
   description?: string;
@@ -113,7 +113,7 @@ function ActionButton({ action }: { action: EmptyStateAction }) {
 export function EmptyState({
   className,
   spacing,
-  icon: IconOrNode,
+  icon: Icon,
   iconProps,
   title,
   description,
@@ -131,12 +131,6 @@ export function EmptyState({
     xl: "max-w-xl",
   };
 
-  const isLucideIcon =
-    IconOrNode &&
-    typeof IconOrNode === "function" &&
-    "displayName" in IconOrNode;
-  const Icon = isLucideIcon ? (IconOrNode as LucideIcon) : null;
-
   return (
     <div
       className={cn(emptyStateVariants({ spacing }), className)}
@@ -144,7 +138,7 @@ export function EmptyState({
       aria-live={ariaLive}
       {...props}
     >
-      {IconOrNode && (
+      {Icon && (
         <div
           className={cn(
             iconVariants({
@@ -154,7 +148,7 @@ export function EmptyState({
           )}
           aria-hidden="true"
         >
-          {Icon ? <Icon className="h-full w-full" /> : null}
+          <Icon className="h-full w-full" />
         </div>
       )}
 

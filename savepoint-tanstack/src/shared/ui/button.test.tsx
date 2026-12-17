@@ -16,4 +16,16 @@ describe("buttonVariants on a link", () => {
     expect(link).toHaveClass("border-border");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("keeps the outline border visible without class merging", () => {
+    render(
+      <a href="/library" className={buttonVariants({ variant: "outline" })}>
+        Library
+      </a>
+    );
+
+    expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass(
+      "border-transparent"
+    );
+  });
 });
