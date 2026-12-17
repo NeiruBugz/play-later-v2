@@ -217,13 +217,13 @@ Specs: [functional-spec.md](./functional-spec.md) · [technical-considerations.m
     5. Clean up: delete screenshots and seed scripts, stop the server and browser by PID, and remove the seeded rows.
     **[Agent: testing]**
 
-- [ ] **Slice 8: Docs and owner design review**
+- [x] **Slice 8: Docs and owner design review**
   - [x] Update the docs (tech §2.8):
     - `context/product/architecture.md` §3: catalogue categories (genres + themes, marker, writers) and suggestion state (three tables, device-day resolution, advisory lock).
     - `savepoint-tanstack/CONTEXT.md`: the terms "suggestion kind" and "device day".
     - Check that the two new slices' `CLAUDE.md` files are accurate.
     **[Agent: tanstack-fullstack]**
-  - [ ] Owner review capture via `scripts/design-review`:
+  - [x] Owner review capture via `scripts/design-review`:
     - Phone at 390×844, then 360 and 430 wide, then desktop at 1440×900, each in Light and Dark.
     - Seed data that produces three suggestions with a long followee name.
     - Report layout-check results (no overflow, the actions wrap cleanly on desktop, the section below the fold on phone) with the screenshot paths for the owner.
