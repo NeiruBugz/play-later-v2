@@ -1,3 +1,4 @@
+import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { writeGameCategories } from "@/entities/game/api/write-game-categories.server";
@@ -193,40 +194,63 @@ describe(writeGameCategories, () => {
     });
   });
 
-  describe("given batches that overlap on new categories and run at once", () => {
-    const CATEGORY_COUNT = 4000;
-    const categoryNumbers = Array.from(
-      { length: CATEGORY_COUNT },
-      (_, index) => index + 1
-    );
-    const asCategory = (id: number) => ({
-      id,
-      name: `Category ${id}`,
-      slug: `category-${id}`,
-    });
+  describe("given another transaction is inserting one of the batch's new genres", () => {
+    const LOWER = { id: 1, name: "Lower", slug: "lower" };
+    const HIGHER = { id: 2, name: "Higher", slug: "higher" };
+    const MAX_WAIT_FOR_BLOCK_MS = 5_000;
+    const POLL_INTERVAL_MS = 10;
 
-    it("all succeed when one lists the categories in the opposite order", async () => {
-      const games = await Promise.all(
-        Array.from({ length: 2 }, () => createGame(db.prisma))
-      );
-      const ascending = categoryNumbers.map(asCategory);
-      const descending = [...ascending].reverse();
-
-      const writes = games.map(({ id: gameId }, index) =>
-        writeGameCategories([
-          {
-            gameId,
-            genres: index % 2 === 0 ? ascending : descending,
-            themes: index % 2 === 0 ? descending : ascending,
-          },
-        ])
+    const insertGenre = (
+      client: Client,
+      genre: { id: number; name: string; slug: string }
+    ) =>
+      client.query(
+        `INSERT INTO "Genre" ("id", "igdbId", "name", "slug", "updatedAt")
+         VALUES ($1, $2, $3, $4, now())`,
+        [`controlled-${genre.id}`, genre.id, genre.name, genre.slug]
       );
 
-      await expect(Promise.all(writes)).resolves.toHaveLength(games.length);
-      expect(await db.prisma.genre.count()).toBe(CATEGORY_COUNT);
-      expect(await elements.genreNamesOf(games[0]!.id)).toHaveLength(
-        CATEGORY_COUNT
-      );
+    async function waitUntilAnotherSessionIsBlockedOnALock(client: Client) {
+      const deadline = Date.now() + MAX_WAIT_FOR_BLOCK_MS;
+      while (Date.now() < deadline) {
+        const { rowCount } = await client.query(
+          `SELECT 1 FROM pg_stat_activity
+           WHERE datname = current_database()
+             AND pid <> pg_backend_pid()
+             AND wait_event_type = 'Lock'`
+        );
+        if (rowCount) return;
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+      }
+      throw new Error("The writer never blocked on the other transaction");
+    }
+
+    it("takes the lower IGDB id first, so inserting the higher one meanwhile cannot deadlock", async () => {
+      const game = await createGame(db.prisma);
+      const control = new Client({ connectionString: db.url });
+      await control.connect();
+      let writer: Promise<Date> | undefined;
+
+      try {
+        await control.query("BEGIN");
+        await insertGenre(control, LOWER);
+        writer = writeGameCategories([
+          { gameId: game.id, genres: [HIGHER, LOWER], themes: [] },
+        ]);
+        writer.catch(() => undefined);
+        await waitUntilAnotherSessionIsBlockedOnALock(control);
+
+        await insertGenre(control, HIGHER);
+        await control.query("COMMIT");
+
+        await expect(writer).resolves.toEqual(expect.any(Date));
+      } finally {
+        await control.query("ROLLBACK").catch(() => undefined);
+        await control.end();
+        await writer?.catch(() => undefined);
+      }
+
+      expect(await elements.genreNamesOf(game.id)).toEqual(["Higher", "Lower"]);
     });
   });
 });
