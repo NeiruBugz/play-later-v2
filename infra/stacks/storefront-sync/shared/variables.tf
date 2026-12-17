@@ -16,3 +16,16 @@ variable "owner" {
   default     = "NeiruBugz"
   nullable    = false
 }
+
+variable "github_repository" {
+  description = "owner/repo whose GitHub Actions may assume the CI Terraform roles"
+  type        = string
+  default     = "NeiruBugz/play-later-v2"
+  nullable    = false
+}
+
+variable "state_bucket_name" {
+  description = "Terraform state bucket the CI roles may read and write; null means the bootstrap default savepoint-tfstate-<account-id>"
+  type        = string
+  default     = null
+}

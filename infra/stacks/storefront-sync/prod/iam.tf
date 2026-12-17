@@ -39,8 +39,9 @@ data "aws_iam_policy_document" "vercel_sqs_send" {
 }
 
 resource "aws_iam_role" "vercel_sqs_send" {
-  name               = "${local.project}-${local.environment}-vercel-sqs-send"
-  assume_role_policy = data.aws_iam_policy_document.vercel_sqs_send_trust.json
+  name                 = "${local.project}-${local.environment}-vercel-sqs-send"
+  assume_role_policy   = data.aws_iam_policy_document.vercel_sqs_send_trust.json
+  permissions_boundary = local.workload_permissions_boundary_arn
 
   tags = merge(local.required_tags, {
     Name = "${local.project}-${local.environment}-vercel-sqs-send"
@@ -90,8 +91,9 @@ data "aws_iam_policy_document" "github_lambda_deploy" {
 }
 
 resource "aws_iam_role" "github_lambda_deploy" {
-  name               = "${local.project}-${local.environment}-github-lambda-deploy"
-  assume_role_policy = data.aws_iam_policy_document.github_lambda_deploy_trust.json
+  name                 = "${local.project}-${local.environment}-github-lambda-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.github_lambda_deploy_trust.json
+  permissions_boundary = local.workload_permissions_boundary_arn
 
   tags = merge(local.required_tags, {
     Name = "${local.project}-${local.environment}-github-lambda-deploy"
@@ -143,8 +145,9 @@ data "aws_iam_policy_document" "year_review_sweep_scheduler" {
 }
 
 resource "aws_iam_role" "year_review_sweep_scheduler" {
-  name               = "${local.project}-${local.environment}-year-review-sweep-scheduler"
-  assume_role_policy = data.aws_iam_policy_document.year_review_sweep_scheduler_trust.json
+  name                 = "${local.project}-${local.environment}-year-review-sweep-scheduler"
+  assume_role_policy   = data.aws_iam_policy_document.year_review_sweep_scheduler_trust.json
+  permissions_boundary = local.workload_permissions_boundary_arn
 
   tags = merge(local.required_tags, {
     Name = "${local.project}-${local.environment}-year-review-sweep-scheduler"

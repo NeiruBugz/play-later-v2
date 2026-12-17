@@ -20,7 +20,7 @@ terraform output -json     # get values to copy into app .env.local
 terraform destroy
 ```
 
-CI: `.github/workflows/pr-checks-infra.yml` runs `terraform fmt -check -recursive`, `init -backend=false`, `validate` and `tflint` on all four roots (`envs/dev`, `envs/prod`, `stacks/storefront-sync/shared`, `stacks/storefront-sync/prod`) for PRs touching `infra/**`; no credentials, never plans or applies.
+CI: `.github/workflows/pr-checks-infra.yml` runs `terraform fmt -check -recursive`, `init -backend=false`, `validate` and `tflint` on all four roots (`envs/dev`, `envs/prod`, `stacks/storefront-sync/shared`, `stacks/storefront-sync/prod`) for PRs touching `infra/**`. Its `plan` job plans `stacks/storefront-sync/{shared,prod}` with the read-only `savepoint-ci-terraform-plan` role and posts a summary comment; `.github/workflows/infra-apply.yml` applies `stacks/storefront-sync/prod` on `main` with `savepoint-ci-terraform-apply` (environment `infra-production`). Both skip until the bootstrap in the runbook ("Terraform in CI") is done. `envs/*` are never planned or applied in CI.
 
 ## Environment Structure
 ```
@@ -45,10 +45,11 @@ Both envs use identical module composition. Differences are only in variable val
 | `prod/` | Gather, enrich, achievements and year-review-close (spec 033) SQS queues plus DLQs, four Lambdas (stub code, real code shipped by `deploy-lambdas` in `deploy.yml`), event source mappings, 4 SSM SecureString secrets under `/savepoint/prod/storefront-sync/`, roles `savepoint-prod-vercel-sqs-send` and `savepoint-prod-github-lambda-deploy`; year-review sweep (spec 033, `schedule.tf`): EventBridge Scheduler schedule `savepoint-prod-year-review-sweep` (`cron(0 14 1-3 1 ? *)` UTC, static body `{"v":1,"kind":"sweep"}` to the close queue), its own SQS DLQ `savepoint-prod-storefront-year-review-sweep-schedule-dlq`, and execution role `savepoint-prod-year-review-sweep-scheduler` (trust `scheduler.amazonaws.com` + `aws:SourceAccount`/`aws:SourceArn`; `sqs:SendMessage` on the close queue and that DLQ only) |
 | `modules/pipeline/` | The queues, Lambdas, IAM and SSM shared by `prod/` |
 
-- Pins are exact: Terraform `= 1.14.6`, AWS provider `= 6.73.0`, archive `= 2.8.1`.
+- Pins are exact: Terraform `= 1.14.6`, AWS provider `= 6.75.0`, archive `= 2.8.1`.
 - Commands run from `stacks/storefront-sync/shared/` then `prod/`: `terraform init -backend-config=backend.hcl`, `terraform plan -out=plan.tfplan`, apply the saved plan. `backend.hcl` and `terraform.tfvars` are gitignored; copy from the `.example` files.
 - Owner bootstrap wizard (runbook steps 1-7, resumable, `--dry-run`): `infra/scripts/storefront-sync-bootstrap.sh`; saves non-secret answers to the gitignored `stacks/storefront-sync/.bootstrap.env`.
 - `aws_scheduler_schedule` has no `tags` argument, so the sweep schedule is untagged; its role and DLQ carry the required tags. Scheduler writes to its DLQ with the execution role, so that role must be allowed `sqs:SendMessage` on the DLQ.
+- `prod/` reaches AWS through CI (plan on the PR, apply on `main`); `shared/` holds the CI roles (`shared/ci-roles.tf`) and is applied by hand. A new resource type in `prod/` needs a matching statement in `ci-roles.tf`, applied first, or the CI apply fails with `AccessDenied`. CI never prints the full plan: the repo is public.
 - Agents never run `terraform apply`, `aws ssm put-parameter` or any AWS mutation here; validate with `terraform fmt -check -recursive`, `terraform init -backend=false` and `terraform validate`. Apply, SSM values, Vercel and GitHub settings are owner steps in the runbook.
 - GitHub variable contract for `deploy.yml`: `AWS_LAMBDA_DEPLOY_ROLE_ARN`, `AWS_REGION`, `STEAM_SYNC_GATHER_FUNCTION`, `STEAM_SYNC_ENRICH_FUNCTION`, `STEAM_SYNC_ACHIEVEMENTS_FUNCTION`, `YEAR_REVIEW_CLOSE_FUNCTION` (repo variables; the deploy job uses `environment: production`).
 
