@@ -17,11 +17,6 @@ import { z } from "zod";
 
 import { coreEnv, sharedEnvSchema } from "./env.core";
 import { extraOriginsSchema } from "./src/shared/config/extra-origins";
-import {
-  sqsQueueUrlSchema,
-  syncQueueModeSchema,
-  trimmedValueSchema,
-} from "./src/shared/config/storefront-sync-env";
 
 export const env = createEnv({
   extends: [coreEnv],
@@ -78,9 +73,9 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_URL: z.string().url().optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
     VERCEL: z.string().optional(),
-    STOREFRONT_SYNC_QUEUE: syncQueueModeSchema.optional(),
-    STEAM_SYNC_GATHER_QUEUE_URL: sqsQueueUrlSchema.optional(),
-    AWS_SYNC_ROLE_ARN: trimmedValueSchema.optional(),
+    STOREFRONT_SYNC_QUEUE: z.string().optional(),
+    STEAM_SYNC_GATHER_QUEUE_URL: z.string().optional(),
+    AWS_SYNC_ROLE_ARN: z.string().optional(),
   },
   client: {},
   shared: sharedEnvSchema,
@@ -127,7 +122,7 @@ export const env = createEnv({
           !isServer ||
           !(
             coreEnv.NODE_ENV === "production" &&
-            values.STOREFRONT_SYNC_QUEUE === "inline"
+            values.STOREFRONT_SYNC_QUEUE?.trim() === "inline"
           ),
         {
           message: "STOREFRONT_SYNC_QUEUE must not be inline in production",

@@ -1,10 +1,34 @@
 import { z } from "zod";
 
-export const trimmedValueSchema = z.string().trim().min(1);
+const syncQueueSettingsSchema = z.object({
+  mode: z
+    .string()
+    .trim()
+    .pipe(z.enum(["inline", "sqs"]))
+    .optional(),
+  gatherQueueUrl: z.string().trim().pipe(z.url()).optional(),
+  syncRoleArn: z.string().trim().min(1).optional(),
+});
 
-export const syncQueueModeSchema = z
-  .string()
-  .trim()
-  .pipe(z.enum(["inline", "sqs"]));
+export type SyncQueueSettings = z.infer<typeof syncQueueSettingsSchema>;
 
-export const sqsQueueUrlSchema = z.string().trim().pipe(z.url());
+type SyncQueueSettingsInput = Partial<
+  Record<keyof SyncQueueSettings, string | undefined>
+>;
+
+export type SyncQueueSettingsResult =
+  | { success: true; settings: SyncQueueSettings }
+  | { success: false; invalidKeys: string[] };
+
+export function parseSyncQueueSettings(
+  input: SyncQueueSettingsInput
+): SyncQueueSettingsResult {
+  const parsed = syncQueueSettingsSchema.safeParse(input);
+  if (parsed.success) {
+    return { success: true, settings: parsed.data };
+  }
+  const invalidKeys = [
+    ...new Set(parsed.error.issues.map((issue) => String(issue.path[0]))),
+  ];
+  return { success: false, invalidKeys };
+}

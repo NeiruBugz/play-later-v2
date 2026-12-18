@@ -1,60 +1,98 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  sqsQueueUrlSchema,
-  syncQueueModeSchema,
-  trimmedValueSchema,
-} from "./storefront-sync-env";
+import { parseSyncQueueSettings } from "./sync-queue-settings";
 
 const GATHER_QUEUE_URL =
   "https://sqs.us-east-1.amazonaws.com/123456789012/savepoint-prod-storefront-gather";
+const SYNC_ROLE_ARN = "arn:aws:iam::123456789012:role/sync";
 
-describe("syncQueueModeSchema", () => {
-  it("accepts sqs", () => {
-    expect(syncQueueModeSchema.parse("sqs")).toBe("sqs");
+describe("parseSyncQueueSettings", () => {
+  describe("given clean SQS settings", () => {
+    const result = parseSyncQueueSettings({
+      mode: "sqs",
+      gatherQueueUrl: GATHER_QUEUE_URL,
+      syncRoleArn: SYNC_ROLE_ARN,
+    });
+
+    it("returns them as they are", () => {
+      expect(result).toEqual({
+        success: true,
+        settings: {
+          mode: "sqs",
+          gatherQueueUrl: GATHER_QUEUE_URL,
+          syncRoleArn: SYNC_ROLE_ARN,
+        },
+      });
+    });
   });
 
-  it("accepts a value pasted with a trailing newline", () => {
-    expect(syncQueueModeSchema.parse("sqs\n")).toBe("sqs");
+  describe("given settings pasted with surrounding whitespace", () => {
+    const result = parseSyncQueueSettings({
+      mode: "sqs\n",
+      gatherQueueUrl: ` ${GATHER_QUEUE_URL}\n`,
+      syncRoleArn: ` ${SYNC_ROLE_ARN}\n`,
+    });
+
+    it("returns them trimmed", () => {
+      expect(result).toEqual({
+        success: true,
+        settings: {
+          mode: "sqs",
+          gatherQueueUrl: GATHER_QUEUE_URL,
+          syncRoleArn: SYNC_ROLE_ARN,
+        },
+      });
+    });
   });
 
-  it("rejects an unknown mode", () => {
-    expect(syncQueueModeSchema.safeParse("sqs-queue").success).toBe(false);
-  });
-});
+  describe("given no settings", () => {
+    const result = parseSyncQueueSettings({});
 
-describe("sqsQueueUrlSchema", () => {
-  it("accepts a queue URL", () => {
-    expect(sqsQueueUrlSchema.parse(GATHER_QUEUE_URL)).toBe(GATHER_QUEUE_URL);
+    it("returns empty settings", () => {
+      expect(result).toEqual({ success: true, settings: {} });
+    });
   });
 
-  it("strips whitespace pasted around the URL", () => {
-    expect(sqsQueueUrlSchema.parse(` ${GATHER_QUEUE_URL}\n`)).toBe(
-      GATHER_QUEUE_URL
-    );
+  describe("given an unknown mode", () => {
+    const result = parseSyncQueueSettings({ mode: "sqs-queue" });
+
+    it("names the mode as invalid", () => {
+      expect(result).toEqual({ success: false, invalidKeys: ["mode"] });
+    });
   });
 
-  it("rejects a value that is not a URL", () => {
-    expect(
-      sqsQueueUrlSchema.safeParse("savepoint-prod-storefront-gather").success
-    ).toBe(false);
+  describe("given a gather queue URL that is not a URL", () => {
+    const result = parseSyncQueueSettings({
+      mode: "sqs",
+      gatherQueueUrl: "savepoint-prod-storefront-gather",
+    });
+
+    it("names the gather queue URL as invalid", () => {
+      expect(result).toEqual({
+        success: false,
+        invalidKeys: ["gatherQueueUrl"],
+      });
+    });
   });
 
-  it("rejects a URL wrapped in quotes", () => {
-    expect(sqsQueueUrlSchema.safeParse(`"${GATHER_QUEUE_URL}"`).success).toBe(
-      false
-    );
-  });
-});
+  describe("given a gather queue URL wrapped in quotes", () => {
+    const result = parseSyncQueueSettings({
+      gatherQueueUrl: `"${GATHER_QUEUE_URL}"`,
+    });
 
-describe("trimmedValueSchema", () => {
-  it("strips whitespace pasted around the value", () => {
-    expect(
-      trimmedValueSchema.parse(" arn:aws:iam::123456789012:role/sync\n")
-    ).toBe("arn:aws:iam::123456789012:role/sync");
+    it("names the gather queue URL as invalid", () => {
+      expect(result).toEqual({
+        success: false,
+        invalidKeys: ["gatherQueueUrl"],
+      });
+    });
   });
 
-  it("rejects a value that is only whitespace", () => {
-    expect(trimmedValueSchema.safeParse(" \n").success).toBe(false);
+  describe("given a role ARN that is only whitespace", () => {
+    const result = parseSyncQueueSettings({ syncRoleArn: " \n" });
+
+    it("names the role ARN as invalid", () => {
+      expect(result).toEqual({ success: false, invalidKeys: ["syncRoleArn"] });
+    });
   });
 });
