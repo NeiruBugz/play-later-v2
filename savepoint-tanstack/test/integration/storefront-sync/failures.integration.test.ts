@@ -83,8 +83,22 @@ import {
   THREE_GAMES,
 } from "./stubs.ts";
 
-vi.hoisted(() => {
+const syncLog = vi.hoisted(() => {
   process.env.STOREFRONT_SYNC_QUEUE = "inline";
+  return { error: vi.fn() };
+});
+
+vi.mock("@/shared/lib", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/lib")>();
+  return {
+    ...actual,
+    createLogger: (bindings: Record<string, unknown>) => {
+      const real = actual.createLogger(bindings);
+      return bindings.service === "storefront-sync-start"
+        ? Object.assign(Object.create(real), { error: syncLog.error })
+        : real;
+    },
+  };
 });
 
 vi.mock("@/shared/api/igdb/fetch", () => ({ igdbFetch: vi.fn() }));
@@ -290,6 +304,20 @@ describe("a sync whose start cannot be queued", () => {
 
     it("throws an UpstreamError", () => {
       expect(startError).toBeInstanceOf(UpstreamError);
+    });
+
+    it("logs why the queue refused the message, for the failed job", async () => {
+      const job = await db.prisma.importJob.findFirstOrThrow({
+        where: { userId: aliceId },
+      });
+
+      expect(syncLog.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          jobId: job.id,
+          error: expect.objectContaining({ message: "queue unavailable" }),
+        }),
+        "Could not queue the gather message"
+      );
     });
 
     it("fails the job with START_FAILED and a finish time", async () => {

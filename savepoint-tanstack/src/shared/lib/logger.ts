@@ -87,7 +87,8 @@ function createLoggerOptions(): LoggerOptions {
   }
   return options;
 }
-function normalizeLogArgs(args: unknown[]) {
+const ERROR_FIELD_KEYS = ["err", "error"] as const;
+export function normalizeLogArgs(args: unknown[]) {
   if (args.length === 0) {
     return args;
   }
@@ -102,17 +103,26 @@ function normalizeLogArgs(args: unknown[]) {
         : serializeError(value);
     }
     if (isRecord(value)) {
-      const maybeError = value.err;
-      if (maybeError instanceof Error) {
-        return {
-          ...value,
-          err: serializeError(maybeError),
-        };
-      }
+      return serializeErrorFields(value);
     }
     return value;
   });
   return normalizedArgs;
+}
+function serializeErrorFields(
+  fields: Record<string, unknown>
+): Record<string, unknown> {
+  const errorKeys = ERROR_FIELD_KEYS.filter(
+    (key) => fields[key] instanceof Error
+  );
+  if (errorKeys.length === 0) {
+    return fields;
+  }
+  const serialized = { ...fields };
+  for (const key of errorKeys) {
+    serialized[key] = serializeError(fields[key] as Error);
+  }
+  return serialized;
 }
 function serializeError(error: Error): Record<string, unknown> {
   const out: Record<string, unknown> = {

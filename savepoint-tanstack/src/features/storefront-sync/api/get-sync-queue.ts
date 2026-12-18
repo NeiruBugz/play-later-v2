@@ -8,32 +8,51 @@ import { sqsRegionFromQueueUrl } from "@/shared/api/queue/sqs-region";
 import { createLogger } from "@/shared/lib";
 import { UpstreamError } from "@/shared/lib/errors";
 
+import { parseSyncQueueSettings } from "../lib/sync-queue-settings";
 import { inlineSyncQueue } from "./inline-queue";
 
-export type SyncQueueMode = "inline" | "sqs";
+type ResolvedSyncQueue =
+  | { mode: "inline" }
+  | { mode: "sqs"; gatherQueueUrl: string; syncRoleArn: string };
 
 const logger = createLogger({ service: "storefront-sync-queue-config" });
 
-let hasLoggedIncompleteSqsConfig = false;
+const loggedWarnings = new Set<string>();
 
-function hasSqsConfig(): boolean {
-  return Boolean(env.STEAM_SYNC_GATHER_QUEUE_URL && env.AWS_SYNC_ROLE_ARN);
+function warnOnce(message: string): void {
+  if (loggedWarnings.has(message)) {
+    return;
+  }
+  loggedWarnings.add(message);
+  logger.warn(message);
 }
 
-export function resolveSyncQueueMode(): SyncQueueMode | null {
-  if (env.STOREFRONT_SYNC_QUEUE === "sqs" && !hasSqsConfig()) {
-    if (!hasLoggedIncompleteSqsConfig) {
-      hasLoggedIncompleteSqsConfig = true;
-      logger.warn(
-        "STOREFRONT_SYNC_QUEUE=sqs needs STEAM_SYNC_GATHER_QUEUE_URL and AWS_SYNC_ROLE_ARN; sync is unavailable"
-      );
-    }
+function resolveSyncQueue(): ResolvedSyncQueue | null {
+  const parsed = parseSyncQueueSettings({
+    mode: env.STOREFRONT_SYNC_QUEUE,
+    gatherQueueUrl: env.STEAM_SYNC_GATHER_QUEUE_URL,
+    syncRoleArn: env.AWS_SYNC_ROLE_ARN,
+  });
+  if (!parsed.success) {
+    warnOnce(
+      `Invalid storefront sync settings (${parsed.invalidKeys.join(", ")}); sync is unavailable`
+    );
     return null;
   }
-  if (env.STOREFRONT_SYNC_QUEUE) {
-    return env.STOREFRONT_SYNC_QUEUE;
+  const { mode, gatherQueueUrl, syncRoleArn } = parsed.settings;
+  if (mode === "sqs") {
+    if (!gatherQueueUrl || !syncRoleArn) {
+      warnOnce(
+        "STOREFRONT_SYNC_QUEUE=sqs needs STEAM_SYNC_GATHER_QUEUE_URL and AWS_SYNC_ROLE_ARN; sync is unavailable"
+      );
+      return null;
+    }
+    return { mode, gatherQueueUrl, syncRoleArn };
   }
-  return env.NODE_ENV === "production" ? null : "inline";
+  if (mode === "inline" || env.NODE_ENV !== "production") {
+    return { mode: "inline" };
+  }
+  return null;
 }
 
 function createWebSqsQueue(gatherUrl: string, roleArn: string): SyncQueue {
@@ -45,16 +64,11 @@ function createWebSqsQueue(gatherUrl: string, roleArn: string): SyncQueue {
 }
 
 export function getSyncQueue(): SyncQueue {
-  const mode = resolveSyncQueueMode();
-  switch (mode) {
-    case "inline":
-      return inlineSyncQueue;
-    case "sqs":
-      return createWebSqsQueue(
-        env.STEAM_SYNC_GATHER_QUEUE_URL as string,
-        env.AWS_SYNC_ROLE_ARN as string
-      );
-    case null:
-      throw new UpstreamError("Background sync is not configured");
+  const resolved = resolveSyncQueue();
+  if (!resolved) {
+    throw new UpstreamError("Background sync is not configured");
   }
+  return resolved.mode === "inline"
+    ? inlineSyncQueue
+    : createWebSqsQueue(resolved.gatherQueueUrl, resolved.syncRoleArn);
 }
