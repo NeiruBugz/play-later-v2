@@ -1,8 +1,9 @@
+import type { Prisma } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 import { mapP2025ToNotFound } from "@/shared/lib/prisma";
 
-import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import {
   JOURNAL_ENTRY_READ_ARGS,
   type JournalTimelineEntry,

@@ -1,11 +1,9 @@
+import type { LibraryItemStatus, Prisma } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError } from "@/shared/lib/errors";
 import { mapP2025ToNotFound } from "@/shared/lib/prisma";
 
-import type {
-  LibraryItemStatus,
-  Prisma,
-} from "../../../../shared/lib/prisma/client.ts";
 import { createWantLibraryItem } from "./add-game-to-library.server";
 import { setLibraryItemStatusInTx } from "./set-library-item-status.server";
 import { lockUserQueue } from "./up-next-queue.server";

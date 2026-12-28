@@ -1,8 +1,8 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LibraryItemStatus } from "../../../../../shared/lib/prisma/client.ts";
 import { NextStepButton } from "./next-step-button";
 
 const onStep = vi.fn();

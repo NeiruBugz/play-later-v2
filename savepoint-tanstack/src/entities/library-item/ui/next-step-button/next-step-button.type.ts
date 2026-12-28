@@ -1,4 +1,4 @@
-import type { LibraryItemStatus } from "../../../../../shared/lib/prisma/client.ts";
+import type { LibraryItemStatus } from "@continue/core/enums";
 
 export type NextStepButtonProps = {
   status: LibraryItemStatus;

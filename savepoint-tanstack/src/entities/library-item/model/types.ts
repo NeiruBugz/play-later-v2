@@ -2,7 +2,7 @@ import type {
   LibraryItem,
   LibraryItemStatus,
   ReleaseDatePrecision,
-} from "../../../../shared/lib/prisma/client.ts";
+} from "@continue/core/db";
 
 export type GetLibraryFilters = {
   status?: LibraryItemStatus;

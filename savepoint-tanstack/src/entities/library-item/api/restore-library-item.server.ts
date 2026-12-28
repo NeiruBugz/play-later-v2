@@ -1,9 +1,9 @@
+import type { LibraryItem } from "@continue/core/db";
 import { z } from "zod";
 
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
-import type { LibraryItem } from "../../../../shared/lib/prisma/client.ts";
 import { libraryItemStatusSchema, UP_NEXT_MAX } from "../model";
 import type { SetLibraryItemStatusUndo } from "./set-library-item-status.server";
 import { lockUserQueue, restoreQueuePlace } from "./up-next-queue.server";

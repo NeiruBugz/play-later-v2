@@ -1,9 +1,9 @@
+import type { Game } from "@continue/core/db";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameDetailsResponseItem } from "@/shared/api/igdb";
 
-import type { Game } from "../../../../../shared/lib/prisma/client";
 import type { GameDetailData } from "../game-detail/game-detail.type";
 import { GameHeader } from "./game-header";
 

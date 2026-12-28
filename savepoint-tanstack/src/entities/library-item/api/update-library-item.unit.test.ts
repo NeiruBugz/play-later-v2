@@ -5,12 +5,12 @@
  * via mocked Prisma.
  */
 
+import { Prisma } from "@continue/core/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError } from "@/shared/lib/errors";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import { updateLibraryItem } from "./update-library-item.server";
 
 const mockedUpdate = vi.mocked(prisma.libraryItem.update);

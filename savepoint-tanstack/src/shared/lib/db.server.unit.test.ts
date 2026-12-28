@@ -19,7 +19,7 @@ vi.mock("@env", () => ({
   env: { POSTGRES_PRISMA_URL: "postgres://test", DB_POOL_MAX: 3 },
 }));
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: class {} }));
-vi.mock("../../../shared/lib/prisma/client.ts", () => ({
+vi.mock("@continue/core/db", () => ({
   PrismaClient: class {
     ready = true;
   },

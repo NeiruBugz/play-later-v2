@@ -122,3 +122,6 @@ context/spec/033-year-in-review/review/
 
 # Verification screenshots (/awos:verify evidence, kept locally)
 docs/screenshots/
+
+/packages/core/dist/
+/packages/core/src/generated/

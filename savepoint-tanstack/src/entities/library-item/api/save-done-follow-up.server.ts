@@ -1,7 +1,8 @@
+import type { DoneOutcome } from "@continue/core/enums";
+
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
-import type { DoneOutcome } from "../../../../shared/lib/prisma/client.ts";
 import { RATING_MAX, RATING_MIN } from "./set-rating.server";
 
 export type DoneFollowUpInput = {

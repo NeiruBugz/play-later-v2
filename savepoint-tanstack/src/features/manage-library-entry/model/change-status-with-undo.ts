@@ -1,13 +1,10 @@
+import type { DoneOutcome, LibraryItemStatus } from "@continue/core/enums";
 import { toast } from "sonner";
 
 import { getStatusLabel } from "@/entities/library-item/model";
 import { getUserFacingErrorMessage } from "@/shared/lib/user-facing-error";
 import { showUndoToast } from "@/shared/ui/undo-toast";
 
-import type {
-  DoneOutcome,
-  LibraryItemStatus,
-} from "../../../../shared/lib/prisma/client.ts";
 import { setStatusFn } from "../api/set-status-fn";
 import type { SetStatusResult } from "../api/set-status-fn.worker";
 import { undoStatusFn } from "../api/undo-status-fn";

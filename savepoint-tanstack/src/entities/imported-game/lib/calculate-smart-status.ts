@@ -1,4 +1,4 @@
-import type { LibraryItemStatus } from "../../../../shared/lib/prisma/client.ts";
+import type { LibraryItemStatus } from "@continue/core/enums";
 
 const RECENT_PLAY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 

@@ -1,11 +1,9 @@
+import { Prisma, type YearReviewCloseSource } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError, NotFoundError } from "@/shared/lib/errors";
 import { DEFAULT_TIME_ZONE } from "@/shared/lib/time-zone";
 
-import {
-  Prisma,
-  type YearReviewCloseSource,
-} from "../../../../shared/lib/prisma/client.ts";
 import { buildYearReview } from "../model/build-year-review";
 import { resolveRecapTimeZone } from "../model/recap-time-zone";
 import {

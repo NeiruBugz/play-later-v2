@@ -1,3 +1,4 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { z } from "zod";
 
 import {
@@ -6,8 +7,6 @@ import {
 } from "@/entities/library-item/api/set-library-item-status.server";
 import { libraryItemStatusSchema } from "@/entities/library-item/model";
 import { UnauthorizedError } from "@/shared/lib/errors";
-
-import type { LibraryItemStatus } from "../../../../shared/lib/prisma/client.ts";
 
 export const SET_STATUS_INPUT = z
   .object({

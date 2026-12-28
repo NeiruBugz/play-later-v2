@@ -1,7 +1,8 @@
+import type { YearReview } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError } from "@/shared/lib/errors";
 
-import type { YearReview } from "../../../../shared/lib/prisma/client.ts";
 import { resolveYearReviewAvailability } from "../model/availability";
 
 export type YearReviewRow = Omit<YearReview, "content">;

@@ -1,4 +1,5 @@
-import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import type { Prisma } from "@continue/core/db";
+
 import type { HomeSuggestion } from "../model";
 
 export type SuggestionTransaction = Prisma.TransactionClient;

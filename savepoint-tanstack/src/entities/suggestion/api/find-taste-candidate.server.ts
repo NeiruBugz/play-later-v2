@@ -1,4 +1,5 @@
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import { Prisma } from "@continue/core/db";
+
 import { TASTE_MIN_AVG_RATING, TASTE_MIN_RATED } from "../model";
 import { eligibleBacklogItem } from "./eligibility.sql.server";
 import type { FindSuggestionCandidate } from "./suggestion-search.type";

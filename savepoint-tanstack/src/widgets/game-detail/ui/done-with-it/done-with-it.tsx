@@ -1,8 +1,8 @@
+import type { DoneOutcome } from "@continue/core/enums";
 import { useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
-import type { DoneOutcome } from "../../../../../shared/lib/prisma/client.ts";
 import type { DoneWithItProps } from "./done-with-it.type";
 
 export function DoneWithIt({ libraryStatus }: DoneWithItProps) {

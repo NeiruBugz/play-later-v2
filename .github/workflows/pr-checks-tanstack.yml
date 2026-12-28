@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "savepoint-tanstack/**"
+      - "packages/core/**"
+      - "package.json"
       - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
       - ".github/workflows/pr-checks-tanstack.yml"
@@ -55,6 +57,9 @@ jobs:
           POSTGRES_URL_NON_POOLING: postgresql://placeholder:placeholder@localhost:5432/placeholder
         run: pnpm --filter savepoint-tanstack prisma:generate
 
+      - name: Verify standalone core imports
+        run: node packages/core/test/import.mjs
+
       - name: Typecheck
         run: pnpm --filter savepoint-tanstack typecheck
 
@@ -70,7 +75,7 @@ jobs:
       # the client bundle, which trips tanstack-start's import-protection plugin.
       - name: Build (production bundle)
         env:
-          # `build` now runs `prisma generate && vite build` so a fresh checkout
+          # `build` now runs `pnpm prisma:generate && vite build` so a fresh checkout
           # (e.g. Vercel) generates the client into the source tree before
           # bundling. `prisma.config.ts` requires a DB URL at config-load even
           # for generate (which never connects) — placeholder, mirroring the
@@ -197,7 +202,15 @@ jobs:
         if: steps.check-migrations.outputs.has-changes == 'true'
         run: |
           NEW_MIGRATIONS=$(git diff --name-only origin/main...HEAD -- savepoint-tanstack/prisma/migrations/ | grep -E "\.sql$" || true)
-          SCHEMA_CHANGES=$(git diff --name-only origin/main...HEAD -- savepoint-tanstack/prisma/schema.prisma || true)
+          # Client generator settings have no database representation.
+          schema=savepoint-tanstack/prisma/schema.prisma
+          base=$(git merge-base origin/main HEAD)
+          git show "$base:$schema" | sed '/^generator client {$/,/^}$/d' > "$RUNNER_TEMP/base.prisma"
+          sed '/^generator client {$/,/^}$/d' "$schema" > "$RUNNER_TEMP/head.prisma"
+          SCHEMA_CHANGES=true
+          if cmp -s "$RUNNER_TEMP/base.prisma" "$RUNNER_TEMP/head.prisma"; then
+            SCHEMA_CHANGES=
+          fi
           if [ -n "$SCHEMA_CHANGES" ] && [ -z "$NEW_MIGRATIONS" ]; then
             echo "⚠️ Schema changes detected but no new migration files found."
             echo "Run 'pnpm --filter savepoint-tanstack prisma:migrate --name descriptive_name' to generate one."

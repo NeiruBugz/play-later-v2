@@ -1,10 +1,7 @@
+import type { DoneOutcome, LibraryItem } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
-
-import type {
-  DoneOutcome,
-  LibraryItem,
-} from "../../../../shared/lib/prisma/client.ts";
 
 export type SetDoneOutcomeResult = { item: LibraryItem };
 

@@ -1,0 +1,26 @@
+{
+  "name": "@continue/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./db": {
+      "types": "./dist/db.d.ts",
+      "import": "./dist/db.js"
+    },
+    "./enums": {
+      "types": "./dist/generated/prisma/enums.d.ts",
+      "import": "./dist/generated/prisma/enums.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch"
+  },
+  "dependencies": {
+    "@prisma/client": "7.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "typescript": "6.0.3"
+  }
+}

@@ -2,7 +2,7 @@ import type {
   IgdbMatchStatus,
   ImportedGame,
   Storefront,
-} from "../../../../shared/lib/prisma/client.ts";
+} from "@continue/core/db";
 
 export type { ImportedGame, IgdbMatchStatus, Storefront };
 

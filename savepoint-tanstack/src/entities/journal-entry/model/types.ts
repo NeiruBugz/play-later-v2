@@ -1,4 +1,4 @@
-import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import type { Prisma } from "@continue/core/db";
 
 export const JOURNAL_ENTRY_GAME_SELECT = {
   id: true,

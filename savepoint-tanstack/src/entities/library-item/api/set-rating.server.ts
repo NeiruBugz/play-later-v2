@@ -1,7 +1,7 @@
+import type { LibraryItem } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
-
-import type { LibraryItem } from "../../../../shared/lib/prisma/client.ts";
 
 export const RATING_MIN = 1;
 export const RATING_MAX = 10;

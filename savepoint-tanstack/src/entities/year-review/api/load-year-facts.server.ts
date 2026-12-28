@@ -1,8 +1,9 @@
+import type { Prisma } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { orderContinueGames } from "@/shared/lib/order-continue-games";
 import { parseTimeZone } from "@/shared/lib/time-zone";
 
-import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import type {
   ContinueFact,
   ContinueFacts,

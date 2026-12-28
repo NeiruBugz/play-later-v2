@@ -11,7 +11,7 @@ it("harness sentinel: integration setup env vars are injected by setup file", ()
 it("harness sentinel: generated Prisma client output directory is present", () => {
   const generatedClientPath = path.resolve(
     import.meta.dirname,
-    "../../shared/lib/prisma/client.ts"
+    "@continue/core/db"
   );
   expect(fs.existsSync(generatedClientPath)).toBe(true);
 });

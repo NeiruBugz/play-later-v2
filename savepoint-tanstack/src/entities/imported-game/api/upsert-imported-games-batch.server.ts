@@ -1,6 +1,7 @@
+import { Prisma } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import type {
   SteamImportedGameInput,
   Storefront,

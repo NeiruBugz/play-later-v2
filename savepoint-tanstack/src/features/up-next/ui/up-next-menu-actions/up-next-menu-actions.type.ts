@@ -1,4 +1,5 @@
-import type { LibraryItemStatus } from "../../../../../shared/lib/prisma/client.ts";
+import type { LibraryItemStatus } from "@continue/core/enums";
+
 import type { UseUpNextMembershipResult } from "../../model/use-up-next-membership";
 
 export type UpNextMenuActionsProps = {

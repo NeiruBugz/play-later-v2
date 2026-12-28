@@ -3,7 +3,7 @@ import type {
   ImportJob,
   ImportJobStatus,
   Storefront,
-} from "../../../../shared/lib/prisma/client.ts";
+} from "@continue/core/db";
 
 export type { ImportJob, ImportJobStatus, ImportFailureCode, Storefront };
 

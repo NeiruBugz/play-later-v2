@@ -1,6 +1,6 @@
-import { prisma } from "@/shared/lib/db.server";
+import { Prisma } from "@continue/core/db";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import { prisma } from "@/shared/lib/db.server";
 
 /**
  * Record a lookup outcome per row in one UPDATE: a found row gets its `gameId`,

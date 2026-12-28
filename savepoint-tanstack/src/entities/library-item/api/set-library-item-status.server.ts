@@ -1,12 +1,13 @@
-import { prisma } from "@/shared/lib/db.server";
-import { NotFoundError } from "@/shared/lib/errors";
-
 import type {
   DoneOutcome,
   LibraryItem,
   LibraryItemStatus,
   Prisma,
-} from "../../../../shared/lib/prisma/client.ts";
+} from "@continue/core/db";
+
+import { prisma } from "@/shared/lib/db.server";
+import { NotFoundError } from "@/shared/lib/errors";
+
 import { leaveQueue, lockUserQueue } from "./up-next-queue.server";
 
 export type LibraryItemStatusSnapshot = {

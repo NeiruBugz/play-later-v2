@@ -1,4 +1,4 @@
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import { Prisma } from "@continue/core/db";
 
 const RELEASE_DAY_IN_STORED_UTC = Prisma.sql`g."releaseDate"::date`;
 

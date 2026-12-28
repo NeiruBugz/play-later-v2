@@ -1,10 +1,9 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PrismaClient } from "@continue/core/db";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
-
-import { PrismaClient } from "../../shared/lib/prisma/client.ts";
 
 const PG_HOST = "localhost";
 const PG_PORT = 6432;

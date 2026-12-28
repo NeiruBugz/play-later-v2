@@ -1,3 +1,5 @@
+import type { Game } from "@continue/core/db";
+
 import {
   getGameByIgdbId,
   mapIgdbReleaseDate,
@@ -10,7 +12,6 @@ import { prisma } from "@/shared/lib/db.server";
 import { ConflictError, NotFoundError } from "@/shared/lib/errors";
 import { buildCoverImageUrl } from "@/shared/lib/igdb-image";
 
-import type { Game } from "../../../../shared/lib/prisma/client.ts";
 import { ensureGameEnrichment } from "./ensure-game-enrichment.server";
 import { setGameSteamAppIds } from "./set-game-steam-app-ids.server";
 import { writeGameCategories } from "./write-game-categories.server";

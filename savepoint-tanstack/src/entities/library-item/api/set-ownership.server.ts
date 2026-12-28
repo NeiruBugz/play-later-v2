@@ -1,7 +1,7 @@
+import type { LibraryItem } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError } from "@/shared/lib/errors";
-
-import type { LibraryItem } from "../../../../shared/lib/prisma/client.ts";
 
 export type SetOwnershipResult = { item: LibraryItem };
 

@@ -6,13 +6,9 @@
  * Client-safe: type-only Prisma imports, no `.server` imports.
  */
 
+import type { DoneOutcome, LibraryItemStatus } from "@continue/core/enums";
 import { Bookmark, CheckCircle, Gamepad2, type LucideIcon } from "lucide-react";
 import { z } from "zod";
-
-import type {
-  DoneOutcome,
-  LibraryItemStatus,
-} from "../../../../shared/lib/prisma/client.ts";
 
 export type StatusBadgeVariant = "want" | "playing" | "done";
 

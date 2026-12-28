@@ -6,8 +6,8 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 6060",
-    "build": "prisma generate && vite build",
+    "dev": "pnpm prisma:generate && vite dev --port 6060",
+    "build": "pnpm prisma:generate && vite build",
     "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
@@ -16,14 +16,14 @@
     "test:integration": "vitest run --project=integration",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit && pnpm typecheck:lambdas",
-    "build:lambdas": "prisma generate && node scripts/build-lambdas.mjs",
+    "build:lambdas": "pnpm prisma:generate && node scripts/build-lambdas.mjs",
     "smoke:lambdas": "node scripts/smoke-lambda-bundle.mjs",
     "typecheck:lambdas": "tsc -p tsconfig.lambdas.json --noEmit",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint --fix .",
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx,md,json,css}\" --cache",
     "format": "prettier --write \"**/*.{ts,tsx,mdx,md,json,css}\" --cache",
-    "prisma:generate": "prisma generate",
+    "prisma:generate": "prisma generate && pnpm --filter @continue/core build",
     "prisma:format": "prisma format",
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
@@ -34,6 +34,7 @@
     "inspect:igdb-external-game-sources": "tsx --env-file-if-exists=.env scripts/inspect-igdb-external-game-sources.ts"
   },
   "dependencies": {
+    "@continue/core": "workspace:*",
     "@aws-sdk/client-s3": "3.1024.0",
     "@aws-sdk/client-sqs": "3.1024.0",
     "@aws-sdk/client-ssm": "3.1024.0",

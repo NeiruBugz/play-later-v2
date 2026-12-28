@@ -1,7 +1,8 @@
+import type { JournalPrompt } from "@continue/core/enums";
+
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
-import type { JournalPrompt } from "../../../../shared/lib/prisma/client.ts";
 import {
   JOURNAL_ENTRY_READ_ARGS,
   type JournalTimelineEntry,

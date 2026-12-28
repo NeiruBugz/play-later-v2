@@ -37,6 +37,7 @@ async function bundle(name) {
     entryPoints: [`src/lambdas/${name}/index.ts`],
     outfile: path.join(stagingDir, "index.mjs"),
     bundle: true,
+    packages: "bundle",
     platform: "node",
     target: "node22",
     format: "esm",

@@ -6,11 +6,6 @@
  * The Prisma client is mocked globally in test/setup/unit.ts.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import { prisma } from "@/shared/lib/db.server";
-import { ConflictError, NotFoundError } from "@/shared/lib/errors";
-
 /**
  * Build a minimal PrismaClientKnownRequestError-like object.
  * The instanceof check in the source uses the Prisma class, but since the
@@ -19,7 +14,12 @@ import { ConflictError, NotFoundError } from "@/shared/lib/errors";
  *
  * We import the actual Prisma class so `instanceof` resolves correctly.
  */
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import { Prisma } from "@continue/core/db";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { prisma } from "@/shared/lib/db.server";
+import { ConflictError, NotFoundError } from "@/shared/lib/errors";
+
 import { updateProfile } from "./update-profile.server";
 
 const mockedUpdate = vi.mocked(prisma.user.update);

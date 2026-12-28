@@ -1,10 +1,7 @@
+import type { LibraryItem, Prisma } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { isUniqueViolationOn } from "@/shared/lib/prisma";
-
-import type {
-  LibraryItem,
-  Prisma,
-} from "../../../../shared/lib/prisma/client.ts";
 
 export interface AddGameToLibraryOptions {
   platform?: string;

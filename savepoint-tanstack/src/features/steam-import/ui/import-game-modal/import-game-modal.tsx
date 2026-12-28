@@ -1,3 +1,4 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -24,7 +25,6 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 
-import type { LibraryItemStatus } from "../../../../../shared/lib/prisma/client.ts";
 import { IgdbManualSearch } from "../igdb-manual-search";
 import type { ImportGameModalProps } from "./import-game-modal.type";
 

@@ -1,6 +1,6 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { describe, expect, it } from "vitest";
 
-import type { LibraryItemStatus } from "../../../../shared/lib/prisma/client.ts";
 import {
   getDoneLabel,
   getQueueMarker,

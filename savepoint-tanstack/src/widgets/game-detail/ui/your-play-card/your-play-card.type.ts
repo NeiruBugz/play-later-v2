@@ -1,4 +1,5 @@
-import type { LibraryItem } from "../../../../../shared/lib/prisma/client.ts";
+import type { LibraryItem } from "@continue/core/db";
+
 import type { GameNote } from "../game-notes-list";
 import type { Play } from "../play-history";
 

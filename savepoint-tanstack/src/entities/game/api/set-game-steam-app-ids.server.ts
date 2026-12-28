@@ -1,6 +1,6 @@
-import { prisma } from "@/shared/lib/db.server";
+import { Prisma } from "@continue/core/db";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import { prisma } from "@/shared/lib/db.server";
 
 /**
  * Record the Steam app id on catalogue games that do not carry one yet. A game

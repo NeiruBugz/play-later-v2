@@ -1,4 +1,5 @@
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import { Prisma } from "@continue/core/db";
+
 import { SHORT_MAX_EVENINGS } from "../model";
 import { eligibleBacklogItem } from "./eligibility.sql.server";
 import type { FindSuggestionCandidate } from "./suggestion-search.type";

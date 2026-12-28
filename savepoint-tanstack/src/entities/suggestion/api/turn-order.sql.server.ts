@@ -1,4 +1,5 @@
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
+import { Prisma } from "@continue/core/db";
+
 import type { SuggestionKind } from "../model";
 
 /** Expects the alias `li` ("LibraryItem") in scope; exposes the alias `p`. */

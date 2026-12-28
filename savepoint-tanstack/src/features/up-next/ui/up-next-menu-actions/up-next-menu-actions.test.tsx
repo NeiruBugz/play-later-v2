@@ -1,3 +1,4 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toaster } from "sonner";
@@ -6,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConflictError } from "@/shared/lib/errors";
 import { DropdownMenu, DropdownMenuContent } from "@/shared/ui/dropdown-menu";
 
-import type { LibraryItemStatus } from "../../../../../shared/lib/prisma/client.ts";
 import { useUpNextMembership } from "../../model/use-up-next-membership";
 import { UpNextMenuActions } from "./up-next-menu-actions";
 

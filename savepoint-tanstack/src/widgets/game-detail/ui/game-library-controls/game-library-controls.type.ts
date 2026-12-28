@@ -1,9 +1,9 @@
+import type { LibraryItem } from "@continue/core/db";
+
 import type {
   UseSetOwnershipResult,
   UseSetStatusResult,
 } from "@/features/manage-library-entry";
-
-import type { LibraryItem } from "../../../../../shared/lib/prisma/client.ts";
 
 export type LibraryStatusState = Pick<
   UseSetStatusResult,

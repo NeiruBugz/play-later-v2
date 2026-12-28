@@ -1,10 +1,11 @@
+import type { Prisma } from "@continue/core/db";
+
 import {
   ConflictError,
   NotFoundError,
   ValidationError,
 } from "@/shared/lib/errors";
 
-import type { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import { UP_NEXT_MAX } from "../model/up-next";
 
 export type MoveInUpNextTarget =
