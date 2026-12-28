@@ -9,15 +9,12 @@
  *     `normalizeString`). Add only if a search-quality bug surfaces.
  *   - No retry, no rate limiter, no 401 token-refresh dance.
  */
-import { buildGameSearchQuery, buildSearchFilterConditions } from "./queries";
+import { buildSearchQuery, type SearchGamesParams } from "@continue/core/igdb";
+
 import { queryIgdb } from "./query-igdb";
 import { SearchResponseItemSchema, type SearchResponseItem } from "./schemas";
 
-export interface SearchGamesParams {
-  name: string;
-  offset?: number;
-  fields?: Record<string, string | undefined>;
-}
+export type { SearchGamesParams } from "@continue/core/igdb";
 
 export interface SearchGamesResult {
   games: SearchResponseItem[];
@@ -27,13 +24,7 @@ export interface SearchGamesResult {
 export async function searchGames(
   params: SearchGamesParams
 ): Promise<SearchGamesResult> {
-  const filterConditions = buildSearchFilterConditions(params.fields ?? {});
-  const query = buildGameSearchQuery({
-    searchQuery: params.name,
-    filterConditions,
-    offset: params.offset,
-  });
-
+  const query = buildSearchQuery(params);
   const games = await queryIgdb({
     operation: "search",
     endpoint: "/games",

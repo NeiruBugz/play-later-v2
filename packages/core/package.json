@@ -18,6 +18,18 @@
     "./errors": {
       "types": "./dist/errors.d.ts",
       "import": "./dist/errors.js"
+    },
+    "./igdb": {
+      "types": "./dist/igdb/index.d.ts",
+      "import": "./dist/igdb/index.js"
+    },
+    "./prisma": {
+      "types": "./dist/prisma.d.ts",
+      "import": "./dist/prisma.js"
+    },
+    "./up-next": {
+      "types": "./dist/up-next.d.ts",
+      "import": "./dist/up-next.js"
     }
   },
   "scripts": {
@@ -25,7 +37,8 @@
     "dev": "tsc -p tsconfig.json --watch"
   },
   "dependencies": {
-    "@prisma/client": "7.10.1"
+    "@prisma/client": "7.10.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.10.2",

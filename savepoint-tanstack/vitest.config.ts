@@ -11,6 +11,18 @@ const startServerFnResolverStub = path.resolve(
 );
 
 const sharedAlias = {
+  "@continue/core/up-next": path.resolve(
+    rootDir,
+    "../packages/core/src/up-next.ts"
+  ),
+  "@continue/core/prisma": path.resolve(
+    rootDir,
+    "../packages/core/src/prisma.ts"
+  ),
+  "@continue/core/igdb": path.resolve(
+    rootDir,
+    "../packages/core/src/igdb/index.ts"
+  ),
   "@continue/core/library": path.resolve(
     rootDir,
     "../packages/core/src/library/index.ts"
