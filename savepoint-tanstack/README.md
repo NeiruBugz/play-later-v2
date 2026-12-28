@@ -25,15 +25,7 @@ The SavePoint app — TanStack Start v1. Delivered by [spec 021](../context/spec
 
 ## Getting started
 
-This package is part of the root pnpm workspace. From the repo root:
-
-```bash
-pnpm install                                          # install workspace deps
-docker compose up -d                                  # Postgres (:6432) + LocalStack S3 (:4568)
-cp savepoint-tanstack/.env.example savepoint-tanstack/.env   # then fill in values
-pnpm --filter savepoint-tanstack prisma:migrate       # apply migrations + generate client
-pnpm --filter savepoint-tanstack dev                  # start the app on :6060
-```
+Follow the [workspace setup](../README.md#run-locally) for Docker Compose, app configuration, migrations and client generation. See [AGENTS.md](AGENTS.md) for Codex instructions.
 
 ## Common commands
 
