@@ -20,7 +20,14 @@ export const Empty = () => (
 export const Invalid = () => (
   <div className="flex max-w-sm flex-col gap-2">
     <Label htmlFor="long-note">Note</Label>
-    <Textarea id="long-note" defaultValue="" aria-invalid />
-    <p className="text-sm text-destructive">Write something first</p>
+    <Textarea
+      id="long-note"
+      defaultValue=""
+      aria-invalid
+      aria-describedby="long-note-error"
+    />
+    <p id="long-note-error" className="text-sm text-destructive">
+      Write something first
+    </p>
   </div>
 );

@@ -112,7 +112,7 @@ function NavArrow({
       aria-label={side === "left" ? "Previous screenshot" : "Next screenshot"}
       onClick={onClick}
       className={cn(
-        "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-scrim/40 text-scrim-foreground transition-colors hover:bg-scrim/60 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
+        "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-scrim/55 text-scrim-foreground transition-colors hover:bg-scrim/60 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
         side === "left" ? "left-3" : "right-3"
       )}
     >

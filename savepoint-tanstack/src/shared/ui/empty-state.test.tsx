@@ -12,6 +12,7 @@ const ShelfIcon = forwardRef<SVGSVGElement>((props, ref) => (
 ShelfIcon.displayName = "ShelfIcon";
 
 const elements = {
+  getShelfIcon: () => screen.getByTestId("shelf-icon"),
   getHeading: () => screen.getByRole("heading", { name: "Nothing here yet" }),
   queryHeading: () =>
     screen.queryByRole("heading", { name: "Nothing here yet" }),
@@ -63,10 +64,12 @@ describe("EmptyState", () => {
   });
 
   describe("given a Lucide icon", () => {
-    it("draws the icon", () => {
+    beforeEach(() => {
       render(<EmptyState title="Nothing here yet" icon={ShelfIcon} />);
+    });
 
-      expect(screen.getByTestId("shelf-icon")).toBeInTheDocument();
+    it("draws the icon", () => {
+      expect(elements.getShelfIcon()).toBeInTheDocument();
     });
   });
 

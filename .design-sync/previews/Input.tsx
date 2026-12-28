@@ -17,8 +17,15 @@ export const Filled = () => (
 export const Invalid = () => (
   <div className="flex max-w-xs flex-col gap-2">
     <Label htmlFor="evening">Custom length</Label>
-    <Input id="evening" defaultValue="40" aria-invalid />
-    <p className="text-sm text-destructive">Enter between 0.5 and 12 hours</p>
+    <Input
+      id="evening"
+      defaultValue="40"
+      aria-invalid
+      aria-describedby="evening-error"
+    />
+    <p id="evening-error" className="text-sm text-destructive">
+      Enter between 0.5 and 12 hours
+    </p>
   </div>
 );
 

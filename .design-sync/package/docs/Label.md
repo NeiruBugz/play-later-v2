@@ -2,4 +2,4 @@
 category: Forms
 ---
 
-The label of a field. Connect it with `htmlFor`. It dims by itself when it follows a disabled control.
+The label of a field. Connect it with `htmlFor`. To dim it, place it after a disabled sibling with the `peer` class, or inside a `group` with `data-disabled="true"`.

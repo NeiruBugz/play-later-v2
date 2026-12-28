@@ -57,15 +57,17 @@ export const ProfileForm = () => {
   );
 };
 
+const usernameErrors = {
+  username: {
+    type: "pattern",
+    message: "Use letters, numbers and dashes only",
+  },
+};
+
 export const WithError = () => {
   const form = useForm({
     defaultValues: { username: "ash twin" },
-    errors: {
-      username: {
-        type: "pattern",
-        message: "Use letters, numbers and dashes only",
-      },
-    },
+    errors: usernameErrors,
   });
   return (
     <Form {...form}>

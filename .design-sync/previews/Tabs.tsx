@@ -38,5 +38,11 @@ export const Vertical = () => (
     <TabsContent value="profile" className="p-2">
       Your name, picture and who can see them.
     </TabsContent>
+    <TabsContent value="play" className="p-2">
+      12 hours played this week
+    </TabsContent>
+    <TabsContent value="steam" className="p-2">
+      Steam account connected
+    </TabsContent>
   </Tabs>
 );
