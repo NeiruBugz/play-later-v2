@@ -33,6 +33,12 @@ pnpm --filter savepoint-tanstack dev
 
 Open [SavePoint](http://localhost:6060). Compose also exposes [pgAdmin](http://localhost:5050) and LocalStack on port 4568. Stop the services with `docker compose down`.
 
+## Shared server code
+
+The web app consumes [@continue/core](packages/core/package.json) through `workspace:*`. The app owns the Prisma schema and migrations. Its `prisma:generate` command generates one client inside core and compiles the package. Web dev, web build and Lambda build run this step automatically. For core changes keep `pnpm --filter @continue/core dev` running in another terminal after generation.
+
+Before release, run `node packages/core/test/import.mjs` after generation and `node savepoint-tanstack/scripts/check-browser-bundle.mjs` after the local production build. The Lambda smoke check unpacks each deployment zip outside the repository. Verify that the Vercel project includes workspace files outside the app directory and rebuilds on a core-only change in preview. Roll back a regression by redeploying the previous compatible artifact for the affected service. This extraction changes no database tables.
+
 ## Repository map
 
 | Path | Responsibility |

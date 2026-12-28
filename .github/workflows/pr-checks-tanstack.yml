@@ -84,7 +84,10 @@ jobs:
           POSTGRES_URL_NON_POOLING: postgresql://placeholder:placeholder@localhost:5432/placeholder
         run: pnpm --filter savepoint-tanstack build
 
-      # Bundles the two storefront-sync Lambdas (esbuild → dist-lambdas/*.zip,
+      - name: Check browser chunks for database runtime code
+        run: node savepoint-tanstack/scripts/check-browser-bundle.mjs
+
+      # Bundles the four Lambdas (esbuild → dist-lambdas/*.zip,
       # via the `zip` CLI preinstalled on ubuntu runners). `typecheck:lambdas`
       # already ran inside the Typecheck step above (`typecheck` chains it).
       - name: Build Lambda bundles
@@ -95,7 +98,7 @@ jobs:
           POSTGRES_URL_NON_POOLING: postgresql://placeholder:placeholder@localhost:5432/placeholder
         run: pnpm --filter savepoint-tanstack build:lambdas
 
-      # Asserts the zips contain what the Lambda runtime needs and that both
+      # Asserts the zips contain what the Lambda runtime needs and that all
       # handlers import with only the core env set.
       - name: Smoke-check Lambda bundles
         run: pnpm --filter savepoint-tanstack smoke:lambdas
