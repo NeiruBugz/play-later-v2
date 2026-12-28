@@ -1,0 +1,167 @@
+{
+  "pkg": "continue-ui",
+  "globalName": "ContinueUI",
+  "shape": "package",
+  "buildCmd": "node .design-sync/package/build.mjs",
+  "entry": ".design-sync/package/dist/index.js",
+  "cssEntry": "dist/styles.css",
+  "docsDir": "dist/docs",
+  "guidelinesGlob": [],
+  "provider": {
+    "component": "DesignSystemProvider"
+  },
+  "overrides": {
+    "Alert": {
+      "cardMode": "column",
+      "viewport": "900x400"
+    },
+    "Button": {
+      "cardMode": "column",
+      "viewport": "900x120"
+    },
+    "Card": {
+      "cardMode": "column",
+      "viewport": "900x300"
+    },
+    "CoverTint": {
+      "cardMode": "column",
+      "viewport": "900x260"
+    },
+    "EmptyState": {
+      "cardMode": "column",
+      "viewport": "900x400"
+    },
+    "GameCover": {
+      "cardMode": "column",
+      "viewport": "900x400"
+    },
+    "PageHeader": {
+      "cardMode": "column",
+      "viewport": "900x160"
+    },
+    "Tabs": {
+      "cardMode": "column",
+      "viewport": "900x180"
+    },
+    "Avatar": {
+      "viewport": "900x120"
+    },
+    "Badge": {
+      "viewport": "900x120"
+    },
+    "Checkbox": {
+      "viewport": "900x180"
+    },
+    "Collapsible": {
+      "viewport": "900x300"
+    },
+    "Command": {
+      "viewport": "900x400"
+    },
+    "Form": {
+      "viewport": "900x420"
+    },
+    "Input": {
+      "viewport": "900x150"
+    },
+    "Label": {
+      "viewport": "900x140"
+    },
+    "LogoMark": {
+      "viewport": "900x140"
+    },
+    "LogoWordmark": {
+      "viewport": "900x140"
+    },
+    "RadioGroup": {
+      "viewport": "900x120"
+    },
+    "RatingInput": {
+      "viewport": "900x140"
+    },
+    "SectionLabel": {
+      "viewport": "900x180"
+    },
+    "SegmentedControl": {
+      "viewport": "900x120"
+    },
+    "Separator": {
+      "viewport": "900x140"
+    },
+    "Skeleton": {
+      "viewport": "900x200"
+    },
+    "StatusChip": {
+      "viewport": "900x120"
+    },
+    "Switch": {
+      "viewport": "900x140"
+    },
+    "Textarea": {
+      "viewport": "900x200"
+    },
+    "UndoToastBody": {
+      "viewport": "900x120"
+    },
+    "Dialog": {
+      "cardMode": "single",
+      "primaryStory": "SyncLibrary",
+      "viewport": "900x480"
+    },
+    "DropdownMenu": {
+      "cardMode": "single",
+      "primaryStory": "GameActions",
+      "viewport": "420x320"
+    },
+    "ImageLightbox": {
+      "cardMode": "single",
+      "primaryStory": "Screenshots",
+      "viewport": "900x640"
+    },
+    "Popover": {
+      "cardMode": "single",
+      "primaryStory": "Filters",
+      "viewport": "420x320"
+    },
+    "ResponsiveModal": {
+      "cardMode": "single",
+      "primaryStory": "LogTime",
+      "viewport": "900x520"
+    },
+    "Select": {
+      "cardMode": "single",
+      "primaryStory": "SortOpen",
+      "viewport": "420x280"
+    },
+    "Sheet": {
+      "cardMode": "single",
+      "primaryStory": "PhoneFilters",
+      "viewport": "400x600"
+    },
+    "StickyFooter": {
+      "cardMode": "single",
+      "primaryStory": "PhoneForm",
+      "viewport": "400x520"
+    },
+    "Toaster": {
+      "cardMode": "single",
+      "primaryStory": "WithUndo",
+      "viewport": "480x160"
+    },
+    "Tooltip": {
+      "cardMode": "single",
+      "primaryStory": "OnIconButton",
+      "viewport": "420x180"
+    }
+  },
+  "dtsPropsFor": {
+    "Button": "variant?: \"default\" | \"outline\" | \"secondary\" | \"ghost\" | \"destructive\" | \"link\"; size?: \"default\" | \"xs\" | \"sm\" | \"lg\" | \"icon\" | \"icon-xs\" | \"icon-sm\" | \"icon-lg\"; loading?: boolean; disabled?: boolean; type?: \"button\" | \"submit\" | \"reset\"; onClick?: React.MouseEventHandler<HTMLButtonElement>; render?: React.ReactElement; nativeButton?: boolean; children?: React.ReactNode; \"aria-label\"?: string; className?: string; style?: React.CSSProperties; id?: string;",
+    "Form": "control: unknown; handleSubmit: (onValid: (values: any) => void, onInvalid?: (errors: any) => void) => React.FormEventHandler<HTMLFormElement>; formState: { errors: Record<string, { message?: string }>; isSubmitting: boolean; isDirty: boolean; isValid: boolean }; setValue: (name: string, value: any) => void; getValues: () => any; reset: (values?: any) => void; children?: React.ReactNode;",
+    "Select": "items?: { value: any; label: React.ReactNode }[] | Record<string, React.ReactNode>; value?: any; defaultValue?: any; onValueChange?: (value: any) => void; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; multiple?: boolean; disabled?: boolean; readOnly?: boolean; required?: boolean; name?: string; modal?: boolean; children?: React.ReactNode;",
+    "EmptyState": "icon?: React.ComponentType<{ className?: string }>; title: string; description?: string; action?: { label: string; to?: string; search?: Record<string, unknown>; onClick?: () => void; variant?: \"default\" | \"outline\" | \"secondary\" | \"ghost\" | \"destructive\" | \"link\"; size?: \"default\" | \"xs\" | \"sm\" | \"lg\"; disabled?: boolean }; secondaryAction?: { label: string; to?: string; search?: Record<string, unknown>; onClick?: () => void; variant?: \"default\" | \"outline\" | \"secondary\" | \"ghost\" | \"destructive\" | \"link\"; size?: \"default\" | \"xs\" | \"sm\" | \"lg\"; disabled?: boolean }; spacing?: \"compact\" | \"comfortable\" | \"spacious\"; maxWidth?: \"sm\" | \"md\" | \"lg\" | \"xl\"; role?: \"status\" | \"alert\"; ariaLive?: \"polite\" | \"assertive\" | \"off\"; className?: string; style?: React.CSSProperties; id?: string;",
+    "SegmentedControl": "value: string; onValueChange: (value: any) => void; options: readonly { value: string; label: React.ReactNode; icon?: React.ReactNode; ariaLabel?: string; disabled?: boolean }[]; size?: \"sm\" | \"md\"; scrollable?: boolean; ariaLabel?: string; className?: string; style?: React.CSSProperties; id?: string;",
+    "CoverTint": "tint: { hue: number; chroma: number } | null; variant: \"panel\" | \"header\"; children?: React.ReactNode; className?: string;",
+    "ImageLightbox": "images: { src: string; alt: string }[]; open: boolean; index: number; onOpenChange: (open: boolean) => void; onIndexChange: (index: number) => void;"
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}

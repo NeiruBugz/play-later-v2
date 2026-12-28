@@ -1,0 +1,14 @@
+{
+  "extends": "../../savepoint-tanstack/tsconfig.json",
+  "include": ["src/components.ts"],
+  "exclude": ["node_modules"],
+  "compilerOptions": {
+    "noEmit": false,
+    "incremental": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "../..",
+    "outDir": "dist/types",
+    "types": []
+  }
+}

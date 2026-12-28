@@ -63,6 +63,25 @@ describe("Command", () => {
     });
   });
 
+  describe("given the first item is highlighted", () => {
+    beforeEach(() => {
+      render(<Harness />);
+    });
+
+    it("ties the highlight to data-selected being true, since cmdk also writes false", () => {
+      expect(elements.getItem("Xbox")).toHaveAttribute(
+        "data-selected",
+        "false"
+      );
+      expect(elements.getItem("Xbox")).toHaveClass(
+        "data-[selected=true]:bg-muted"
+      );
+      expect(elements.getItem("Xbox")).not.toHaveClass(
+        "data-selected:bg-muted"
+      );
+    });
+  });
+
   describe("given the user types a non-matching query", () => {
     beforeEach(async () => {
       render(<Harness />);
