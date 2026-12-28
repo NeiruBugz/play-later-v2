@@ -38,6 +38,14 @@
     "./journal/types": {
       "types": "./dist/journal/types.d.ts",
       "import": "./dist/journal/types.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics/index.d.ts",
+      "import": "./dist/analytics/index.js"
+    },
+    "./analytics/pure": {
+      "types": "./dist/analytics/pure.d.ts",
+      "import": "./dist/analytics/pure.js"
     }
   },
   "scripts": {
