@@ -68,6 +68,7 @@ For example, try asking Codex to trace a Steam import from the UI through queue 
 
 ### Feature planning
 
-New features follow AWOS. Start with the [product context](context/product/), then work through **spec → tech → tasks → implement → verify**. Each feature keeps its artifacts together under `context/spec/NNN-name/`.
+Start with the [product context](context/product/). Each tool has its own feature workflow.
 
-In Codex, ask for the [AWOS skill](.agents/skills/awos/SKILL.md) by name and specify the step and feature directory. In Claude Code use `/awos:<step>`. Both share the [command definitions](.awos/commands/) and [templates](.awos/templates/). [Linear sync](.awos/commands/linear.md) tracks its state in each spec's `linear-sync.json`.
+- **Codex** uses [Superpowers](https://github.com/obra/superpowers). Connect the plugin in Codex, then use `brainstorming` to agree on a design and `writing-plans` to plan implementation. Designs go in `docs/superpowers/specs/` and plans in `docs/superpowers/plans/`.
+- **Claude Code** uses AWOS. Run `/awos:<step>` for **spec → tech → tasks → implement → verify**. The [commands](.awos/commands/) and [templates](.awos/templates/) produce artifacts in `context/spec/NNN-name/`. [Linear sync](.awos/commands/linear.md) tracks its state in each spec's `linear-sync.json`.
