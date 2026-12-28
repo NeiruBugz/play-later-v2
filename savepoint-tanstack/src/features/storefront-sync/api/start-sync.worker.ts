@@ -4,6 +4,7 @@ import { createImportJob } from "@/entities/import-job/api/create-import-job.ser
 import { failImportJob } from "@/entities/import-job/api/fail-import-job.server";
 import { getActiveImportJob } from "@/entities/import-job/api/get-active-import-job.server";
 import type { ImportJob } from "@/entities/import-job/model";
+import { createLogger } from "@/shared/lib";
 import { prisma } from "@/shared/lib/db.server";
 import {
   ConflictError,
@@ -21,6 +22,8 @@ export const START_STEAM_SYNC_INPUT = z.object({
 });
 
 export type StartSteamSyncInput = z.infer<typeof START_STEAM_SYNC_INPUT>;
+
+const logger = createLogger({ service: "storefront-sync-start" });
 
 export async function startSteamSyncWorker(
   userId: string | undefined,
@@ -59,6 +62,10 @@ export async function startSteamSyncWorker(
   try {
     await getSyncQueue().send("gather", { v: 1, jobId: created.id });
   } catch (error) {
+    logger.error(
+      { jobId: created.id, error },
+      "Could not queue the gather message"
+    );
     await failImportJob(created.id, "START_FAILED");
     throw new UpstreamError("Could not start the sync, try again", {
       jobId: created.id,
