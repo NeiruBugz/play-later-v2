@@ -1,77 +1,73 @@
-# SavePoint Monorepo
+# SavePoint
 
 [![PR Code Quality](https://github.com/NeiruBugz/play-later-v2/actions/workflows/pr-checks-tanstack.yml/badge.svg)](https://github.com/NeiruBugz/play-later-v2/actions/workflows/pr-checks-tanstack.yml)
 
-This repository contains two top-level modules:
+SavePoint helps players decide what to play next and remember what they played. Import a Steam library or search IGDB, organize a backlog, record playthroughs and journal entries, and revisit the year in games.
 
-- **`savepoint-tanstack/`** — **the app.** TanStack Start v1 application (Better Auth / Prisma / Vitest), delivered by [spec 021](./context/spec/021-migrate-to-tanstack-start/). This is the app you develop, run, and deploy. It owns Prisma migrations.
-- **`infra/`** — Terraform 1.5+ / AWS provider ~> 5.0. Currently provisions **Cognito** (user pool + Google federation upstream) and **S3** (avatar storage, journal screenshots). The earlier ECS / RDS / ECR / Lambda surface was retired in spec 015 — the app deploys via Vercel against externally managed Postgres and a single ALB-less S3 bucket.
+## Run locally
 
-Getting started:
+Use Node.js 22 (as in CI), pnpm 10.11.0 (pinned in [package.json](package.json)) and Docker Compose. Run commands from the repository root.
 
-```bash
-docker compose up -d        # Postgres :6432, pgAdmin :5050, LocalStack S3 :4568
-pnpm install                # from the workspace root
-cp savepoint-tanstack/.env.example savepoint-tanstack/.env
-pnpm --filter savepoint-tanstack prisma:migrate   # apply migrations + generate client
-pnpm --filter savepoint-tanstack dev   # http://localhost:6060
+```sh
+pnpm install --frozen-lockfile
+docker compose up -d --wait
+cp -n savepoint-tanstack/.env.example savepoint-tanstack/.env
 ```
 
-Common commands:
+Edit `savepoint-tanstack/.env` before continuing. The optional root `.env` configures Docker Compose only. If you override its defaults, update the app's connection settings too.
 
-```bash
-pnpm --filter savepoint-tanstack typecheck
-pnpm --filter savepoint-tanstack lint
-pnpm --filter savepoint-tanstack test            # unit + integration
-pnpm --filter savepoint-tanstack test:coverage   # merged coverage report
+| Setting | Local setup |
+| --- | --- |
+| PostgreSQL | With Compose defaults, use `postgresql://postgres:postgres@localhost:6432/savepoint-db` for all four database URLs. Set both `POSTGRES_USER` and `POSTGRES_PASSWORD` to `postgres`. |
+| Better Auth | Generate a private `BETTER_AUTH_SECRET` with `openssl rand -base64 32`. Set `BETTER_AUTH_URL=http://localhost:6060`. Configure `AUTH_COGNITO_*` for federated sign-in. |
+| Game services | Supply `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` for game lookup and `STEAM_API_KEY` for Steam integration. Compose does not emulate these services. |
+| Storage and sync | Keep the example LocalStack S3 settings and `STOREFRONT_SYNC_QUEUE=inline` for local development. |
+
+Once PostgreSQL is ready, confirm both Prisma URLs point to your local database.
+
+```sh
+pnpm --filter savepoint-tanstack prisma:migrate:deploy
+pnpm --filter savepoint-tanstack prisma:generate
+pnpm --filter savepoint-tanstack dev
 ```
 
-Adding dependencies (always use `-E` for exact versions per project convention):
+Open [SavePoint](http://localhost:6060). Compose also exposes [pgAdmin](http://localhost:5050) and LocalStack on port 4568. Stop the services with `docker compose down`.
 
-```bash
-pnpm add -E package-name        # Production dependency
-pnpm add -DE package-name       # Dev dependency
-```
+## Repository map
 
-Infra quickstart is documented at [`infra/README.md`](./infra/README.md). Per-layer agent guidance lives in each layer's `CLAUDE.md`.
+| Path | Responsibility |
+| --- | --- |
+| [savepoint-tanstack/](savepoint-tanstack/) | TanStack Start web app, Better Auth, Prisma schema and migrations, tests and Lambda handlers |
+| [infra/envs/](infra/envs/) | Terraform for Cognito and S3. **The dev root manages live production resources.** |
+| [infra/stacks/storefront-sync/](infra/stacks/storefront-sync/) | Separate Terraform stack for background jobs using SQS and Lambda |
+| [context/product/](context/product/) and [context/spec/](context/spec/) | Product direction, feature requirements, designs and implementation tasks |
+| [docs/agents/](docs/agents/) | Issue tracking, triage and domain conventions |
 
-## AWOS Workflow
+The web app runs on Vercel with externally managed PostgreSQL. In SQS mode the web app queues Steam imports for background processing. See the [sync runbook](infra/docs/storefront-sync-runbook.md) for AWS setup and the [deployment workflow](.github/workflows/deploy.yml) for migrations and releases.
 
-Product planning and spec-driven development is managed via AWOS commands in Claude Code. Each command is a slash command prefixed with `/awos:`.
+## Development and checks
 
-| Command | Purpose |
-|---------|---------|
-| `/awos:product` | Define the product — what, why, and for whom |
-| `/awos:roadmap` | Build and update the product roadmap |
-| `/awos:spec` | Create a functional spec for a roadmap item |
-| `/awos:tech` | Create the technical spec — how the feature will be built |
-| `/awos:tasks` | Break the tech spec into vertical slices for implementation |
-| `/awos:implement` | Execute tasks — delegates coding to sub-agents |
-| `/awos:verify` | Verify spec completion against acceptance criteria |
-| `/awos:linear` | Sync specs and tasks to Linear (auto-triggered by roadmap/spec/tasks) |
-| `/awos:hire` | Find and install specialist agents, skills, and MCPs |
-| `/awos:architecture` | Define the system architecture — stack, DBs, infra |
-| `/awos:ai-readiness-audit` | Audit the codebase across the 11 AI-readiness dimensions |
+Use `pnpm --filter savepoint-tanstack` before each script below. Integration tests require local PostgreSQL.
 
-**Typical flow:** `/awos:product` → `/awos:roadmap` → `/awos:spec` → `/awos:tech` → `/awos:tasks` → `/awos:implement` → `/awos:verify`
+| Script | Purpose |
+| --- | --- |
+| `test:unit <path>` / `test:integration <path>` | Run a focused Vitest suite with a package-relative path |
+| `test` / `test:coverage` | Run all suites without or with coverage |
+| `typecheck`, `lint`, `format:check` | Check app and Lambda types, module boundaries and formatting |
+| `build` | Generate Prisma Client and build the web app |
+| `build:lambdas`, then `smoke:lambdas` | Bundle and smoke-test the workers |
+| `prisma:migrate --name <name>` | Create a migration after editing the schema against a development database |
 
-**Linear integration:** Specs become Linear Projects, task slices become Linear Issues. Sync state is stored in `context/spec/[index]-[name]/linear-sync.json`. The sync runs automatically at the end of `/awos:roadmap`, `/awos:spec`, and `/awos:tasks`.
+Pin dependencies with `pnpm --filter savepoint-tanstack add -E <package>` (use `-DE` for dev dependencies). See the [app checks](.github/workflows/pr-checks-tanstack.yml) and [infrastructure checks](.github/workflows/pr-checks-infra.yml) for the full PR gates.
 
-**Key directories:**
-- `.awos/commands/` — Command definitions
-- `.awos/templates/` — Document templates
-- `context/product/` — Product definition and roadmap
-- `context/spec/` — Functional specs, tech specs, and task breakdowns
-- `context/audits/` — Periodic `/awos:ai-readiness-audit` outputs (per-date dirs)
+## Working with Codex
 
-## Pre-commit Hooks
+Open the repository root in Codex. [AGENTS.md](AGENTS.md) describes the shared workflow. The [app guide](savepoint-tanstack/AGENTS.md) and [infrastructure guide](infra/AGENTS.md) cover their respective directories. For a task spanning both, name both areas in the prompt.
 
-- Local git hooks have been removed. All code quality checks run in CI on pull requests.
-- To run checks locally before pushing, run the gates from the workspace root:
+For example, try asking Codex to trace a Steam import from the UI through queue selection to the gather worker, list the relevant tests and leave files unchanged.
 
-```bash
-pnpm --filter savepoint-tanstack typecheck \
-  && pnpm --filter savepoint-tanstack lint \
-  && pnpm --filter savepoint-tanstack format:check \
-  && pnpm --filter savepoint-tanstack test
-```
+### Feature planning
+
+New features follow AWOS. Start with the [product context](context/product/), then work through **spec → tech → tasks → implement → verify**. Each feature keeps its artifacts together under `context/spec/NNN-name/`.
+
+In Codex, ask for the [AWOS skill](.agents/skills/awos/SKILL.md) by name and specify the step and feature directory. In Claude Code use `/awos:<step>`. Both share the [command definitions](.awos/commands/) and [templates](.awos/templates/). [Linear sync](.awos/commands/linear.md) tracks its state in each spec's `linear-sync.json`.
