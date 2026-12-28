@@ -11,6 +11,15 @@ const startServerFnResolverStub = path.resolve(
 );
 
 const sharedAlias = {
+  "@continue/core/suggestions/model": path.resolve(
+    rootDir,
+    "../packages/core/src/suggestions/model.ts"
+  ),
+  "@continue/core/suggestions": path.resolve(
+    rootDir,
+    "../packages/core/src/suggestions/index.ts"
+  ),
+
   "@continue/core/analytics/pure": path.resolve(
     rootDir,
     "../packages/core/src/analytics/pure.ts"

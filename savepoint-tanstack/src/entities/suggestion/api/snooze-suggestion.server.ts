@@ -1,42 +1,21 @@
+import {
+  snoozeSuggestion as snoozeSuggestionCore,
+  unsnoozeSuggestion as unsnoozeSuggestionCore,
+} from "@continue/core/suggestions";
+
 import { prisma } from "@/shared/lib/db.server";
-import { NotFoundError } from "@/shared/lib/errors";
 
-import { SNOOZE_DAYS } from "../model";
-
-function libraryItemNotFound(libraryItemId: number): NotFoundError {
-  return new NotFoundError("Library item not found", { itemId: libraryItemId });
-}
-
-/**
- * Hides a backlog item from suggestions for SNOOZE_DAYS, counted from the
- * device day (`day`, "YYYY-MM-DD"). The date is added in SQL on a `date`, so
- * no time zone can shift it. A missing or foreign item writes nothing.
- */
 export async function snoozeSuggestion(
   userId: string,
   libraryItemId: number,
   day: string
 ): Promise<void> {
-  const written = await prisma.$executeRaw`
-    INSERT INTO "SuggestionSnooze" ("libraryItemId", "hiddenUntil")
-    SELECT li.id, ${day}::date + ${SNOOZE_DAYS}::int
-    FROM "LibraryItem" li
-    WHERE li.id = ${libraryItemId} AND li."userId" = ${userId}
-    ON CONFLICT ("libraryItemId") DO UPDATE
-      SET "hiddenUntil" = EXCLUDED."hiddenUntil"`;
-  if (written === 0) throw libraryItemNotFound(libraryItemId);
+  return snoozeSuggestionCore(prisma, userId, libraryItemId, day);
 }
 
-/**
- * Lifts a snooze. Throws NotFoundError when nothing was deleted: a missing or
- * foreign item, or an owned item that has no snooze.
- */
 export async function unsnoozeSuggestion(
   userId: string,
   libraryItemId: number
 ): Promise<void> {
-  const { count } = await prisma.suggestionSnooze.deleteMany({
-    where: { libraryItemId, libraryItem: { userId } },
-  });
-  if (count === 0) throw libraryItemNotFound(libraryItemId);
+  return unsnoozeSuggestionCore(prisma, userId, libraryItemId);
 }

@@ -46,6 +46,14 @@
     "./analytics/pure": {
       "types": "./dist/analytics/pure.d.ts",
       "import": "./dist/analytics/pure.js"
+    },
+    "./suggestions/model": {
+      "types": "./dist/suggestions/model.d.ts",
+      "import": "./dist/suggestions/model.js"
+    },
+    "./suggestions": {
+      "types": "./dist/suggestions/index.d.ts",
+      "import": "./dist/suggestions/index.js"
     }
   },
   "scripts": {

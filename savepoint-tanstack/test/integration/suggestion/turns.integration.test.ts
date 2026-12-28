@@ -1,3 +1,4 @@
+import { resolveHomeSuggestions as resolveCore } from "@continue/core/suggestions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { resolveHomeSuggestions } from "@/entities/suggestion/api/resolve-home-suggestions.server";
@@ -82,7 +83,8 @@ describe("rotation across days", () => {
       const { userId } = await seedBacklog(["First", "Second", "Third"]);
 
       expect(await titleOn(userId, DAY_1)).toEqual(["First"]);
-      expect(await titleOn(userId, DAY_2)).toEqual(["Second"]);
+      const second = await resolveCore(db.prisma, userId, DAY_2);
+      expect(second.map(({ game }) => game.title)).toEqual(["Second"]);
       expect(await titleOn(userId, DAY_3)).toEqual(["Third"]);
       expect(await titleOn(userId, DAY_4)).toEqual(["First"]);
     });
