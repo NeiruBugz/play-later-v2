@@ -19,7 +19,7 @@
     "build:lambdas": "pnpm prisma:generate && node scripts/build-lambdas.mjs",
     "smoke:lambdas": "node scripts/smoke-lambda-bundle.mjs",
     "typecheck:lambdas": "tsc -p tsconfig.lambdas.json --noEmit",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 && cd .. && eslint -c savepoint-tanstack/eslint.config.mjs packages/core/src --max-warnings 0",
     "lint:fix": "eslint --fix .",
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx,md,json,css}\" --cache",
     "format": "prettier --write \"**/*.{ts,tsx,mdx,md,json,css}\" --cache",

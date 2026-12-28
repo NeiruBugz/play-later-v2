@@ -11,6 +11,19 @@ const startServerFnResolverStub = path.resolve(
 );
 
 const sharedAlias = {
+  "@continue/core/library": path.resolve(
+    rootDir,
+    "../packages/core/src/library/index.ts"
+  ),
+  "@continue/core/errors": path.resolve(
+    rootDir,
+    "../packages/core/src/errors.ts"
+  ),
+  "@continue/core/db": path.resolve(rootDir, "../packages/core/src/db.ts"),
+  "@continue/core/enums": path.resolve(
+    rootDir,
+    "../packages/core/src/generated/prisma/enums.ts"
+  ),
   "@": path.resolve(rootDir, "./src"),
   "#": path.resolve(rootDir, "./src"),
   "@env": path.resolve(rootDir, "./env.ts"),
@@ -33,10 +46,14 @@ export default defineConfig({
     // excluding barrels") measurable.
     coverage: {
       provider: "v8",
-      // Only real implementation modules under the two FSD layers the gate scopes.
+      allowExternal: true,
       // Extension-scoped so non-source files co-located in the tree (CLAUDE.md,
       // README.md) are never fed to the v8 remapper.
-      include: ["src/entities/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}"],
+      include: [
+        path.resolve(rootDir, "../packages/core/src/**/*.ts"),
+        "src/entities/**/*.{ts,tsx}",
+        "src/features/**/*.{ts,tsx}",
+      ],
       exclude: [
         // Barrels — re-export surfaces, not implementation. Gate excludes them.
         "**/index.ts",
@@ -47,6 +64,7 @@ export default defineConfig({
         "**/model/types.ts",
         // Generated files (e.g. the committed route tree, if it ever lands here).
         "**/*.gen.ts",
+        "**/generated/**",
         // createServerFn wrappers (feature `api/` non-worker modules). These are
         // thin RPC bridges that only run under the TanStack Start runtime, so they
         // cannot be unit/integration-tested directly (foot-gun #8) — the real logic

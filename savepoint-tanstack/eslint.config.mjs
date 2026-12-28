@@ -122,6 +122,7 @@ export default tseslint.config(
   {
     ignores: [
       "node_modules/**",
+      "packages/core/src/generated/**",
       "dist/**",
       ".output/**",
       "dist-lambdas/**",
@@ -133,6 +134,28 @@ export default tseslint.config(
       "prettier.config.mjs",
       "vite.config.ts",
     ],
+  },
+  {
+    files: ["packages/core/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\.{1,2}/|zod$)|savepoint-tanstack",
+              message:
+                "Keep app, framework and transport dependencies outside core.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        "ImportExpression",
+        "CallExpression[callee.name='require']",
+      ],
+    },
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

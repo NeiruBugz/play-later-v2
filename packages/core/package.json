@@ -10,6 +10,14 @@
     "./enums": {
       "types": "./dist/generated/prisma/enums.d.ts",
       "import": "./dist/generated/prisma/enums.js"
+    },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "import": "./dist/library/index.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js"
     }
   },
   "scripts": {
