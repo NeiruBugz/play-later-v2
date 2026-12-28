@@ -1,0 +1,63 @@
+import type { Prisma, PrismaClient } from "../db.js";
+import { NotFoundError, ValidationError } from "../errors.js";
+import { mapP2025ToNotFound } from "../prisma.js";
+
+import { JOURNAL_ENTRY_READ_ARGS, type JournalTimelineEntry } from "./types.js";
+import { TIME_NEEDS_GAME_CODE } from "./create-journal-entry.js";
+
+export type UpdateJournalEntryInput = {
+  content?: string;
+  playedMinutes?: number | null;
+};
+
+/**
+ * Edits a note's text and time. The result must still have text or time, time
+ * needs the note's game, and `createdAt` never changes (so the note keeps its
+ * date and place). Editing time does not touch any play's `playtimeMinutes`.
+ */
+export async function updateJournalEntry(
+  db: PrismaClient,
+  userId: string,
+  entryId: string,
+  input: UpdateJournalEntryInput,
+): Promise<JournalTimelineEntry> {
+  const existing = await db.journalEntry.findFirst({
+    where: { id: entryId, userId },
+  });
+  if (!existing) {
+    throw new NotFoundError("Note not found", { entryId });
+  }
+
+  const content =
+    input.content !== undefined ? input.content.trim() : existing.content;
+  const playedMinutes =
+    input.playedMinutes !== undefined
+      ? input.playedMinutes && input.playedMinutes > 0
+        ? input.playedMinutes
+        : null
+      : existing.playedMinutes;
+
+  if (!content && !playedMinutes) {
+    throw new ValidationError("Add a note or the time you played");
+  }
+
+  if (playedMinutes && !existing.gameId) {
+    throw new ValidationError("Choose a game to log time.", {
+      code: TIME_NEEDS_GAME_CODE,
+    });
+  }
+
+  const data: Prisma.JournalEntryUncheckedUpdateInput = {};
+  if (input.content !== undefined) data.content = content;
+  if (input.playedMinutes !== undefined) data.playedMinutes = playedMinutes;
+
+  try {
+    return await db.journalEntry.update({
+      where: { id: entryId, userId },
+      data,
+      ...JOURNAL_ENTRY_READ_ARGS,
+    });
+  } catch (error) {
+    mapP2025ToNotFound(error, "Note not found", { entryId });
+  }
+}

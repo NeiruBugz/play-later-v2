@@ -30,6 +30,14 @@
     "./up-next": {
       "types": "./dist/up-next.d.ts",
       "import": "./dist/up-next.js"
+    },
+    "./journal": {
+      "types": "./dist/journal/index.d.ts",
+      "import": "./dist/journal/index.js"
+    },
+    "./journal/types": {
+      "types": "./dist/journal/types.d.ts",
+      "import": "./dist/journal/types.js"
     }
   },
   "scripts": {

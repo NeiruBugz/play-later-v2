@@ -1,32 +1,15 @@
-import { prisma } from "@/shared/lib/db.server";
-import { NotFoundError } from "@/shared/lib/errors";
-
 import {
-  JOURNAL_ENTRY_READ_ARGS,
+  getJournalEntryById as getJournalEntryByIdCore,
   type JournalTimelineEntry,
-} from "../model/types";
+} from "@continue/core/journal";
 
-export type { JournalTimelineEntry } from "../model/types";
+import { prisma } from "@/shared/lib/db.server";
 
-/**
- * Returns the single note identified by `entryId`, scoped to `userId`.
- *
- * Privacy invariant (errors.md): throws `NotFoundError` for BOTH "entry does
- * not exist" AND "entry belongs to another user". The two cases are not
- * distinguished so callers can't enumerate other users' entry ids.
- */
+export { type JournalTimelineEntry } from "@continue/core/journal";
+
 export async function getJournalEntryById(
   userId: string,
   entryId: string
 ): Promise<JournalTimelineEntry> {
-  const entry = await prisma.journalEntry.findUnique({
-    where: { id: entryId },
-    ...JOURNAL_ENTRY_READ_ARGS,
-  });
-
-  if (!entry || entry.userId !== userId) {
-    throw new NotFoundError("Note not found", { entryId });
-  }
-
-  return entry;
+  return getJournalEntryByIdCore(prisma, userId, entryId);
 }

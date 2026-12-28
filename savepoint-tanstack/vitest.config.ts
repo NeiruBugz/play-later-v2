@@ -23,6 +23,14 @@ const sharedAlias = {
     rootDir,
     "../packages/core/src/igdb/index.ts"
   ),
+  "@continue/core/journal/types": path.resolve(
+    rootDir,
+    "../packages/core/src/journal/types.ts"
+  ),
+  "@continue/core/journal": path.resolve(
+    rootDir,
+    "../packages/core/src/journal/index.ts"
+  ),
   "@continue/core/library": path.resolve(
     rootDir,
     "../packages/core/src/library/index.ts"

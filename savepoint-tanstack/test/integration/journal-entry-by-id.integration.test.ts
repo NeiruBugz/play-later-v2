@@ -1,3 +1,4 @@
+import * as core from "@continue/core/journal";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { getJournalEntryById } from "@/entities/journal-entry/api/get-journal-entry-by-id.server";
@@ -122,3 +123,25 @@ describe("getJournalEntryById", () => {
     });
   });
 });
+
+it.each(["web", "core"])(
+  "%s denies a foreign entry and returns the owner’s text-only note",
+  async (path) => {
+    const owner = makeUser("owner");
+    const viewer = makeUser("viewer");
+    await db.prisma.user.createMany({ data: [owner, viewer] });
+    const note = makeJournalEntry("private", owner.id);
+    await db.prisma.journalEntry.create({ data: note });
+    const read =
+      path === "web"
+        ? getJournalEntryById
+        : core.getJournalEntryById.bind(null, db.prisma);
+    await expect(read(viewer.id, note.id)).rejects.toBeInstanceOf(
+      NotFoundError
+    );
+    await expect(read(owner.id, note.id)).resolves.toMatchObject({
+      content: note.content,
+      game: null,
+    });
+  }
+);
