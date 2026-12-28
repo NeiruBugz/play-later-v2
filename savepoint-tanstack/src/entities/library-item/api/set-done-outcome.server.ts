@@ -1,31 +1,17 @@
-import type { DoneOutcome, LibraryItem } from "@continue/core/db";
+import type { DoneOutcome } from "@continue/core/db";
+import {
+  setDoneOutcome as setDoneOutcomeCore,
+  type SetDoneOutcomeResult,
+} from "@continue/core/library";
 
 import { prisma } from "@/shared/lib/db.server";
-import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
-export type SetDoneOutcomeResult = { item: LibraryItem };
+export { type SetDoneOutcomeResult } from "@continue/core/library";
 
 export async function setDoneOutcome(
   userId: string,
   id: number,
   outcome: DoneOutcome | null
 ): Promise<SetDoneOutcomeResult> {
-  const owned = await prisma.libraryItem.findFirst({
-    where: { id, userId },
-    select: { status: true },
-  });
-  if (!owned) {
-    throw new NotFoundError("Library item not found", { itemId: id });
-  }
-  if (owned.status !== "DONE") {
-    throw new ValidationError("Only a Done game has an outcome", {
-      itemId: id,
-    });
-  }
-
-  const item = await prisma.libraryItem.update({
-    where: { id },
-    data: { doneOutcome: outcome },
-  });
-  return { item };
+  return setDoneOutcomeCore(prisma, userId, id, outcome);
 }

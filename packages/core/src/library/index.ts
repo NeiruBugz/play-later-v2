@@ -35,3 +35,33 @@ export {
   UNDO_ADD_UNAVAILABLE,
   undoAddGame,
 } from "./undo-add-game.js";
+export { addToUpNext } from "./add-to-up-next.js";
+export { moveInUpNext } from "./move-in-up-next.js";
+export { removeFromUpNext } from "./remove-from-up-next.js";
+export {
+  setLibraryItemStatus,
+  type LibraryItemStatusSnapshot,
+  type SetLibraryItemStatusUndo,
+  type SetLibraryItemStatusResult,
+  setLibraryItemStatusInTx,
+} from "./set-library-item-status.js";
+export {
+  setDoneOutcome,
+  type SetDoneOutcomeResult,
+} from "./set-done-outcome.js";
+export {
+  saveDoneFollowUp,
+  type DoneFollowUpInput,
+  type SaveDoneFollowUpResult,
+} from "./save-done-follow-up.js";
+export {
+  setRating,
+  RATING_MIN,
+  RATING_MAX,
+  type SetRatingResult,
+} from "./set-rating.js";
+export {
+  restoreLibraryItem,
+  type RestoreLibraryItemResult,
+} from "./restore-library-item.js";
+export { getEndedPlays, type EndedPlay } from "./get-ended-plays.js";

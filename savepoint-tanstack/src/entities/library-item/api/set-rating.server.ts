@@ -1,38 +1,20 @@
-import type { LibraryItem } from "@continue/core/db";
+import {
+  setRating as setRatingCore,
+  type SetRatingResult,
+} from "@continue/core/library";
 
 import { prisma } from "@/shared/lib/db.server";
-import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
-export const RATING_MIN = 1;
-export const RATING_MAX = 10;
-
-export type SetRatingResult = { item: LibraryItem };
+export {
+  RATING_MIN,
+  RATING_MAX,
+  type SetRatingResult,
+} from "@continue/core/library";
 
 export async function setRating(
   userId: string,
   id: number,
   rating: number | null
 ): Promise<SetRatingResult> {
-  if (
-    rating !== null &&
-    (!Number.isInteger(rating) || rating < RATING_MIN || rating > RATING_MAX)
-  ) {
-    throw new ValidationError("Rating must be between 1 and 10", {
-      itemId: id,
-    });
-  }
-
-  const owned = await prisma.libraryItem.findFirst({
-    where: { id, userId },
-    select: { id: true },
-  });
-  if (!owned) {
-    throw new NotFoundError("Library item not found", { itemId: id });
-  }
-
-  const item = await prisma.libraryItem.update({
-    where: { id },
-    data: { rating },
-  });
-  return { item };
+  return setRatingCore(prisma, userId, id, rating);
 }
