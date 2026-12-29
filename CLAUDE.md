@@ -34,7 +34,8 @@ Map from common agent tasks to the canonical source of truth in the app (`savepo
 |---|---|
 | Add a route / page | `savepoint-tanstack/src/routes/` (TanStack file-based; `$param` for dynamic segments, `_authed/` for guarded group) — conventions in `savepoint-tanstack/CLAUDE.md` |
 | Add a server fn (mutation, authed re-fetch) | `savepoint-tanstack/src/features/<name>/api/<fn>.ts` (NO `.server` suffix) — `createServerFn` wrapper, `.inputValidator().handler()`, resolve `userId` via `requireUserId()` |
-| Add an entity query (read) | `savepoint-tanstack/src/entities/<name>/api/<query>.server.ts` — plain async Prisma call, throw `AppError` on failure |
+| Add or change library, journal, IGDB-mapping, year-review or suggestion logic | `packages/core/src/<domain>/` (`@continue/core`) — plain async function taking `db: PrismaClient` first, throws `AppError`; the app keeps a thin `entities/<name>/api/<query>.server.ts` adapter that passes `prisma`. Rules in `.claude/rules/core.md` |
+| Add an entity query (read) used only by the web app | `savepoint-tanstack/src/entities/<name>/api/<query>.server.ts` — plain async Prisma call, throw `AppError` on failure |
 | Add a route loader (read path) | Loader-direct read calling entity queries; see `savepoint-tanstack/CONTEXT.md` § Loader-direct read (and its bundler caveat) |
 | Add a composite UI block | `savepoint-tanstack/src/widgets/<name>/ui/...` |
 | Add a shared primitive | `savepoint-tanstack/src/shared/lib/` or `src/shared/ui/` (shadcn primitives) |
