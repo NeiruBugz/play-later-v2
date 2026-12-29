@@ -21,7 +21,7 @@ export function createWantLibraryItem(
   tx: Prisma.TransactionClient,
   userId: string,
   gameId: string,
-  options: AddGameToLibraryOptions = {},
+  options: AddGameToLibraryOptions = {}
 ): Promise<LibraryItem> {
   return tx.libraryItem.create({
     data: {
@@ -38,7 +38,7 @@ export async function addGameToLibrary(
   db: PrismaClient,
   userId: string,
   gameId: string,
-  options: AddGameToLibraryOptions = {},
+  options: AddGameToLibraryOptions = {}
 ): Promise<AddGameToLibraryResult> {
   try {
     const item = await createWantLibraryItem(db, userId, gameId, options);

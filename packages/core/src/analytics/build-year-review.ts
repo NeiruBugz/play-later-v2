@@ -32,14 +32,14 @@ function minutesByMonth(facts: YearFacts): Map<number, number> {
     if (playedMinutes !== null && playedMinutes > 0) {
       minutesByLocalMonth.set(
         localMonth,
-        (minutesByLocalMonth.get(localMonth) ?? 0) + playedMinutes,
+        (minutesByLocalMonth.get(localMonth) ?? 0) + playedMinutes
       );
     }
   }
   for (const { localMonth, minutes } of facts.steam.minutes) {
     minutesByLocalMonth.set(
       localMonth,
-      (minutesByLocalMonth.get(localMonth) ?? 0) + minutes,
+      (minutesByLocalMonth.get(localMonth) ?? 0) + minutes
     );
   }
   return minutesByLocalMonth;
@@ -48,7 +48,7 @@ function minutesByMonth(facts: YearFacts): Map<number, number> {
 const MONTHS_IN_YEAR = 12;
 
 function findBusiestMonth(
-  minutesByLocalMonth: Map<number, number>,
+  minutesByLocalMonth: Map<number, number>
 ): number | undefined {
   let busiestMonth: number | undefined;
   let mostMinutes = 0;
@@ -65,7 +65,7 @@ function findBusiestMonth(
 function countAchievements(facts: YearFacts): number {
   return facts.steam.achievements.reduce(
     (total, { count }) => total + count,
-    0,
+    0
   );
 }
 
@@ -73,14 +73,14 @@ function buildNumbers(facts: YearFacts): YearReviewNumbers {
   const minutesByLocalMonth = minutesByMonth(facts);
   const minutesPlayed = [...minutesByLocalMonth.values()].reduce(
     (total, minutes) => total + minutes,
-    0,
+    0
   );
   const gameKeysPlayed = [
     ...facts.plays.map(({ gameId }) => libraryGameKey(gameId)),
     ...facts.notes
       .filter(({ playedMinutes }) => (playedMinutes ?? 0) > 0)
       .flatMap(({ gameId }) =>
-        gameId === null ? [] : [libraryGameKey(gameId)],
+        gameId === null ? [] : [libraryGameKey(gameId)]
       ),
     ...facts.steam.played.map(steamGameKey),
     ...facts.steam.minutes.map(steamGameKey),
@@ -91,22 +91,22 @@ function buildNumbers(facts: YearFacts): YearReviewNumbers {
     started: countDistinct(
       facts.plays
         .filter(({ startedInYear }) => startedInYear)
-        .map(({ libraryItemId }) => libraryItemId),
+        .map(({ libraryItemId }) => libraryItemId)
     ),
     done: countDistinct(
-      facts.doneItems.map(({ libraryItemId }) => libraryItemId),
+      facts.doneItems.map(({ libraryItemId }) => libraryItemId)
     ),
     notes: facts.notes.length,
     achievements: countAchievements(facts),
     busiestMonth: findBusiestMonth(minutesByLocalMonth) ?? 0,
   };
   return Object.fromEntries(
-    Object.entries(figures).filter(([, figure]) => figure > 0),
+    Object.entries(figures).filter(([, figure]) => figure > 0)
   );
 }
 
 function buildOffLibrarySteamGames(
-  facts: YearFacts,
+  facts: YearFacts
 ): Record<string, YearReviewGame> {
   return Object.fromEntries(
     [...facts.steam.played, ...facts.steam.minutes, ...facts.steam.achievements]
@@ -118,7 +118,7 @@ function buildOffLibrarySteamGames(
           title: facts.steam.offLibraryTitles[appId] ?? `Steam game ${appId}`,
           tint: null,
         },
-      ]),
+      ])
   );
 }
 
@@ -141,14 +141,14 @@ function buildLibraryGames(facts: YearFacts): Record<string, YearReviewGame> {
           ...(coverImageId !== null && { coverImageId }),
           tint,
         },
-      ],
-    ),
+      ]
+    )
   );
 }
 
 export function buildYearReview(
   facts: YearFacts,
-  { year, timeZone, eveningMinutes, asOf }: BuildYearReviewOptions,
+  { year, timeZone, eveningMinutes, asOf }: BuildYearReviewOptions
 ): YearReviewContentV1 {
   const events = collectActivityEvents(facts);
   const months = buildMonths(facts.plays, events, year);

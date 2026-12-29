@@ -1,6 +1,5 @@
-import type { LibraryItemStatus } from "../generated/prisma/enums.js";
-
 import type { PrismaClient } from "../db.js";
+import type { LibraryItemStatus } from "../generated/prisma/enums.js";
 
 export type LibraryStateForGame = {
   status: LibraryItemStatus;
@@ -23,7 +22,7 @@ export type LibraryStateByIgdbId = Map<number, LibraryStateForGame>;
 export async function getLibraryItemsByIgdbIds(
   db: PrismaClient,
   userId: string,
-  igdbIds: number[],
+  igdbIds: number[]
 ): Promise<LibraryStateByIgdbId> {
   const result: LibraryStateByIgdbId = new Map();
   if (igdbIds.length === 0) return result;

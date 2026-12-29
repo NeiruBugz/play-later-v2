@@ -46,7 +46,7 @@ const precisionByFormatId: Readonly<
 > = DATE_FORMAT_PRECISION;
 
 const isDatedPrecision = (
-  precision: IgdbReleasePrecision | undefined,
+  precision: IgdbReleasePrecision | undefined
 ): precision is DatedPrecision =>
   precision !== undefined && precision !== "TBA";
 
@@ -57,7 +57,7 @@ const isTbdOrUndated = (entry: IgdbReleaseDateEntry): boolean =>
   !hasDate(entry) || precisionByFormatId[entry.date_format ?? -1] === "TBA";
 
 const readNoFirstReleaseDate = (
-  entries: readonly IgdbReleaseDateEntry[],
+  entries: readonly IgdbReleaseDateEntry[]
 ): IgdbReleaseDateResult =>
   entries.length > 0 && entries.every(isTbdOrUndated)
     ? { releaseDate: null, precision: "TBA" }
@@ -66,12 +66,12 @@ const readNoFirstReleaseDate = (
 const periodStart = (
   precision: DatedPrecision,
   entry: IgdbReleaseDateEntry,
-  firstReleaseDateSeconds: number,
+  firstReleaseDateSeconds: number
 ): Date | undefined => {
   if (precision === "DAY") {
     const milliseconds = firstReleaseDateSeconds * 1000;
     return new Date(
-      Math.floor(milliseconds / MILLISECONDS_PER_DAY) * MILLISECONDS_PER_DAY,
+      Math.floor(milliseconds / MILLISECONDS_PER_DAY) * MILLISECONDS_PER_DAY
     );
   }
   const { y: year, m: month, date_format: formatId } = entry;
@@ -88,18 +88,18 @@ const periodStart = (
         Date.UTC(
           year,
           (formatId - FIRST_QUARTER_FORMAT_ID) * MONTHS_PER_QUARTER,
-          1,
-        ),
+          1
+        )
       );
 };
 
 export type ReleaseWarning = (
   details: Record<string, unknown>,
-  message: string,
+  message: string
 ) => void;
 export function mapIgdbReleaseDate(
   item: IgdbReleaseDateSource,
-  warn?: ReleaseWarning,
+  warn?: ReleaseWarning
 ): IgdbReleaseDateResult | "unknown" {
   const entries = item.release_dates ?? [];
   const firstReleaseDate = item.first_release_date;
@@ -115,14 +115,14 @@ export function mapIgdbReleaseDate(
   });
 
   const mostPrecise = MOST_PRECISE_FIRST.flatMap((precision) =>
-    datedCandidates.filter((candidate) => candidate.precision === precision),
+    datedCandidates.filter((candidate) => candidate.precision === precision)
   )[0];
 
   if (!mostPrecise) {
     if (candidates.length > 0) {
       warn?.(
         { dateFormats: candidates.map((entry) => entry.date_format) },
-        "IGDB release entry has an unrecognised date format",
+        "IGDB release entry has an unrecognised date format"
       );
     }
     return "unknown";
@@ -131,12 +131,12 @@ export function mapIgdbReleaseDate(
   const releaseDate = periodStart(
     mostPrecise.precision,
     mostPrecise.entry,
-    firstReleaseDate,
+    firstReleaseDate
   );
   if (!releaseDate) {
     warn?.(
       { dateFormat: mostPrecise.entry.date_format },
-      "IGDB release entry is missing the year or month its date format needs",
+      "IGDB release entry is missing the year or month its date format needs"
     );
     return "unknown";
   }

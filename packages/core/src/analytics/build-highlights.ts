@@ -8,7 +8,7 @@ import type { YearReviewContentV1 } from "./year-review-content.js";
 const STAYED_NOTES_SHOWN = 3;
 
 function collectMostEveningsCandidates(
-  events: ActivityEvent[],
+  events: ActivityEvent[]
 ): MostEveningsCandidate[] {
   const candidatesByGame = new Map<string, MostEveningsCandidate>();
   for (const event of events) {
@@ -28,7 +28,7 @@ function collectMostEveningsCandidates(
 }
 
 export function buildHighlights(
-  events: ActivityEvent[],
+  events: ActivityEvent[]
 ): YearReviewContentV1["highlights"] {
   const mostEvenings = rankMostEvenings(collectMostEveningsCandidates(events));
   const stayedNotes = events
@@ -41,7 +41,7 @@ export function buildHighlights(
               text: event.note.text,
             },
           ]
-        : [],
+        : []
     )
     .reverse()
     .slice(0, STAYED_NOTES_SHOWN);

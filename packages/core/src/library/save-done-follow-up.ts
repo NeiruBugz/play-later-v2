@@ -1,7 +1,5 @@
-import type { PrismaClient, DoneOutcome } from "../db.js";
-
+import type { DoneOutcome, PrismaClient } from "../db.js";
 import { NotFoundError, ValidationError } from "../errors.js";
-
 import { RATING_MAX, RATING_MIN } from "./set-rating.js";
 
 export type DoneFollowUpInput = {
@@ -21,7 +19,7 @@ export async function saveDoneFollowUp(
   db: PrismaClient,
   userId: string,
   id: number,
-  input: DoneFollowUpInput,
+  input: DoneFollowUpInput
 ): Promise<SaveDoneFollowUpResult> {
   const { outcome, rating } = input;
   if (

@@ -1,8 +1,6 @@
 import type { Prisma } from "../db.js";
-
 import { orderContinueGames } from "./order-continue-games.js";
 import { parseTimeZone } from "./time-zone.js";
-
 import type {
   ContinueFact,
   ContinueFacts,
@@ -27,7 +25,7 @@ export type LoadYearFactsInput = {
 
 export async function loadYearFacts(
   db: YearFactsDb,
-  { userId, year, timeZone }: LoadYearFactsInput,
+  { userId, year, timeZone }: LoadYearFactsInput
 ): Promise<YearFacts> {
   const zone = parseTimeZone(timeZone);
   const [plays, doneItems, notes, continueFacts, steam] = await Promise.all([
@@ -39,7 +37,7 @@ export async function loadYearFacts(
   ]);
   const games = await loadGames(
     db,
-    collectGameIds(plays, doneItems, notes, continueFacts, steam),
+    collectGameIds(plays, doneItems, notes, continueFacts, steam)
   );
   return { plays, doneItems, notes, continue: continueFacts, steam, games };
 }
@@ -49,7 +47,7 @@ function collectGameIds(
   doneItems: DoneFact[],
   notes: NoteFact[],
   { playing, upNext }: ContinueFacts,
-  steam: SteamFacts,
+  steam: SteamFacts
 ): string[] {
   const ids = new Set<string>();
   for (const { gameId } of [
@@ -75,7 +73,7 @@ type PlayingRow = ContinueFact & {
 
 async function loadContinue(
   db: YearFactsDb,
-  userId: string,
+  userId: string
 ): Promise<ContinueFacts> {
   const [playingRows, upNext] = await Promise.all([
     db.$queryRaw<PlayingRow[]>`
@@ -107,7 +105,7 @@ async function loadContinue(
     `,
   ]);
   const playing = orderContinueGames(
-    playingRows.map((row) => ({ ...row, game: { title: row.title } })),
+    playingRows.map((row) => ({ ...row, game: { title: row.title } }))
   ).map(({ libraryItemId, gameId }) => ({ libraryItemId, gameId }));
   return { playing, upNext };
 }
@@ -123,7 +121,7 @@ type GameRow = {
 
 async function loadGames(
   db: YearFactsDb,
-  gameIds: string[],
+  gameIds: string[]
 ): Promise<Record<string, GameFact>> {
   if (gameIds.length === 0) return {};
   const rows = await db.$queryRaw<GameRow[]>`
@@ -149,7 +147,7 @@ async function loadGames(
             ? { hue: row.coverHue, chroma: row.coverChroma }
             : null,
       },
-    ]),
+    ])
   );
 }
 
@@ -157,7 +155,7 @@ function loadPlays(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<PlayFact[]> {
   return db.$queryRaw<PlayFact[]>`
     WITH bounds AS (
@@ -192,7 +190,7 @@ function loadDoneItems(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<DoneFact[]> {
   return db.$queryRaw<DoneFact[]>`
     WITH bounds AS (
@@ -220,7 +218,7 @@ function loadNotes(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<NoteFact[]> {
   return db.$queryRaw<NoteFact[]>`
     WITH bounds AS (
@@ -259,7 +257,7 @@ async function loadSteam(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<SteamFacts> {
   const [account] = await db.$queryRaw<{ connected: boolean }[]>`
     SELECT ("steamId64" IS NOT NULL) AS "connected"
@@ -288,8 +286,8 @@ async function loadSteam(
   const appIds = [
     ...new Set(
       [...playedRows, ...minutesRows, ...achievementsRows].map(
-        ({ appId }) => appId,
-      ),
+        ({ appId }) => appId
+      )
     ),
   ];
   const gamesByAppId = await loadSteamGames(db, userId, appIds);
@@ -300,7 +298,7 @@ async function loadSteam(
   const offLibraryTitles = Object.fromEntries(
     [...gamesByAppId.values()]
       .filter(({ libraryGameId }) => libraryGameId === null)
-      .map(({ appId, name }) => [appId, name]),
+      .map(({ appId, name }) => [appId, name])
   );
   return {
     connected: true,
@@ -316,7 +314,7 @@ function loadSteamPlayed(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<SteamPlayedRow[]> {
   return db.$queryRaw<SteamPlayedRow[]>`
     WITH bounds AS (
@@ -342,7 +340,7 @@ function loadSteamMinutes(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<SteamMinutesRow[]> {
   return db.$queryRaw<SteamMinutesRow[]>`
     WITH bounds AS (
@@ -369,7 +367,7 @@ function loadSteamAchievements(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<SteamAchievementsRow[]> {
   return db.$queryRaw<SteamAchievementsRow[]>`
     WITH bounds AS (
@@ -397,7 +395,7 @@ async function loadAchievementsPrivate(
   db: YearFactsDb,
   userId: string,
   year: number,
-  zone: string,
+  zone: string
 ): Promise<boolean> {
   const [latestJob] = await db.$queryRaw<{ readable: boolean | null }[]>`
     WITH bounds AS (
@@ -421,7 +419,7 @@ async function loadAchievementsPrivate(
 async function loadSteamGames(
   db: YearFactsDb,
   userId: string,
-  appIds: string[],
+  appIds: string[]
 ): Promise<Map<string, SteamGameRow>> {
   if (appIds.length === 0) return new Map();
   const rows = await db.$queryRaw<SteamGameRow[]>`

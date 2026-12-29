@@ -9,11 +9,11 @@ function distinctGameKeys(continueFacts: ContinueFact[]): string[] {
 }
 
 export function buildCarried(
-  facts: ContinueFacts,
+  facts: ContinueFacts
 ): YearReviewContentV1["carried"] {
   const playing = distinctGameKeys(facts.playing);
   const upNext = distinctGameKeys(facts.upNext).filter(
-    (gameKey) => !playing.includes(gameKey),
+    (gameKey) => !playing.includes(gameKey)
   );
   const [lead, ...rest] = playing.length > 0 ? playing : upNext;
   if (lead === undefined) {

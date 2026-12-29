@@ -1,7 +1,5 @@
 import type { Prisma } from "../db.js";
-
 import { ConflictError, NotFoundError, ValidationError } from "../errors.js";
-
 import { UP_NEXT_MAX } from "../up-next.js";
 
 export type MoveInUpNextTarget =
@@ -30,7 +28,7 @@ export async function lockUserQueue(tx: Tx, userId: string): Promise<void> {
 export async function joinQueue(
   tx: Tx,
   userId: string,
-  id: number,
+  id: number
 ): Promise<{ position: number }> {
   await lockUserQueue(tx, userId);
   const item = await findOwnedItem(tx, userId, id);
@@ -57,7 +55,7 @@ export async function joinQueue(
 export async function leaveQueue(
   tx: Tx,
   userId: string,
-  id: number,
+  id: number
 ): Promise<void> {
   await lockUserQueue(tx, userId);
   const { upNextPosition } = await findOwnedItem(tx, userId, id);
@@ -71,7 +69,7 @@ export async function moveInQueue(
   tx: Tx,
   userId: string,
   id: number,
-  target: MoveInUpNextTarget,
+  target: MoveInUpNextTarget
 ): Promise<UpNextQueueEntry[]> {
   await lockUserQueue(tx, userId);
   const { upNextPosition: from } = await findOwnedItem(tx, userId, id);
@@ -101,7 +99,7 @@ export async function restoreQueuePlace(
   tx: Tx,
   userId: string,
   id: number,
-  wantedPosition: number | null,
+  wantedPosition: number | null
 ): Promise<RestoreQueuePlaceOutcome> {
   await lockUserQueue(tx, userId);
   const item = await findOwnedItem(tx, userId, id);
@@ -149,7 +147,7 @@ async function readQueue(tx: Tx, userId: string): Promise<UpNextQueueEntry[]> {
 async function closeGapAt(
   tx: Tx,
   userId: string,
-  vacatedPosition: number,
+  vacatedPosition: number
 ): Promise<void> {
   const behind = await tx.libraryItem.findMany({
     where: { userId, upNextPosition: { gt: vacatedPosition } },
@@ -164,7 +162,7 @@ async function closeGapAt(
 async function openGapAt(
   tx: Tx,
   queue: UpNextQueueEntry[],
-  position: number,
+  position: number
 ): Promise<void> {
   const fromTheBack = [...queue].reverse();
   for (const entry of fromTheBack) {
@@ -176,7 +174,7 @@ async function openGapAt(
 function resolveDestination(
   target: MoveInUpNextTarget,
   from: number,
-  queueLength: number,
+  queueLength: number
 ): number {
   const wanted =
     "direction" in target
@@ -190,7 +188,7 @@ async function swapWithNeighbour(
   userId: string,
   id: number,
   from: number,
-  to: number,
+  to: number
 ): Promise<void> {
   const neighbour = await tx.libraryItem.findFirstOrThrow({
     where: { userId, upNextPosition: to },
@@ -206,7 +204,7 @@ async function insertAt(
   userId: string,
   id: number,
   from: number,
-  to: number,
+  to: number
 ): Promise<void> {
   const movesLater = to > from;
   const displaced = await tx.libraryItem.findMany({
@@ -225,7 +223,7 @@ async function insertAt(
     await setPosition(
       tx,
       row.id,
-      (row.upNextPosition as number) + (movesLater ? -1 : 1),
+      (row.upNextPosition as number) + (movesLater ? -1 : 1)
     );
   }
   await setPosition(tx, id, to);
@@ -234,7 +232,7 @@ async function insertAt(
 async function setPosition(
   tx: Tx,
   id: number,
-  upNextPosition: number | null,
+  upNextPosition: number | null
 ): Promise<void> {
   await tx.libraryItem.update({ where: { id }, data: { upNextPosition } });
 }

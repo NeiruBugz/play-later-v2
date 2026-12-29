@@ -9,7 +9,7 @@ export type EndedPlay = {
 export async function getEndedPlays(
   db: PrismaClient,
   userId: string,
-  gameId: string,
+  gameId: string
 ): Promise<EndedPlay[]> {
   const plays = await db.playthrough.findMany({
     where: {

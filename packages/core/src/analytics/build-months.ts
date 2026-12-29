@@ -64,7 +64,7 @@ function partsOf(draft: RowDraft, year: number): YearReviewRowPart[] {
 export function buildMonths(
   plays: PlayFact[],
   events: ActivityEvent[],
-  year: number,
+  year: number
 ) {
   const draftsByMonth = new Map<number, Map<string, RowDraft>>();
   const draftFor = (month: number, gameKey: string) => {

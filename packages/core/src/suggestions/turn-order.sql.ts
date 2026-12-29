@@ -1,5 +1,4 @@
 import { Prisma } from "../db.js";
-
 import type { SuggestionKind } from "./model.js";
 
 /** Expects the alias `li` ("LibraryItem") in scope; exposes the alias `p`. */

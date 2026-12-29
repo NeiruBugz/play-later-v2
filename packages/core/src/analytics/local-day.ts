@@ -11,7 +11,7 @@ export function toLocalDayInTimeZone(instant: Date, timeZone: string): string {
       timeZone,
     })
       .formatToParts(instant)
-      .map(({ type, value }) => [type, value]),
+      .map(({ type, value }) => [type, value])
   );
   return `${partValueByType.get("year")}-${partValueByType.get("month")}-${partValueByType.get("day")}`;
 }

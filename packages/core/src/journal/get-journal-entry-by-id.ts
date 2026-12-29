@@ -1,6 +1,5 @@
 import type { PrismaClient } from "../db.js";
 import { NotFoundError } from "../errors.js";
-
 import { JOURNAL_ENTRY_READ_ARGS, type JournalTimelineEntry } from "./types.js";
 
 export type { JournalTimelineEntry } from "./types.js";
@@ -15,7 +14,7 @@ export type { JournalTimelineEntry } from "./types.js";
 export async function getJournalEntryById(
   db: PrismaClient,
   userId: string,
-  entryId: string,
+  entryId: string
 ): Promise<JournalTimelineEntry> {
   const entry = await db.journalEntry.findUnique({
     where: { id: entryId, userId },

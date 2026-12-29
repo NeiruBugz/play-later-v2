@@ -12,7 +12,7 @@ export class AppError extends Error {
   constructor(
     code: AppErrorCode,
     message: string,
-    context?: Record<string, unknown>,
+    context?: Record<string, unknown>
   ) {
     super(message);
     this.name = new.target.name;

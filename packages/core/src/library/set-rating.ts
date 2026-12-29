@@ -1,5 +1,4 @@
-import type { PrismaClient, LibraryItem } from "../db.js";
-
+import type { LibraryItem, PrismaClient } from "../db.js";
 import { NotFoundError, ValidationError } from "../errors.js";
 
 export const RATING_MIN = 1;
@@ -11,7 +10,7 @@ export async function setRating(
   db: PrismaClient,
   userId: string,
   id: number,
-  rating: number | null,
+  rating: number | null
 ): Promise<SetRatingResult> {
   if (
     rating !== null &&

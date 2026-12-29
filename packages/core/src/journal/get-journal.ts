@@ -1,5 +1,4 @@
 import type { PrismaClient } from "../db.js";
-
 import {
   JOURNAL_ENTRY_READ_ARGS,
   JOURNAL_NO_GAME_FILTER,
@@ -20,7 +19,7 @@ export type JournalGameOption = { id: string; title: string };
 export async function getJournalTimeline(
   db: PrismaClient,
   userId: string,
-  filter: { gameId?: JournalGameFilter } = {},
+  filter: { gameId?: JournalGameFilter } = {}
 ): Promise<JournalTimelineEntry[]> {
   const { gameId } = filter;
   return db.journalEntry.findMany({
@@ -40,7 +39,7 @@ export async function getJournalTimeline(
  */
 export async function getJournalGameOptions(
   db: PrismaClient,
-  userId: string,
+  userId: string
 ): Promise<JournalGameOption[]> {
   return db.game.findMany({
     where: { JournalEntry: { some: { userId } } },

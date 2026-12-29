@@ -1,7 +1,6 @@
 import { Prisma } from "../db.js";
-
-import { FOLLOWED_WINDOW_DAYS, type SuggestionPersonStatus } from "./model.js";
 import { eligibleBacklogItem } from "./eligibility.sql.js";
+import { FOLLOWED_WINDOW_DAYS, type SuggestionPersonStatus } from "./model.js";
 import type { FindSuggestionCandidate } from "./suggestion-search.type.js";
 import { joinPickOfKind, turnOrder } from "./turn-order.sql.js";
 
@@ -35,7 +34,7 @@ const FOLLOWEE_STATUS_CHANGED_AT = Prisma.sql`COALESCE(fli."statusChangedAt", fl
  */
 export const findFollowedCandidate: FindSuggestionCandidate = async (
   tx,
-  { userId, today, excludedLibraryItemIds },
+  { userId, today, excludedLibraryItemIds }
 ) => {
   const rows = await tx.$queryRaw<FollowedRow[]>(Prisma.sql`
     SELECT li.id AS "libraryItemId", g.slug, g.title, g."coverImage",

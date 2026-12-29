@@ -10,12 +10,12 @@ const recencyMillis = (item: ContinueCandidate) =>
   millisOrZero(item.lastSessionAt ?? item.becamePlayingAt);
 
 export function orderContinueGames<T extends ContinueCandidate>(
-  items: T[],
+  items: T[]
 ): T[] {
   return [...items].sort(
     (a, b) =>
       recencyMillis(b) - recencyMillis(a) ||
       millisOrZero(b.becamePlayingAt) - millisOrZero(a.becamePlayingAt) ||
-      a.game.title.localeCompare(b.game.title),
+      a.game.title.localeCompare(b.game.title)
   );
 }

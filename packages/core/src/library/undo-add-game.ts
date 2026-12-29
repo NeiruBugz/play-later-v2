@@ -1,6 +1,5 @@
 import type { PrismaClient } from "../db.js";
 import { ConflictError, NotFoundError } from "../errors.js";
-
 import { leaveQueue, lockUserQueue } from "./up-next-queue.js";
 
 export const UNDO_ADD_WINDOW_MS = 60_000;
@@ -10,7 +9,7 @@ export const UNDO_ADD_UNAVAILABLE = "UNDO_ADD_UNAVAILABLE";
 export async function undoAddGame(
   db: PrismaClient,
   userId: string,
-  libraryItemId: number,
+  libraryItemId: number
 ): Promise<void> {
   await db.$transaction(async (tx) => {
     await lockUserQueue(tx, userId);

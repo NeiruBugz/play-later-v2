@@ -3,7 +3,7 @@ import type { PrismaClient } from "../db.js";
 export async function getLatestSessionDates(
   db: PrismaClient,
   userId: string,
-  gameIds: string[],
+  gameIds: string[]
 ): Promise<Map<string, Date>> {
   if (gameIds.length === 0) return new Map();
 

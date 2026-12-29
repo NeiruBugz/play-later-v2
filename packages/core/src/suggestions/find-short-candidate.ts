@@ -1,7 +1,6 @@
 import { Prisma } from "../db.js";
-
-import { SHORT_MAX_EVENINGS } from "./model.js";
 import { eligibleBacklogItem } from "./eligibility.sql.js";
+import { SHORT_MAX_EVENINGS } from "./model.js";
 import type { FindSuggestionCandidate } from "./suggestion-search.type.js";
 import { joinPickOfKind, turnOrder } from "./turn-order.sql.js";
 
@@ -32,7 +31,7 @@ type ShortRow = {
  */
 export const findShortCandidate: FindSuggestionCandidate = async (
   tx,
-  { userId, today, excludedLibraryItemIds },
+  { userId, today, excludedLibraryItemIds }
 ) => {
   const rows = await tx.$queryRaw<ShortRow[]>(Prisma.sql`
     SELECT li.id AS "libraryItemId", g.slug, g.title, g."coverImage",

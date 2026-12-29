@@ -1,13 +1,11 @@
 import type {
-  PrismaClient,
   DoneOutcome,
   LibraryItem,
   LibraryItemStatus,
   Prisma,
+  PrismaClient,
 } from "../db.js";
-
 import { NotFoundError } from "../errors.js";
-
 import { leaveQueue, lockUserQueue } from "./up-next-queue.js";
 
 export type LibraryItemStatusSnapshot = {
@@ -33,10 +31,10 @@ export async function setLibraryItemStatus(
   userId: string,
   id: number,
   to: LibraryItemStatus,
-  doneOutcome?: DoneOutcome,
+  doneOutcome?: DoneOutcome
 ): Promise<SetLibraryItemStatusResult> {
   return db.$transaction((tx) =>
-    setLibraryItemStatusInTx(tx, userId, id, to, doneOutcome),
+    setLibraryItemStatusInTx(tx, userId, id, to, doneOutcome)
   );
 }
 
@@ -49,7 +47,7 @@ export async function setLibraryItemStatusInTx(
   userId: string,
   id: number,
   to: LibraryItemStatus,
-  doneOutcome?: DoneOutcome,
+  doneOutcome?: DoneOutcome
 ): Promise<SetLibraryItemStatusResult> {
   await lockUserQueue(tx, userId);
 

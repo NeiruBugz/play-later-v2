@@ -4,7 +4,7 @@ import { mapP2025ToNotFound } from "../prisma.js";
 export async function deleteJournalEntry(
   db: PrismaClient,
   userId: string,
-  entryId: string,
+  entryId: string
 ): Promise<void> {
   try {
     await db.journalEntry.delete({

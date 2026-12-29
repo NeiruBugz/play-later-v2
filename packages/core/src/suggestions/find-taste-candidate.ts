@@ -1,7 +1,6 @@
 import { Prisma } from "../db.js";
-
-import { TASTE_MIN_AVG_RATING, TASTE_MIN_RATED } from "./model.js";
 import { eligibleBacklogItem } from "./eligibility.sql.js";
+import { TASTE_MIN_AVG_RATING, TASTE_MIN_RATED } from "./model.js";
 import type { FindSuggestionCandidate } from "./suggestion-search.type.js";
 import { joinPickOfKind, turnOrder } from "./turn-order.sql.js";
 
@@ -20,7 +19,7 @@ type TasteRow = {
  */
 export const findTasteCandidate: FindSuggestionCandidate = async (
   tx,
-  { userId, today, excludedLibraryItemIds },
+  { userId, today, excludedLibraryItemIds }
 ) => {
   const rows = await tx.$queryRaw<TasteRow[]>(Prisma.sql`
     WITH rated_categories AS (

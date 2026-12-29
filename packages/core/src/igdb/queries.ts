@@ -95,7 +95,7 @@ export function buildGameSearchQuery(params: {
 }
 
 export function buildSearchFilterConditions(
-  fields: Record<string, string | undefined>,
+  fields: Record<string, string | undefined>
 ): string {
   return Object.entries(fields)
     .filter(([, value]) => Boolean(value))

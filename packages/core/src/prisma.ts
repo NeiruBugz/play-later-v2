@@ -1,11 +1,10 @@
 import { Prisma } from "./db.js";
-
 import { NotFoundError } from "./errors.js";
 
 export function mapP2025ToNotFound(
   error: unknown,
   message: string,
-  meta?: Record<string, unknown>,
+  meta?: Record<string, unknown>
 ): never {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -24,7 +23,7 @@ export function mapP2025ToNotFound(
  */
 export function isUniqueViolationOn(
   error: unknown,
-  fields: readonly string[],
+  fields: readonly string[]
 ): boolean {
   if (
     !(error instanceof Prisma.PrismaClientKnownRequestError) ||

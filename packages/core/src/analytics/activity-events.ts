@@ -59,7 +59,7 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
               localDay: startedLocalDay,
               localMonth: startedLocalMonth,
             },
-          ],
+          ]
   );
   const done = latestDonePerLibraryItem(facts.doneItems).map(
     (item): ActivityEvent => ({
@@ -68,7 +68,7 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
       localDay: item.localDay,
       localMonth: item.localMonth,
       done: item,
-    }),
+    })
   );
   const noted = facts.notes.flatMap((note): ActivityEvent[] =>
     note.gameId === null
@@ -81,7 +81,7 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
             localMonth: note.localMonth,
             note,
           },
-        ],
+        ]
   );
   const steamPlayed = facts.steam.played.map(
     (played): ActivityEvent => ({
@@ -89,7 +89,7 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
       gameKey: steamGameKey(played),
       localDay: played.localDay,
       localMonth: played.localMonth,
-    }),
+    })
   );
   const steamMinutes = facts.steam.minutes.map(
     (counted): ActivityEvent => ({
@@ -98,7 +98,7 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
       localDay: counted.localDay,
       localMonth: counted.localMonth,
       minutes: counted.minutes,
-    }),
+    })
   );
   const steamAchievements = facts.steam.achievements.map(
     (unlocked): ActivityEvent => ({
@@ -107,7 +107,7 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
       localDay: unlocked.localDay,
       localMonth: unlocked.localMonth,
       count: unlocked.count,
-    }),
+    })
   );
   return [
     ...started,
@@ -119,6 +119,6 @@ export function collectActivityEvents(facts: YearFacts): ActivityEvent[] {
   ].sort(
     (a, b) =>
       a.localDay.localeCompare(b.localDay) ||
-      KIND_RANK[a.kind] - KIND_RANK[b.kind],
+      KIND_RANK[a.kind] - KIND_RANK[b.kind]
   );
 }

@@ -1,5 +1,4 @@
-import type { PrismaClient, DoneOutcome, LibraryItem } from "../db.js";
-
+import type { DoneOutcome, LibraryItem, PrismaClient } from "../db.js";
 import { NotFoundError, ValidationError } from "../errors.js";
 
 export type SetDoneOutcomeResult = { item: LibraryItem };
@@ -8,7 +7,7 @@ export async function setDoneOutcome(
   db: PrismaClient,
   userId: string,
   id: number,
-  outcome: DoneOutcome | null,
+  outcome: DoneOutcome | null
 ): Promise<SetDoneOutcomeResult> {
   const owned = await db.libraryItem.findFirst({
     where: { id, userId },

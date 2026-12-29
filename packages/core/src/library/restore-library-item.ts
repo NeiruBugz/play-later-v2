@@ -1,8 +1,7 @@
-import type { PrismaClient, LibraryItem } from "../db.js";
 import { z } from "zod";
 
+import type { LibraryItem, PrismaClient } from "../db.js";
 import { NotFoundError, ValidationError } from "../errors.js";
-
 import { LibraryItemStatus } from "../generated/prisma/enums.js";
 import { UP_NEXT_MAX } from "../up-next.js";
 import type { SetLibraryItemStatusUndo } from "./set-library-item-status.js";
@@ -19,7 +18,7 @@ const SET_LIBRARY_ITEM_STATUS_UNDO = z.object({
       .int()
       .nullable()
       .transform((position) =>
-        position === null ? null : clampToQueue(position),
+        position === null ? null : clampToQueue(position)
       ),
     statusChangedAt: z.union([z.null(), z.coerce.date()]),
     doneOutcome: z.enum(["FINISHED", "LET_GO"]).nullable(),
@@ -37,7 +36,7 @@ export async function restoreLibraryItem(
   db: PrismaClient,
   userId: string,
   id: number,
-  undo: SetLibraryItemStatusUndo,
+  undo: SetLibraryItemStatusUndo
 ): Promise<RestoreLibraryItemResult> {
   const parsed = SET_LIBRARY_ITEM_STATUS_UNDO.safeParse(undo);
   if (!parsed.success) {
@@ -102,7 +101,7 @@ export async function restoreLibraryItem(
       tx,
       userId,
       id,
-      snapshot.upNextPosition,
+      snapshot.upNextPosition
     );
     return {
       item: { ...item, upNextPosition: position },

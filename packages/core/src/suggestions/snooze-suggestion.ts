@@ -1,6 +1,5 @@
 import type { PrismaClient } from "../db.js";
 import { NotFoundError } from "../errors.js";
-
 import { SNOOZE_DAYS } from "./model.js";
 
 function libraryItemNotFound(libraryItemId: number): NotFoundError {
@@ -16,7 +15,7 @@ export async function snoozeSuggestion(
   db: PrismaClient,
   userId: string,
   libraryItemId: number,
-  day: string,
+  day: string
 ): Promise<void> {
   const written = await db.$executeRaw`
     INSERT INTO "SuggestionSnooze" ("libraryItemId", "hiddenUntil")
@@ -35,7 +34,7 @@ export async function snoozeSuggestion(
 export async function unsnoozeSuggestion(
   db: PrismaClient,
   userId: string,
-  libraryItemId: number,
+  libraryItemId: number
 ): Promise<void> {
   const { count } = await db.suggestionSnooze.deleteMany({
     where: { libraryItemId, libraryItem: { userId } },

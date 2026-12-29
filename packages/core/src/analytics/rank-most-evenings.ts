@@ -5,7 +5,7 @@ export type MostEveningsCandidate = {
 };
 
 export function rankMostEvenings<Candidate extends MostEveningsCandidate>(
-  candidates: readonly Candidate[],
+  candidates: readonly Candidate[]
 ): Candidate | undefined {
   let top: Candidate | undefined;
   for (const candidate of candidates) {

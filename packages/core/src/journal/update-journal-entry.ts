@@ -1,9 +1,8 @@
 import type { Prisma, PrismaClient } from "../db.js";
 import { NotFoundError, ValidationError } from "../errors.js";
 import { mapP2025ToNotFound } from "../prisma.js";
-
-import { JOURNAL_ENTRY_READ_ARGS, type JournalTimelineEntry } from "./types.js";
 import { TIME_NEEDS_GAME_CODE } from "./create-journal-entry.js";
+import { JOURNAL_ENTRY_READ_ARGS, type JournalTimelineEntry } from "./types.js";
 
 export type UpdateJournalEntryInput = {
   content?: string;
@@ -19,7 +18,7 @@ export async function updateJournalEntry(
   db: PrismaClient,
   userId: string,
   entryId: string,
-  input: UpdateJournalEntryInput,
+  input: UpdateJournalEntryInput
 ): Promise<JournalTimelineEntry> {
   const existing = await db.journalEntry.findFirst({
     where: { id: entryId, userId },

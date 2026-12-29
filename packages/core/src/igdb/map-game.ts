@@ -1,6 +1,6 @@
-import type { IgdbCategory, SearchResponseItem } from "./schemas.js";
-import { mapIgdbReleaseDate, type ReleaseWarning } from "./release-date.js";
 import { buildCoverImageUrl } from "./cover.js";
+import { mapIgdbReleaseDate, type ReleaseWarning } from "./release-date.js";
+import type { IgdbCategory, SearchResponseItem } from "./schemas.js";
 
 /**
  * `genres` and `themes` are optional: undefined means the payload did not ask
@@ -19,7 +19,7 @@ const MILLISECONDS_PER_DAY = 86_400_000;
 function floorToUtcMidnight(unixSeconds: number): Date {
   const milliseconds = unixSeconds * 1000;
   return new Date(
-    Math.floor(milliseconds / MILLISECONDS_PER_DAY) * MILLISECONDS_PER_DAY,
+    Math.floor(milliseconds / MILLISECONDS_PER_DAY) * MILLISECONDS_PER_DAY
   );
 }
 

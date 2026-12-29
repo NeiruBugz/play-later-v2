@@ -66,7 +66,7 @@ const highlightsSchema = z.object({
       gameKey: gameKeySchema,
       localDay: calendarDaySchema,
       text: z.string(),
-    }),
+    })
   ),
 });
 
@@ -88,7 +88,7 @@ const yearReviewContentV1Schema = z.object({
   games: z.record(gameKeySchema, gameSchema),
   numbers: numbersSchema,
   months: z.array(
-    z.object({ month: monthSchema, rows: z.array(monthRowSchema) }),
+    z.object({ month: monthSchema, rows: z.array(monthRowSchema) })
   ),
   highlights: highlightsSchema,
   carried: carriedSchema,

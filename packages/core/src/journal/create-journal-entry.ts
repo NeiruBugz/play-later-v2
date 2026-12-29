@@ -1,6 +1,5 @@
 import type { JournalPrompt, PrismaClient } from "../db.js";
 import { NotFoundError, ValidationError } from "../errors.js";
-
 import { JOURNAL_ENTRY_READ_ARGS, type JournalTimelineEntry } from "./types.js";
 
 export const TIME_NEEDS_GAME_CODE = "TIME_NEEDS_GAME";
@@ -22,7 +21,7 @@ export type CreateJournalEntryInput = {
 export async function createJournalEntry(
   db: PrismaClient,
   userId: string,
-  input: CreateJournalEntryInput,
+  input: CreateJournalEntryInput
 ): Promise<JournalTimelineEntry> {
   const content = (input.content ?? "").trim();
   const playedMinutes =

@@ -4,7 +4,7 @@ import type { GetLibraryFilters, GetLibraryResult } from "./types.js";
 export async function getLibrary(
   db: PrismaClient,
   userId: string,
-  filters: GetLibraryFilters,
+  filters: GetLibraryFilters
 ): Promise<GetLibraryResult> {
   const {
     status,

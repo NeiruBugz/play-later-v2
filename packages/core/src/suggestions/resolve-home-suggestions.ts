@@ -1,13 +1,12 @@
 import type { PrismaClient } from "../db.js";
-
+import { findFollowedCandidate } from "./find-followed-candidate.js";
+import { findShortCandidate } from "./find-short-candidate.js";
+import { findTasteCandidate } from "./find-taste-candidate.js";
 import {
   KIND_ORDER,
   type HomeSuggestion,
   type SuggestionKind,
 } from "./model.js";
-import { findFollowedCandidate } from "./find-followed-candidate.js";
-import { findShortCandidate } from "./find-short-candidate.js";
-import { findTasteCandidate } from "./find-taste-candidate.js";
 import type {
   FindSuggestionCandidate,
   SuggestionTransaction,
@@ -30,7 +29,7 @@ type TodaysPick = { libraryItemId: number; kind: SuggestionKind };
 
 async function readDayMarker(
   tx: SuggestionTransaction,
-  userId: string,
+  userId: string
 ): Promise<DayMarker | null> {
   const rows = await tx.$queryRaw<DayMarker[]>`
     SELECT day::text AS day, "sectionShown", "shownKinds"::text[] AS "shownKinds"
@@ -42,7 +41,7 @@ async function readDayMarker(
 async function readTodaysPicks(
   tx: SuggestionTransaction,
   userId: string,
-  today: string,
+  today: string
 ): Promise<TodaysPick[]> {
   return tx.$queryRaw<TodaysPick[]>`
     SELECT p."libraryItemId", p.kind::text AS kind
@@ -54,7 +53,7 @@ async function readTodaysPicks(
 async function writePick(
   tx: SuggestionTransaction,
   suggestion: HomeSuggestion,
-  today: string,
+  today: string
 ): Promise<void> {
   await tx.$executeRaw`
     INSERT INTO "SuggestionPick" ("libraryItemId", kind, "lastShownDay", "shownAt")
@@ -69,7 +68,7 @@ async function writeDayMarker(
   userId: string,
   today: string,
   sectionShown: boolean,
-  shownKinds: SuggestionKind[],
+  shownKinds: SuggestionKind[]
 ): Promise<void> {
   await tx.$executeRaw`
     INSERT INTO "SuggestionDay" ("userId", day, "sectionShown", "shownKinds")
@@ -92,7 +91,7 @@ async function findForKinds(
   userId: string,
   today: string,
   kinds: readonly SuggestionKind[],
-  todaysPicks: TodaysPick[],
+  todaysPicks: TodaysPick[]
 ): Promise<HomeSuggestion[]> {
   const chosen: HomeSuggestion[] = [];
   for (const kind of kinds) {
@@ -123,7 +122,7 @@ async function findForKinds(
 export async function resolveHomeSuggestions(
   db: PrismaClient,
   userId: string,
-  deviceDay: string,
+  deviceDay: string
 ): Promise<HomeSuggestion[]> {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('home-suggestions:' || ${userId}::text))`;
@@ -144,7 +143,7 @@ export async function resolveHomeSuggestions(
       userId,
       today,
       kindsToResolve,
-      todaysPicks,
+      todaysPicks
     );
     const showSection = carriesTheSection(suggestions);
 

@@ -20,7 +20,7 @@ export type LibraryStatusCounts = LibraryStatusCountMap & {
 
 export async function getLibraryStatusCounts(
   db: PrismaClient,
-  userId: string,
+  userId: string
 ): Promise<LibraryStatusCounts> {
   const [grouped, upNext] = await Promise.all([
     db.libraryItem.groupBy({
