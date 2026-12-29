@@ -4,54 +4,67 @@
   "type": "module",
   "exports": {
     "./db": {
+      "@continue/source": "./src/db.ts",
       "types": "./dist/db.d.ts",
       "import": "./dist/db.js"
     },
     "./enums": {
+      "@continue/source": "./src/generated/prisma/enums.ts",
       "types": "./dist/generated/prisma/enums.d.ts",
       "import": "./dist/generated/prisma/enums.js"
     },
     "./library": {
+      "@continue/source": "./src/library/index.ts",
       "types": "./dist/library/index.d.ts",
       "import": "./dist/library/index.js"
     },
     "./errors": {
+      "@continue/source": "./src/errors.ts",
       "types": "./dist/errors.d.ts",
       "import": "./dist/errors.js"
     },
     "./igdb": {
+      "@continue/source": "./src/igdb/index.ts",
       "types": "./dist/igdb/index.d.ts",
       "import": "./dist/igdb/index.js"
     },
     "./prisma": {
+      "@continue/source": "./src/prisma.ts",
       "types": "./dist/prisma.d.ts",
       "import": "./dist/prisma.js"
     },
     "./up-next": {
+      "@continue/source": "./src/up-next.ts",
       "types": "./dist/up-next.d.ts",
       "import": "./dist/up-next.js"
     },
     "./journal": {
+      "@continue/source": "./src/journal/index.ts",
       "types": "./dist/journal/index.d.ts",
       "import": "./dist/journal/index.js"
     },
     "./journal/types": {
+      "@continue/source": "./src/journal/types.ts",
       "types": "./dist/journal/types.d.ts",
       "import": "./dist/journal/types.js"
     },
     "./analytics": {
+      "@continue/source": "./src/analytics/index.ts",
       "types": "./dist/analytics/index.d.ts",
       "import": "./dist/analytics/index.js"
     },
     "./analytics/pure": {
+      "@continue/source": "./src/analytics/pure.ts",
       "types": "./dist/analytics/pure.d.ts",
       "import": "./dist/analytics/pure.js"
     },
     "./suggestions/model": {
+      "@continue/source": "./src/suggestions/model.ts",
       "types": "./dist/suggestions/model.d.ts",
       "import": "./dist/suggestions/model.js"
     },
     "./suggestions": {
+      "@continue/source": "./src/suggestions/index.ts",
       "types": "./dist/suggestions/index.d.ts",
       "import": "./dist/suggestions/index.js"
     }

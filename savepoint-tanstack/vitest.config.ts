@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
@@ -10,57 +11,28 @@ const startServerFnResolverStub = path.resolve(
   "./test/support/server-fn-resolver.ts"
 );
 
-const sharedAlias = {
-  "@continue/core/suggestions/model": path.resolve(
-    rootDir,
-    "../packages/core/src/suggestions/model.ts"
-  ),
-  "@continue/core/suggestions": path.resolve(
-    rootDir,
-    "../packages/core/src/suggestions/index.ts"
-  ),
+const corePackageDir = path.resolve(rootDir, "../packages/core");
+const corePackage = JSON.parse(
+  readFileSync(path.join(corePackageDir, "package.json"), "utf8")
+) as { exports: Record<string, { "@continue/source": string }> };
+const coreSourceAliases = Object.entries(corePackage.exports).map(
+  ([entry, targets]) => ({
+    find: new RegExp(`^@continue/core/${entry.slice("./".length)}$`),
+    replacement: path.join(corePackageDir, targets["@continue/source"]),
+  })
+);
 
-  "@continue/core/analytics/pure": path.resolve(
-    rootDir,
-    "../packages/core/src/analytics/pure.ts"
-  ),
-  "@continue/core/analytics": path.resolve(
-    rootDir,
-    "../packages/core/src/analytics/index.ts"
-  ),
-  "@continue/core/up-next": path.resolve(
-    rootDir,
-    "../packages/core/src/up-next.ts"
-  ),
-  "@continue/core/prisma": path.resolve(
-    rootDir,
-    "../packages/core/src/prisma.ts"
-  ),
-  "@continue/core/igdb": path.resolve(
-    rootDir,
-    "../packages/core/src/igdb/index.ts"
-  ),
-  "@continue/core/journal/types": path.resolve(
-    rootDir,
-    "../packages/core/src/journal/types.ts"
-  ),
-  "@continue/core/journal": path.resolve(
-    rootDir,
-    "../packages/core/src/journal/index.ts"
-  ),
-  "@continue/core/library": path.resolve(
-    rootDir,
-    "../packages/core/src/library/index.ts"
-  ),
-  "@continue/core/errors": path.resolve(
-    rootDir,
-    "../packages/core/src/errors.ts"
-  ),
-  "@continue/core/db": path.resolve(rootDir, "../packages/core/src/db.ts"),
-  "@continue/core/enums": path.resolve(
-    rootDir,
-    "../packages/core/src/generated/prisma/enums.ts"
-  ),
+function withCoreSource(alias: Record<string, string>) {
+  return [
+    ...coreSourceAliases,
+    ...Object.entries(alias).map(([find, replacement]) => ({
+      find,
+      replacement,
+    })),
+  ];
+}
+
+const sharedAlias = {
   "@": path.resolve(rootDir, "./src"),
   "#": path.resolve(rootDir, "./src"),
   "@env": path.resolve(rootDir, "./env.ts"),
@@ -68,7 +40,7 @@ const sharedAlias = {
 
 export default defineConfig({
   resolve: {
-    alias: sharedAlias,
+    alias: withCoreSource(sharedAlias),
   },
   test: {
     globals: true,
@@ -129,10 +101,10 @@ export default defineConfig({
     projects: [
       {
         resolve: {
-          alias: {
+          alias: withCoreSource({
             ...sharedAlias,
             "#tanstack-start-server-fn-resolver": startServerFnResolverStub,
-          },
+          }),
         },
         test: {
           name: "unit",
@@ -162,7 +134,7 @@ export default defineConfig({
       },
       {
         resolve: {
-          alias: sharedAlias,
+          alias: withCoreSource(sharedAlias),
         },
         test: {
           name: "integration",
