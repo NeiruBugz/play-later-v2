@@ -1,6 +1,11 @@
 packages:
   - packages/core
   - savepoint-tanstack
+catalog:
+  '@prisma/client': 7.10.1
+  '@types/node': 22.10.2
+  typescript: 6.0.3
+  zod: 4.6.7
 onlyBuiltDependencies:
   - '@tailwindcss/oxide'
   - '@vercel/speed-insights'
