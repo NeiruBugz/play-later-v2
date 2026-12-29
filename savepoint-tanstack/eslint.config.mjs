@@ -473,6 +473,38 @@ export default tseslint.config(
       "boundaries/no-unknown-files": "off",
     },
   },
+  // Core entries that carry the Prisma runtime have no `.server` suffix, so
+  // import protection cannot keep them out of the browser. Only server modules
+  // may import their values; everyone else is limited to `import type`.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "**/*.server.ts",
+      "**/*.worker.ts",
+      "src/lambdas/**",
+      "**/*.test.{ts,tsx}",
+    ],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            "db",
+            "library",
+            "journal",
+            "suggestions",
+            "analytics",
+            "prisma",
+          ].map((entry) => ({
+            name: `@continue/core/${entry}`,
+            allowTypeImports: true,
+            message:
+              "This entry loads the database runtime. Import it from a *.server.ts adapter, or use `import type`.",
+          })),
+        },
+      ],
+    },
+  },
   // Lambda handlers run outside the TanStack Start runtime: no React, no
   // TanStack, no Better Auth, no UI layers, and from features only the
   // `api/*.worker` modules (feature barrels and server-fn wrappers pull in

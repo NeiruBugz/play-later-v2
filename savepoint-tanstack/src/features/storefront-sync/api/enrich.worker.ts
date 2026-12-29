@@ -19,7 +19,7 @@ import { igdbPacer } from "@/shared/api/igdb/pacer";
 import { createLogger } from "@/shared/lib";
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError } from "@/shared/lib/errors";
-import { isUniqueViolationOn } from "@/shared/lib/prisma";
+import { isUniqueViolationOn } from "@/shared/lib/prisma.server";
 
 import type { EnrichMessage } from "../model/messages";
 
