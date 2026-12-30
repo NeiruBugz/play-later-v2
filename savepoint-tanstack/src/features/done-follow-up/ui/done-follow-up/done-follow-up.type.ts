@@ -1,4 +1,4 @@
-import type { DoneOutcome } from "../../../../../shared/lib/prisma/client.ts";
+import type { DoneOutcome } from "@continue/core/enums";
 
 export type DoneFollowUpProps = {
   itemId: number;

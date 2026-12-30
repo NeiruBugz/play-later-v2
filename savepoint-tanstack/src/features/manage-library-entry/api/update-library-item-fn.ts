@@ -1,10 +1,9 @@
+import type { LibraryItem } from "@continue/core/db";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { updateLibraryItem } from "@/entities/library-item/api/update-library-item.server";
 import { requireUserId } from "@/entities/session/api/require-user-id";
-
-import type { LibraryItem } from "../../../../shared/lib/prisma/client.ts";
 
 /**
  * Zod schema for the `updateLibraryItemFn` payload. Status moves go through

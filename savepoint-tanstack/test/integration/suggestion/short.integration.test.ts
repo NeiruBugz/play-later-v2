@@ -1,3 +1,4 @@
+import { Prisma } from "@continue/core/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { SHORT_FOR_THE_PERSON } from "@/entities/suggestion/api/find-short-candidate.server";
@@ -9,7 +10,6 @@ import {
   formatEvenings,
 } from "@/shared/lib/evenings";
 
-import { Prisma } from "../../../shared/lib/prisma/client.ts";
 import {
   setupIsolatedDatabase,
   type IsolatedDatabase,

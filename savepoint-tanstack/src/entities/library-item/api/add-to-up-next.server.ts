@@ -1,10 +1,10 @@
-import { prisma } from "@/shared/lib/db.server";
+import { addToUpNext as addToUpNextCore } from "@continue/core/library";
 
-import { joinQueue } from "./up-next-queue.server";
+import { prisma } from "@/shared/lib/db.server";
 
 export async function addToUpNext(
   userId: string,
   id: number
 ): Promise<{ position: number }> {
-  return prisma.$transaction((tx) => joinQueue(tx, userId, id));
+  return addToUpNextCore(prisma, userId, id);
 }

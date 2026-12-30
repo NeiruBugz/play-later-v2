@@ -14,7 +14,8 @@ Entities compose `shared/` only.
 
 ### Queries (`api/`)
 
-- **Rule:** every Prisma-calling query ends in `.server.ts`. **Why:** bundler boundary (foot-gun #1) — `.server.ts` is enforced as no-client-import.
+- ~~**Rule:** every Prisma-calling query ends in `.server.ts`. **Why:** bundler boundary (foot-gun #1) — `.server.ts` is enforced as no-client-import.~~ — superseded 2026-12-29 (shared core, PR #431):
+- **Rule:** every Prisma-calling query in the app ends in `.server.ts`. Library, journal, IGDB-mapping, year-review and suggestion logic lives in `@continue/core` and takes `db` as its first argument; the entity `.server.ts` file is a thin adapter that passes `prisma` and re-exports core types. **Why:** bundler boundary (foot-gun #1) for app code; one implementation shared by the web app and the future MCP service (see [`core.md`](../core.md), foot-gun #14).
 - **Rule:** every query throws an `AppError` subclass; raw `throw new Error` is forbidden except in defensive invariant checks (e.g., exhaustiveness assertions). **Why:** uniform error surface for callers and route error boundaries. See [`errors.md`](./errors.md).
 - **Rule:** Prisma error mapping happens at the entity layer, narrowly scoped via `error.meta?.target`. Each unique constraint is translated to `ConflictError` in **exactly one place**. **Why:** single source of truth; features don't pre-check.
 - **Rule:** privacy invariants are encoded inside the entity query that throws `NotFoundError` for both "missing" and "denied". **Why:** prevents enumeration attacks; prevents callers from accidentally exposing the distinction.

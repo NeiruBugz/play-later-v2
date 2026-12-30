@@ -1,3 +1,4 @@
+import { resolveHomeSuggestions as resolveCore } from "@continue/core/suggestions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { resolveHomeSuggestions } from "@/entities/suggestion/api/resolve-home-suggestions.server";
@@ -46,7 +47,7 @@ describe("two concurrent resolves", () => {
       const userId = await seedBacklog();
 
       const [one, other] = await Promise.all([
-        resolveHomeSuggestions(userId, DAY),
+        resolveCore(db.prisma, userId, DAY),
         resolveHomeSuggestions(userId, DAY),
       ]);
 

@@ -1,8 +1,9 @@
+import { Prisma } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { getSafeName } from "@/shared/lib/display-name";
 import { isProfileVisibleById } from "@/shared/lib/profile-visibility.server";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import {
   FEED_DEFAULT_LIMIT,
   FEED_MAX_LIMIT,

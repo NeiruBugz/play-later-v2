@@ -11,7 +11,7 @@ export {
 } from "./status";
 export { toStatusChipStatus } from "./status-chip";
 export type { StatusBadgeVariant, StatusEntry } from "./status";
-export type { LibraryItemStatus } from "../../../../shared/lib/prisma/client.ts";
+export type { LibraryItemStatus } from "@continue/core/enums";
 export type {
   GetLibraryFilters,
   GetLibraryResult,

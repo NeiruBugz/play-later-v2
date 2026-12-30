@@ -101,7 +101,7 @@ The TanStack rewrite deliberately replaced the prior four-layer (handler → use
 
 **ORM Layer:** Prisma
 
-- Generated client outputs into the **source tree** at `savepoint-tanstack/src/shared/lib/prisma/` (gitignored), so `build` runs `prisma generate && vite build` to produce it on a fresh checkout (e.g. Vercel)
+- Generated client outputs into `packages/core/src/generated/prisma/` (gitignored) and is exported by `@continue/core/db`; the app's `prisma:generate` generates it and compiles core, and `build` runs that before `vite build` on a fresh checkout (e.g. Vercel)
 - `prisma.config.ts` loads the DB URL from `process.env` (and `.env` locally) — required at config-load even for generate
 - **Migration ownership:** `savepoint-tanstack/prisma/migrations/` is the single source of schema changes (the legacy `savepoint-app/` is gone). Migrations are authored with `prisma:migrate` in dev and applied to production by `deploy.yml` (`prisma migrate deploy`) on push to `main`.
 

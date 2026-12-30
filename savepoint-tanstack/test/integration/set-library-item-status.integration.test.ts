@@ -188,3 +188,13 @@ describe("setLibraryItemStatus", () => {
     });
   });
 });
+
+it("serializes simultaneous starts into a single play", async () => {
+  const user = await createUser(db.prisma);
+  const item = await seedItem(user.id);
+  await Promise.all([
+    setLibraryItemStatus(user.id, item.id, "PLAYING"),
+    setLibraryItemStatus(user.id, item.id, "PLAYING"),
+  ]);
+  expect(await playsOf(item.id)).toHaveLength(1);
+});

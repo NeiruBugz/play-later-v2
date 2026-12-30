@@ -1,3 +1,4 @@
+import { resolveHomeSuggestions as resolveCore } from "@continue/core/suggestions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { resolveHomeSuggestions } from "@/entities/suggestion/api/resolve-home-suggestions.server";
@@ -53,6 +54,41 @@ async function suggestedTitlesFor(variation: Variation) {
 }
 
 describe("backlog eligibility", () => {
+  it("keeps the same owned pick and reason with a fresh turn history", async () => {
+    const { userId, genre } = await seedTasteUser(db.prisma);
+    const options = { userId, genreIds: [genre.id] };
+    await seedLibraryGame(db.prisma, {
+      ...options,
+      libraryItem: { isOwned: false },
+    });
+    await seedLibraryGame(db.prisma, {
+      ...options,
+      libraryItem: { status: "PLAYING" },
+    });
+    const hidden = await seedLibraryGame(db.prisma, options);
+    await snoozeUntil(db.prisma, hidden.item.id, "2026-12-16");
+    const owned = await seedLibraryGame(db.prisma, options);
+
+    const expectedAdapterPicks = await resolveHomeSuggestions(userId, TODAY);
+    // Restore first-visit state while preserving the exact library IDs.
+    await db.prisma.suggestionPick.deleteMany({
+      where: { libraryItem: { userId } },
+    });
+    await db.prisma.suggestionDay.delete({ where: { userId } });
+
+    const picks = await resolveCore(db.prisma, userId, TODAY);
+    expect(picks.length).toBeLessThanOrEqual(3);
+    expect(picks).toEqual(expectedAdapterPicks);
+    expect(
+      picks.map(({ libraryItemId, reason }) => ({ libraryItemId, reason }))
+    ).toEqual([
+      {
+        libraryItemId: owned.item.id,
+        reason: { kind: "TASTE", categoryName: genre.name },
+      },
+    ]);
+  });
+
   describe("given a Want, owned game released in the past", () => {
     it("is suggested", async () => {
       expect(await suggestedTitlesFor({ name: "control" })).toEqual([

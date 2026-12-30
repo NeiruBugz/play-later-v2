@@ -1,9 +1,13 @@
+import * as core from "@continue/core/library";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { addToUpNext } from "@/entities/library-item/api/add-to-up-next.server";
 import { getLibraryItemsByIgdbIds } from "@/entities/library-item/api/get-library-items-by-igdb-ids.server";
 import { getLibraryStats } from "@/entities/library-item/api/get-library-stats.server";
 import { getLibraryStatusCounts } from "@/entities/library-item/api/get-library-status-counts.server";
 import { getLibrary } from "@/entities/library-item/api/get-library.server";
+import { restoreLibraryItem } from "@/entities/library-item/api/restore-library-item.server";
+import { setLibraryItemStatus } from "@/entities/library-item/api/set-library-item-status.server";
 
 import {
   createGame,
@@ -121,4 +125,56 @@ describe("a play row never changes status by itself", () => {
     });
     expect(after.status).toBe("PLAYING");
   });
+});
+
+it("compacts the queue, numbers replays and restores the pre-replay snapshot", async () => {
+  async function exercise(
+    add: typeof addToUpNext,
+    change: typeof setLibraryItemStatus,
+    restore: typeof restoreLibraryItem
+  ) {
+    const { id: userId } = await createUser(db.prisma);
+    const { item: first } = await seedItem(userId, "WANT");
+    const { item: next } = await seedItem(userId, "WANT");
+    await add(userId, first.id);
+    await add(userId, next.id);
+    await change(userId, first.id, "PLAYING");
+    await change(userId, first.id, "PLAYING");
+    const { item: done } = await change(userId, first.id, "DONE", "FINISHED");
+    const { undo } = await change(userId, first.id, "PLAYING");
+    const where = { libraryItemId: first.id };
+    const plays = await db.prisma.playthrough.findMany({
+      where,
+      orderBy: { ordinal: "asc" },
+    });
+    expect(plays.map((p) => p.kind)).toEqual(["FIRST", "REPLAY"]);
+    expect(plays.filter((p) => !p.finishedAt)).toHaveLength(1);
+    const second = await db.prisma.libraryItem.findUniqueOrThrow({
+      where: { id: next.id },
+    });
+    expect(second.upNextPosition).toBe(1);
+    expect(done).toMatchObject(undo.snapshot);
+    const { item } = await restore(userId, first.id, undo);
+    expect(item).toMatchObject(undo.snapshot);
+    expect(await db.prisma.playthrough.findMany({ where })).toEqual([plays[0]]);
+    return {
+      status: item.status,
+      outcome: item.doneOutcome,
+      ordinals: plays.map((p) => p.ordinal),
+      position: second.upNextPosition,
+    };
+  }
+
+  const adapter = await exercise(
+    addToUpNext,
+    setLibraryItemStatus,
+    restoreLibraryItem
+  );
+  expect(adapter.ordinals).toEqual([1, 2]);
+  const direct = await exercise(
+    core.addToUpNext.bind(null, db.prisma),
+    core.setLibraryItemStatus.bind(null, db.prisma),
+    core.restoreLibraryItem.bind(null, db.prisma)
+  );
+  expect(direct).toEqual(adapter);
 });

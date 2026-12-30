@@ -1,7 +1,11 @@
+import {
+  getLibraryStatusCounts as countsCore,
+  getLibrary as readCore,
+  type GetLibraryFilters,
+} from "@continue/core/library";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-// This import will fail until the GREEN task creates the file.
-// That is the canonical RED state for this TDD slice.
+import { getLibraryStatusCounts } from "@/entities/library-item/api/get-library-status-counts.server";
 import { getLibrary } from "@/entities/library-item/api/get-library.server";
 
 import {
@@ -710,6 +714,50 @@ describe("getLibrary", () => {
         releaseDateMovedFrom: null,
         releaseDateMovedAt: null,
       });
+    });
+  });
+});
+
+describe.each([
+  {
+    path: "core",
+    read: (id: string, filters: GetLibraryFilters) =>
+      readCore(db.prisma, id, filters),
+    counts: (id: string) => countsCore(db.prisma, id),
+  },
+  { path: "web", read: getLibrary, counts: getLibraryStatusCounts },
+])("$path library privacy", ({ read, counts }) => {
+  it("scopes rows, totals and queue counts to the actor", async () => {
+    const alice = makeUser("alice");
+    const bob = makeUser("bob");
+    const game = makeGame("private");
+    await db.prisma.user.createMany({ data: [alice, bob] });
+    await db.prisma.game.create({ data: game });
+    const item = await db.prisma.libraryItem.create({
+      data: { ...makeLibraryItem(alice.id, game.id), upNextPosition: 1 },
+    });
+
+    expect(await read(bob.id, {})).toEqual({ items: [], total: 0 });
+    expect(await read(alice.id, {})).toEqual({
+      items: [
+        {
+          ...item,
+          game: expect.objectContaining({ id: game.id, title: game.title }),
+        },
+      ],
+      total: 1,
+    });
+    expect(await counts(bob.id)).toEqual({
+      WANT: 0,
+      PLAYING: 0,
+      DONE: 0,
+      upNext: 0,
+    });
+    expect(await counts(alice.id)).toEqual({
+      WANT: 1,
+      PLAYING: 0,
+      DONE: 0,
+      upNext: 1,
     });
   });
 });

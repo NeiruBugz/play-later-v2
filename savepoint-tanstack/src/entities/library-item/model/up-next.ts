@@ -1,1 +1,1 @@
-export const UP_NEXT_MAX = 5;
+export { UP_NEXT_MAX } from "@continue/core/up-next";

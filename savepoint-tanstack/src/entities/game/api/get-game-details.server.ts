@@ -1,3 +1,5 @@
+import type { Game, JournalEntry, LibraryItem } from "@continue/core/db";
+
 import {
   getGameDetailsFromIgdb,
   mapIgdbReleaseDate,
@@ -8,11 +10,6 @@ import type { CoverTint } from "@/shared/lib/cover-tint";
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError } from "@/shared/lib/errors";
 
-import type {
-  Game,
-  JournalEntry,
-  LibraryItem,
-} from "../../../../shared/lib/prisma/client.ts";
 import { bringGameIn } from "./bring-games-in.server";
 import { getEndedPlays, type EndedPlay } from "./get-ended-plays.server";
 

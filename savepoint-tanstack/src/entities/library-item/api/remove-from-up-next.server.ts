@@ -1,11 +1,10 @@
-import { prisma } from "@/shared/lib/db.server";
+import { removeFromUpNext as removeFromUpNextCore } from "@continue/core/library";
 
-import { leaveQueue } from "./up-next-queue.server";
+import { prisma } from "@/shared/lib/db.server";
 
 export async function removeFromUpNext(
   userId: string,
   id: number
 ): Promise<{ position: null }> {
-  await prisma.$transaction((tx) => leaveQueue(tx, userId, id));
-  return { position: null };
+  return removeFromUpNextCore(prisma, userId, id);
 }

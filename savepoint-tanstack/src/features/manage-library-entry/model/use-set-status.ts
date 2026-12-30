@@ -1,10 +1,7 @@
+import type { DoneOutcome, LibraryItemStatus } from "@continue/core/enums";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import type {
-  DoneOutcome,
-  LibraryItemStatus,
-} from "../../../../shared/lib/prisma/client.ts";
 import {
   changeStatusWithUndo,
   type DisplayedStatus,

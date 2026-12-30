@@ -1,10 +1,7 @@
-import { prisma } from "@/shared/lib/db.server";
-import { mapP2025ToNotFound } from "@/shared/lib/prisma";
+import { Prisma, type LibraryItem } from "@continue/core/db";
 
-import {
-  Prisma,
-  type LibraryItem,
-} from "../../../../shared/lib/prisma/client.ts";
+import { prisma } from "@/shared/lib/db.server";
+import { mapP2025ToNotFound } from "@/shared/lib/prisma.server";
 
 export type UpdateLibraryItemInput = {
   rating?: number | null;

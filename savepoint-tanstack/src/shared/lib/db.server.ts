@@ -1,10 +1,9 @@
+import { PrismaClient } from "@continue/core/db";
 import { env } from "@env";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
 import { createLogger } from "@/shared/lib/logger";
-
-import { PrismaClient } from "../../../shared/lib/prisma/client.ts";
 
 const POOL_CONNECTION_TIMEOUT_MS = 10_000;
 const POOL_IDLE_TIMEOUT_MS = 10_000;

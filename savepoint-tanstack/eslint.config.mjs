@@ -122,6 +122,7 @@ export default tseslint.config(
   {
     ignores: [
       "node_modules/**",
+      "packages/core/src/generated/**",
       "dist/**",
       ".output/**",
       "dist-lambdas/**",
@@ -133,6 +134,28 @@ export default tseslint.config(
       "prettier.config.mjs",
       "vite.config.ts",
     ],
+  },
+  {
+    files: ["packages/core/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\.{1,2}/|zod$)|savepoint-tanstack",
+              message:
+                "Keep app, framework and transport dependencies outside core.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        "ImportExpression",
+        "CallExpression[callee.name='require']",
+      ],
+    },
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -448,6 +471,38 @@ export default tseslint.config(
       ],
       "boundaries/no-unknown": "off",
       "boundaries/no-unknown-files": "off",
+    },
+  },
+  // Core entries that carry the Prisma runtime have no `.server` suffix, so
+  // import protection cannot keep them out of the browser. Only server modules
+  // may import their values; everyone else is limited to `import type`.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "**/*.server.ts",
+      "**/*.worker.ts",
+      "src/lambdas/**",
+      "**/*.test.{ts,tsx}",
+    ],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            "db",
+            "library",
+            "journal",
+            "suggestions",
+            "analytics",
+            "prisma",
+          ].map((entry) => ({
+            name: `@continue/core/${entry}`,
+            allowTypeImports: true,
+            message:
+              "This entry loads the database runtime. Import it from a *.server.ts adapter, or use `import type`.",
+          })),
+        },
+      ],
     },
   },
   // Lambda handlers run outside the TanStack Start runtime: no React, no

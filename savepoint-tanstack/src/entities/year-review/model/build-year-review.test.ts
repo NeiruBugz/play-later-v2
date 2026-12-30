@@ -1,6 +1,8 @@
+import { buildYearReview as buildCoreYearReview } from "@continue/core/analytics";
 import { describe, expect, it } from "vitest";
 
 import { buildYearReview } from "./build-year-review";
+import { localYearOf } from "./local-day";
 import { buildNumberLabels } from "./number-labels";
 import type {
   DoneFact,
@@ -1520,4 +1522,24 @@ describe("buildYearReview: game of the year candidates", () => {
       expect(build(facts()).gotyCandidates).toEqual([]);
     });
   });
+});
+
+it("assigns the same instant to the local year", () => {
+  const instant = new Date("2027-01-01T00:15:00Z");
+  expect(localYearOf(instant, "America/New_York")).toBe(2026);
+  expect(localYearOf(instant, "UTC")).toBe(2027);
+});
+
+it("builds the same recap through the package and the app", () => {
+  const options = {
+    year: 2026,
+    timeZone: "UTC",
+    eveningMinutes: 105,
+    asOf: OPEN_AS_OF,
+  };
+  const fixture = () =>
+    facts({ notes: [note("session", { gameId: null, playedMinutes: 30 })] });
+  expect(buildCoreYearReview(fixture(), options)).toEqual(
+    buildYearReview(fixture(), options)
+  );
 });

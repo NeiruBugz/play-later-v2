@@ -1,9 +1,9 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toaster } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LibraryItemStatus } from "../../../../shared/lib/prisma/client.ts";
 import { useSetStatus } from "./use-set-status";
 
 const { setStatusFnMock, undoStatusFnMock, invalidateMock } = vi.hoisted(

@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/lib/db.server";
-import { mapP2025ToNotFound } from "@/shared/lib/prisma";
+import { mapP2025ToNotFound } from "@/shared/lib/prisma.server";
 
 export async function acknowledgeStatusModelNotice(
   userId: string

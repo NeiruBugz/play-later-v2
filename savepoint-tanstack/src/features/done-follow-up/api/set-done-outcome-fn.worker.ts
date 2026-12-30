@@ -1,9 +1,8 @@
+import type { DoneOutcome } from "@continue/core/enums";
 import { z } from "zod";
 
 import { setDoneOutcome } from "@/entities/library-item/api/set-done-outcome.server";
 import { UnauthorizedError } from "@/shared/lib/errors";
-
-import type { DoneOutcome } from "../../../../shared/lib/prisma/client.ts";
 
 export const SET_DONE_OUTCOME_INPUT = z.object({
   id: z.number().int().positive(),

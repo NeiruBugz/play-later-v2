@@ -3,7 +3,8 @@ import type {
   JournalEntry,
   LibraryItem,
   Playthrough,
-} from "../../shared/lib/prisma/client.ts";
+} from "@continue/core/db";
+
 import { nextSequence } from "./sequence.ts";
 
 const FIXED_DATE = new Date("2025-01-01T00:00:00.000Z");

@@ -1,3 +1,4 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { Check } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 
@@ -12,7 +13,6 @@ import {
 } from "@/shared/ui/sheet";
 import { StatusChip } from "@/shared/ui/status-chip";
 
-import type { LibraryItemStatus } from "../../../../../shared/lib/prisma/client.ts";
 import { STATUS_ENTRIES, toStatusChipStatus } from "../../model";
 import type { StatusPickerProps } from "./status-picker.type";
 

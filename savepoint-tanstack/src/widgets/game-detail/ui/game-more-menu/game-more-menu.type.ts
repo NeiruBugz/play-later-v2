@@ -1,4 +1,5 @@
-import type { LibraryItem } from "../../../../../shared/lib/prisma/client.ts";
+import type { LibraryItem } from "@continue/core/db";
+
 import type {
   LibraryOwnershipState,
   LibraryStatusState,

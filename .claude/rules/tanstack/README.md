@@ -44,6 +44,7 @@ are prescriptive.
 | [`server-fns.md`](./server-fns.md) | Touching `features/*/api/`, `entities/*/api/`, or any route file |
 | [`testing.md`](./testing.md) | Touching `*.test.{ts,tsx}` or `test/**/*` |
 | [`errors.md`](./errors.md) | Touching any `.ts`/`.tsx` under `src/` or `test/` |
+| [`../core.md`](../core.md) | Touching `packages/core/` (shared `@continue/core` package) |
 
 ## How to evolve these rules
 

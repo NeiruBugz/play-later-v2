@@ -1,6 +1,5 @@
-import { NotFoundError } from "@/shared/lib/errors";
-
-import { Prisma } from "../../../shared/lib/prisma/client.ts";
+import { Prisma } from "./db.js";
+import { NotFoundError } from "./errors.js";
 
 export function mapP2025ToNotFound(
   error: unknown,

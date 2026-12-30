@@ -1,3 +1,4 @@
+import type { Game } from "@continue/core/db";
 import jpeg from "jpeg-js";
 
 import { createLogger } from "@/shared/lib";
@@ -5,7 +6,6 @@ import { extractCoverTint } from "@/shared/lib/cover-tint";
 import { prisma } from "@/shared/lib/db.server";
 import { buildCoverImageUrl } from "@/shared/lib/igdb-image";
 
-import type { Game } from "../../../../shared/lib/prisma/client.ts";
 import { getGameCategories } from "./get-game-categories.server";
 import { getTimesToBeatForGames } from "./get-times-to-beat.server";
 import { writeGameCategories } from "./write-game-categories.server";

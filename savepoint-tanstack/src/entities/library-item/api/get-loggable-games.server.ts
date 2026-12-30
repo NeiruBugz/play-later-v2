@@ -1,6 +1,6 @@
-import { prisma } from "@/shared/lib/db.server";
+import type { LibraryItemStatus } from "@continue/core/enums";
 
-import type { LibraryItemStatus } from "../../../../shared/lib/prisma/client.ts";
+import { prisma } from "@/shared/lib/db.server";
 
 export type LoggableGame = {
   libraryItemId: number;

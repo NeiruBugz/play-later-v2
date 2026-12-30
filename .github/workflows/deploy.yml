@@ -129,12 +129,10 @@ jobs:
           cache: "pnpm"
 
       - name: Install dependencies
-        working-directory: savepoint-tanstack
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma client
-        working-directory: savepoint-tanstack
-        run: pnpm prisma:generate
+        run: pnpm --filter savepoint-tanstack prisma:generate
 
       - name: Run database migrations
         working-directory: savepoint-tanstack
@@ -178,19 +176,17 @@ jobs:
           cache: "pnpm"
 
       - name: Install dependencies
-        working-directory: savepoint-tanstack
         run: pnpm install --frozen-lockfile
 
+      # Build on every main push, including packages/core-only changes.
       - name: Build Lambda bundles
-        working-directory: savepoint-tanstack
         env:
           POSTGRES_PRISMA_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
           POSTGRES_URL_NON_POOLING: postgresql://placeholder:placeholder@localhost:5432/placeholder
-        run: pnpm build:lambdas
+        run: pnpm --filter savepoint-tanstack build:lambdas
 
       - name: Smoke-check Lambda bundles
-        working-directory: savepoint-tanstack
-        run: pnpm smoke:lambdas
+        run: pnpm --filter savepoint-tanstack smoke:lambdas
 
       # The functions live in the stack region committed for Terraform, so a region move
       # is the one-line tfvars PR: the apply above recreates them and this ships the code there.

@@ -1,6 +1,5 @@
+import type { DoneOutcome } from "@continue/core/enums";
 import { createContext, useContext } from "react";
-
-import type { DoneOutcome } from "../../../../shared/lib/prisma/client.ts";
 
 export type DoneRequest = {
   id: number;

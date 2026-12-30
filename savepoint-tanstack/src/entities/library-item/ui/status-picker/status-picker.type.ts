@@ -1,6 +1,5 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import type { ReactElement } from "react";
-
-import type { LibraryItemStatus } from "../../../../../shared/lib/prisma/client.ts";
 
 export type StatusPickerProps = {
   value: LibraryItemStatus | null;

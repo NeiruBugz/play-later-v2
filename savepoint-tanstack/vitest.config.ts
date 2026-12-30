@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
@@ -10,6 +11,27 @@ const startServerFnResolverStub = path.resolve(
   "./test/support/server-fn-resolver.ts"
 );
 
+const corePackageDir = path.resolve(rootDir, "../packages/core");
+const corePackage = JSON.parse(
+  readFileSync(path.join(corePackageDir, "package.json"), "utf8")
+) as { exports: Record<string, { "@continue/source": string }> };
+const coreSourceAliases = Object.entries(corePackage.exports).map(
+  ([entry, targets]) => ({
+    find: new RegExp(`^@continue/core/${entry.slice("./".length)}$`),
+    replacement: path.join(corePackageDir, targets["@continue/source"]),
+  })
+);
+
+function withCoreSource(alias: Record<string, string>) {
+  return [
+    ...coreSourceAliases,
+    ...Object.entries(alias).map(([find, replacement]) => ({
+      find,
+      replacement,
+    })),
+  ];
+}
+
 const sharedAlias = {
   "@": path.resolve(rootDir, "./src"),
   "#": path.resolve(rootDir, "./src"),
@@ -18,7 +40,7 @@ const sharedAlias = {
 
 export default defineConfig({
   resolve: {
-    alias: sharedAlias,
+    alias: withCoreSource(sharedAlias),
   },
   test: {
     globals: true,
@@ -33,10 +55,14 @@ export default defineConfig({
     // excluding barrels") measurable.
     coverage: {
       provider: "v8",
-      // Only real implementation modules under the two FSD layers the gate scopes.
+      allowExternal: true,
       // Extension-scoped so non-source files co-located in the tree (CLAUDE.md,
       // README.md) are never fed to the v8 remapper.
-      include: ["src/entities/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}"],
+      include: [
+        path.resolve(rootDir, "../packages/core/src/**/*.ts"),
+        "src/entities/**/*.{ts,tsx}",
+        "src/features/**/*.{ts,tsx}",
+      ],
       exclude: [
         // Barrels — re-export surfaces, not implementation. Gate excludes them.
         "**/index.ts",
@@ -47,6 +73,7 @@ export default defineConfig({
         "**/model/types.ts",
         // Generated files (e.g. the committed route tree, if it ever lands here).
         "**/*.gen.ts",
+        "**/generated/**",
         // createServerFn wrappers (feature `api/` non-worker modules). These are
         // thin RPC bridges that only run under the TanStack Start runtime, so they
         // cannot be unit/integration-tested directly (foot-gun #8) — the real logic
@@ -74,10 +101,10 @@ export default defineConfig({
     projects: [
       {
         resolve: {
-          alias: {
+          alias: withCoreSource({
             ...sharedAlias,
             "#tanstack-start-server-fn-resolver": startServerFnResolverStub,
-          },
+          }),
         },
         test: {
           name: "unit",
@@ -107,7 +134,7 @@ export default defineConfig({
       },
       {
         resolve: {
-          alias: sharedAlias,
+          alias: withCoreSource(sharedAlias),
         },
         test: {
           name: "integration",

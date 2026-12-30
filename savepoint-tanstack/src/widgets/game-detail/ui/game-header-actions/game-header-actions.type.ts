@@ -1,7 +1,5 @@
-import type {
-  DoneOutcome,
-  LibraryItem,
-} from "../../../../../shared/lib/prisma/client.ts";
+import type { DoneOutcome, LibraryItem } from "@continue/core/db";
+
 import type { LibraryStatusState } from "../game-library-controls/game-library-controls.type";
 
 export type GameHeaderActionsProps = {

@@ -1,10 +1,9 @@
+import type { LibraryItemStatus } from "@continue/core/enums";
 import { z } from "zod";
 
 import { restoreLibraryItem } from "@/entities/library-item/api/restore-library-item.server";
 import type { SetLibraryItemStatusUndo } from "@/entities/library-item/api/set-library-item-status.server";
 import { UnauthorizedError } from "@/shared/lib/errors";
-
-import type { LibraryItemStatus } from "../../../../shared/lib/prisma/client.ts";
 
 export const UNDO_STATUS_INPUT = z.object({
   id: z.number().int().positive(),

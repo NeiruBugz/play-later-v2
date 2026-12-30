@@ -1,3 +1,4 @@
+import type { Game, LibraryItem } from "@continue/core/db";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -8,10 +9,6 @@ import { setStatusFn } from "@/features/manage-library-entry/api/set-status-fn";
 import { updateLibraryItemFn } from "@/features/manage-library-entry/api/update-library-item-fn";
 import type { GameDetailsResponseItem } from "@/shared/api/igdb";
 
-import type {
-  Game,
-  LibraryItem,
-} from "../../../../../shared/lib/prisma/client";
 import { buildLibraryItem } from "../../../../../test/factories/builders.ts";
 import { GameDetail } from "./game-detail";
 import type { GameDetailData } from "./game-detail.type";

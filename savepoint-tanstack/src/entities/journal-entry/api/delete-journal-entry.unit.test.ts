@@ -5,12 +5,12 @@
  * via mocked Prisma.
  */
 
+import { Prisma } from "@continue/core/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "@/shared/lib/db.server";
 import { NotFoundError } from "@/shared/lib/errors";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import { deleteJournalEntry } from "./delete-journal-entry.server";
 
 const mockedDelete = vi.mocked(prisma.journalEntry.delete);

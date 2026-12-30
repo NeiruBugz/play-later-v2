@@ -1,3 +1,4 @@
+import type { DoneOutcome } from "@continue/core/enums";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 
-import type { DoneOutcome } from "../../../../../shared/lib/prisma/client.ts";
 import type { DoneOutcomeLabelProps } from "./done-outcome-label.type";
 
 const CHOICES: ReadonlyArray<{ label: string; outcome: DoneOutcome | null }> = [

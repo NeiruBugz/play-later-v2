@@ -1,3 +1,4 @@
+import { Prisma } from "@continue/core/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -6,7 +7,6 @@ import {
 } from "@/entities/game/model/release-date";
 import { releasedBefore } from "@/entities/suggestion/api/eligibility.sql.server";
 
-import { Prisma } from "../../../shared/lib/prisma/client.ts";
 import { createGame } from "../../factories/index.ts";
 import {
   setupIsolatedDatabase,

@@ -1,12 +1,8 @@
+import type { DoneOutcome, Game, LibraryItem } from "@continue/core/db";
 import type { ReactNode } from "react";
 
 import type { GameDetailsResponseItem } from "@/shared/api/igdb";
 
-import type {
-  DoneOutcome,
-  Game,
-  LibraryItem,
-} from "../../../../../shared/lib/prisma/client.ts";
 import type { GameNote } from "../game-notes-list";
 import type { Play } from "../play-history";
 

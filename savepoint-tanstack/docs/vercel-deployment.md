@@ -5,13 +5,12 @@ this with [`../CLAUDE.md`](../CLAUDE.md) and [`../FOOT-GUNS.md`](../FOOT-GUNS.md
 
 ## How the build produces a deployable artifact
 
-- The app builds with Vite: `pnpm --filter savepoint-tanstack build` (script
-  `build` = **`prisma generate && vite build`**).
-- **Prisma client is generated as part of the build.** The generator outputs to
-  the source tree (`shared/lib/prisma/`, per `prisma/schema.prisma`
-  `output = "../shared/lib/prisma"`), which is **gitignored** — so a fresh
-  checkout (every Vercel build) has no client until generated. Folding
-  `prisma generate` into `build` guarantees it exists before bundling.
+- Run `pnpm --filter savepoint-tanstack build` from the workspace root.
+  Vercel needs access to the workspace root, including `packages/core`.
+- **Prisma client is generated as part of the build.** The app's
+  `prisma:generate` script generates the client in the ignored directory
+  `packages/core/src/generated/prisma/` and compiles `@continue/core`
+  before Vite bundles the app.
   `prisma.config.ts` loads `.env` locally and requires
   `POSTGRES_URL_NON_POOLING` (or `POSTGRES_PRISMA_URL`) at config-load — even
   though generate never connects — so **that DB URL must be present in the

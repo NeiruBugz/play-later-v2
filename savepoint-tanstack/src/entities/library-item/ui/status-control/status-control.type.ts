@@ -1,7 +1,4 @@
-import type {
-  DoneOutcome,
-  LibraryItemStatus,
-} from "../../../../../shared/lib/prisma/client.ts";
+import type { DoneOutcome, LibraryItemStatus } from "@continue/core/enums";
 
 export type StatusControlProps = {
   status: LibraryItemStatus;

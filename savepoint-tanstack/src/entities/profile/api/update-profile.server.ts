@@ -1,8 +1,9 @@
+import { Prisma } from "@continue/core/db";
+
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError } from "@/shared/lib/errors";
-import { mapP2025ToNotFound } from "@/shared/lib/prisma";
+import { mapP2025ToNotFound } from "@/shared/lib/prisma.server";
 
-import { Prisma } from "../../../../shared/lib/prisma/client.ts";
 import type { Profile } from "../model/types";
 
 export interface UpdateProfileInput {

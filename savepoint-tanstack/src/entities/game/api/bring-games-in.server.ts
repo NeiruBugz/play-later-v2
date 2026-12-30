@@ -1,64 +1,19 @@
-import {
-  getGameByIgdbId,
-  mapIgdbReleaseDate,
-  matchSteamGamesByAppIds,
-  type IgdbCategory,
-  type SearchResponseItem,
-} from "@/shared/api/igdb";
+import type { Game } from "@continue/core/db";
+import { mapIgdbGame, type GamePayload } from "@continue/core/igdb";
+
+import { getGameByIgdbId, matchSteamGamesByAppIds } from "@/shared/api/igdb";
+import { warnRelease } from "@/shared/api/igdb/release-date";
 import { createLogger } from "@/shared/lib";
 import { prisma } from "@/shared/lib/db.server";
 import { ConflictError, NotFoundError } from "@/shared/lib/errors";
-import { buildCoverImageUrl } from "@/shared/lib/igdb-image";
 
-import type { Game } from "../../../../shared/lib/prisma/client.ts";
 import { ensureGameEnrichment } from "./ensure-game-enrichment.server";
 import { setGameSteamAppIds } from "./set-game-steam-app-ids.server";
 import { writeGameCategories } from "./write-game-categories.server";
 
 const logger = createLogger({ service: "bring-games-in" });
 
-/**
- * `genres` and `themes` are optional: undefined means the payload did not ask
- * IGDB for them, an empty array means IGDB answered "none".
- */
-export type GamePayload = Pick<
-  SearchResponseItem,
-  "id" | "name" | "slug" | "first_release_date" | "release_dates" | "cover"
-> & {
-  genres?: IgdbCategory[];
-  themes?: IgdbCategory[];
-};
-
-const MILLISECONDS_PER_DAY = 86_400_000;
-
-function floorToUtcMidnight(unixSeconds: number): Date {
-  const milliseconds = unixSeconds * 1000;
-  return new Date(
-    Math.floor(milliseconds / MILLISECONDS_PER_DAY) * MILLISECONDS_PER_DAY
-  );
-}
-
-function buildReleaseColumns(payload: GamePayload) {
-  const mapped =
-    payload.release_dates === undefined
-      ? "unknown"
-      : mapIgdbReleaseDate(payload);
-  if (mapped !== "unknown") {
-    return {
-      releaseDate: mapped.releaseDate,
-      releaseDatePrecision: mapped.precision,
-      releaseDateCheckedAt: new Date(),
-    };
-  }
-  return {
-    releaseDate:
-      typeof payload.first_release_date === "number"
-        ? floorToUtcMidnight(payload.first_release_date)
-        : null,
-    releaseDatePrecision: null,
-    releaseDateCheckedAt: null,
-  };
-}
+export type { GamePayload } from "@continue/core/igdb";
 
 async function storeCategoriesFromPayloads(
   payloads: GamePayload[],
@@ -98,13 +53,7 @@ async function createMissingGames(
   gamesByIgdbId: Map<number, Game>
 ): Promise<void> {
   await prisma.game.createMany({
-    data: missing.map((payload) => ({
-      igdbId: payload.id,
-      title: payload.name,
-      slug: payload.slug,
-      coverImage: buildCoverImageUrl(payload.cover?.image_id, "t_cover_big"),
-      ...buildReleaseColumns(payload),
-    })),
+    data: missing.map((payload) => mapIgdbGame(payload, warnRelease)),
     skipDuplicates: true,
   });
   const created = await prisma.game.findMany({

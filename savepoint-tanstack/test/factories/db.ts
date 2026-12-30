@@ -12,7 +12,8 @@ import type {
   SteamPlaytimeDelta,
   user as User,
   YearReview,
-} from "../../shared/lib/prisma/client.ts";
+} from "@continue/core/db";
+
 import { nextSequence } from "./sequence.ts";
 
 export type FactoryDb = Pick<

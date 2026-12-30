@@ -3,13 +3,22 @@
  * time with the "content or time" rule, never moves createdAt.
  */
 
+import * as core from "@continue/core/journal";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { createJournalEntry } from "@/entities/journal-entry/api/create-journal-entry.server";
+import { deleteJournalEntry } from "@/entities/journal-entry/api/delete-journal-entry.server";
 import { getJournalTimeline } from "@/entities/journal-entry/api/get-journal.server";
 import { updateJournalEntry } from "@/entities/journal-entry/api/update-journal-entry.server";
 import { NotFoundError, ValidationError } from "@/shared/lib/errors";
 
-import { createGame, createNote, createUser } from "../factories/index.ts";
+import {
+  createGame,
+  createLibraryItem,
+  createNote,
+  createPlay,
+  createUser,
+} from "../factories/index.ts";
 import {
   setupIsolatedDatabase,
   type IsolatedDatabase,
@@ -160,3 +169,57 @@ describe("given ownership", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 });
+
+it.each(["web", "core"])(
+  "%s counts a timed note only on creation and protects deletion",
+  async (path) => {
+    const owner = await createUser(db.prisma);
+    const bob = await createUser(db.prisma);
+    const game = await createGame(db.prisma);
+    const item = await createLibraryItem(db.prisma, {
+      userId: owner.id,
+      gameId: game.id,
+      status: "PLAYING",
+      withOpenPlay: false,
+    });
+    const play = await createPlay(db.prisma, {
+      libraryItemId: item.id,
+      playtimeMinutes: 0,
+    });
+    const total = async () =>
+      (
+        await db.prisma.playthrough.findUniqueOrThrow({
+          where: { id: play.id },
+        })
+      ).playtimeMinutes;
+    const api =
+      path === "core"
+        ? {
+            createJournalEntry: core.createJournalEntry.bind(null, db.prisma),
+            updateJournalEntry: core.updateJournalEntry.bind(null, db.prisma),
+            deleteJournalEntry: core.deleteJournalEntry.bind(null, db.prisma),
+          }
+        : { createJournalEntry, updateJournalEntry, deleteJournalEntry };
+    const entry = await api.createJournalEntry(owner.id, {
+      gameId: game.id,
+      playedMinutes: 30,
+    });
+    expect(entry.playthroughId).toBe(play.id);
+    const totals = [await total()];
+    await api.updateJournalEntry(owner.id, entry.id, { playedMinutes: 45 });
+    totals.push(await total());
+    await expect(
+      api.deleteJournalEntry(bob.id, entry.id)
+    ).rejects.toBeInstanceOf(NotFoundError);
+    const where = { id: entry.id };
+    expect(await db.prisma.journalEntry.findUnique({ where })).toMatchObject({
+      userId: owner.id,
+      playedMinutes: 45,
+      playthroughId: play.id,
+    });
+    await api.deleteJournalEntry(owner.id, entry.id);
+    totals.push(await total());
+    expect(totals).toEqual([30, 30, 30]);
+    expect(await db.prisma.journalEntry.findUnique({ where })).toBeNull();
+  }
+);

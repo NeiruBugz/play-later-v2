@@ -1,3 +1,7 @@
+import {
+  escapeIgdbString as escapeCore,
+  mapIgdbGame,
+} from "@continue/core/igdb";
 import { describe, expect, it } from "vitest";
 
 import { escapeIgdbString, QueryBuilder } from "./query-builder";
@@ -45,4 +49,14 @@ describe("escapeIgdbString", () => {
   it("escapes backslashes before quotes", () => {
     expect(escapeIgdbString('a\\"b')).toBe('a\\\\\\"b');
   });
+});
+
+it("preserves spacing and case around escaped title characters", () => {
+  const title = String.raw` The "Game"\II `;
+  const escaped = String.raw` The \"Game\"\\II `;
+  expect(escapeCore(title)).toBe(escaped);
+  expect(mapIgdbGame({ id: 42, name: title, slug: "the-game" }).title).toBe(
+    title
+  );
+  expect(escapeIgdbString(title)).toBe(escaped);
 });
